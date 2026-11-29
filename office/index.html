@@ -433,6 +433,23 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
   .f-list{scroll-behavior:auto}
 }
+
+/* ---------- image attach & lightbox ---------- */
+.attach-previews{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.attach-previews[hidden]{display:none}
+.ap-item{position:relative;width:58px;height:58px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#f7f4fb}
+.ap-item img{width:100%;height:100%;object-fit:cover;display:block}
+.ap-del{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;border:0;background:rgba(30,24,42,.72);color:#fff;font-size:11px;line-height:1;cursor:pointer;display:grid;place-items:center}
+#attachBtn{flex:0 0 auto;width:40px;height:42px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:18px;cursor:pointer;display:grid;place-items:center;transition:background .14s,transform .12s}
+#attachBtn:hover{background:#f7f2fb}
+#attachBtn:active{transform:scale(.95)}
+.f-imgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.f-item[data-sender="user"] .f-imgs{justify-content:flex-end}
+.f-img{max-width:210px;max-height:210px;border-radius:10px;border:1px solid var(--line);object-fit:cover;cursor:zoom-in;display:block;background:#f7f4fb}
+.img-modal{position:fixed;inset:0;z-index:50;background:rgba(20,16,30,.82);display:grid;place-items:center;padding:20px;cursor:zoom-out}
+.img-modal[hidden]{display:none}
+.img-modal img{max-width:94vw;max-height:90vh;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.composer.dragover{background:#f5eefc;border-top-color:var(--lilac)}
 </style>
 </head>
 <body data-screen="boot">
@@ -524,7 +541,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
           <button class="chip" type="button" data-name="GPT">@GPT</button>
         </div>
         <form class="composer" id="form">
+          <div class="attach-previews" id="attachPreviews" hidden></div>
           <div class="row">
+            <input id="fileInput" type="file" accept="image/*" multiple hidden>
+            <button id="attachBtn" type="button" title="이미지 첨부 (최대 4장 · 붙여넣기/드래그 가능)" aria-label="이미지 첨부">🖼️</button>
             <textarea id="input" rows="1" maxlength="2000" placeholder="태그 없으면 전체에게 갑니다" aria-label="메시지 입력"></textarea>
             <button id="send" type="submit" aria-label="보내기">↑</button>
           </div>
@@ -576,7 +596,7 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
   setPersistence, browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, onValue, push } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, onValue, push, get } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCAzmCH1qZN9q4aBsXIarAFj6MSQ5rRNS4",
@@ -980,10 +1000,39 @@ function buildItem(m) {
   }
   body.append(who);
 
-  const txt = document.createElement("div");
-  txt.className = "f-txt";
-  fillText(txt, String(m.text || ""));
-  body.append(txt);
+  if (String(m.text || "").trim()) {
+    const txt = document.createElement("div");
+    txt.className = "f-txt";
+    fillText(txt, String(m.text || ""));
+    body.append(txt);
+  }
+
+  const imgIds = Array.isArray(m.imageIds) ? m.imageIds : [];
+  const inlineImgs = Array.isArray(m.images) ? m.images : [];
+  if (imgIds.length || inlineImgs.length) {
+    const imgsEl = document.createElement("div");
+    imgsEl.className = "f-imgs";
+    for (const src of inlineImgs) {
+      const im = document.createElement("img");
+      im.className = "f-img";
+      im.src = src;
+      im.alt = "첨부 이미지";
+      im.addEventListener("click", () => openImgModal(src));
+      imgsEl.append(im);
+    }
+    for (const id of imgIds) {
+      const im = document.createElement("img");
+      im.className = "f-img";
+      im.alt = "첨부 이미지";
+      loadRtdbImage(id).then((src) => {
+        if (!src) return;
+        im.src = src;
+        im.addEventListener("click", () => openImgModal(src));
+      });
+      imgsEl.append(im);
+    }
+    body.append(imgsEl);
+  }
 
   wrap.append(av, body);
   return wrap;
@@ -998,7 +1047,8 @@ function renderFeed(val, keepScroll) {
   const arr = [];
   if (val && typeof val === "object") {
     for (const [key, m] of Object.entries(val)) {
-      if (!m || typeof m !== "object" || !m.text) continue;
+      const hasImg = (Array.isArray(m?.imageIds) && m.imageIds.length) || (Array.isArray(m?.images) && m.images.length);
+      if (!m || typeof m !== "object" || (!m.text && !hasImg)) continue;
       arr.push({ key, ...m });
     }
   }
@@ -1064,6 +1114,117 @@ function toggleFilter(key) {
 }
 filtClear.addEventListener("click", () => toggleFilter(null));
 
+const imgCache = new Map();
+async function loadRtdbImage(id) {
+  if (imgCache.has(id)) return imgCache.get(id);
+  try {
+    const snap = await get(ref(db, "images/" + id));
+    const val = snap.val();
+    const url = val && val.dataUrl ? val.dataUrl : "";
+    if (url) imgCache.set(id, url);
+    return url;
+  } catch (e) {
+    return "";
+  }
+}
+function openImgModal(src) {
+  const modal = $("#imgModal"), img = $("#imgModalImg");
+  if (!modal || !img || !src) return;
+  img.src = src;
+  modal.hidden = false;
+}
+
+let pendingImages = [];
+const attachBtn = $("#attachBtn"), fileInput = $("#fileInput"), attachPreviews = $("#attachPreviews");
+function updateSendState() {
+  sendBtn.disabled = !inputEl.value.trim() && pendingImages.length === 0;
+}
+function renderAttachPreviews() {
+  if (!attachPreviews) return;
+  attachPreviews.innerHTML = "";
+  attachPreviews.hidden = pendingImages.length === 0;
+  pendingImages.forEach((dataUrl, idx) => {
+    const item = document.createElement("div");
+    item.className = "ap-item";
+    const img = document.createElement("img");
+    img.src = dataUrl;
+    img.alt = "미리보기";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "ap-del";
+    del.textContent = "×";
+    del.setAttribute("aria-label", "이미지 제거");
+    del.addEventListener("click", () => {
+      pendingImages.splice(idx, 1);
+      renderAttachPreviews();
+      updateSendState();
+    });
+    item.append(img, del);
+    attachPreviews.append(item);
+  });
+}
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read_error"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("img_error"));
+      img.onload = () => {
+        const maxSide = 900;
+        let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (w > maxSide || h > maxSide) {
+          if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
+          else { w = Math.round(w * maxSide / h); h = maxSide; }
+        }
+        const cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(cv.toDataURL("image/jpeg", 0.76));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+async function handleFiles(files) {
+  const list = [...(files || [])].filter((f) => f && f.type && f.type.startsWith("image/"));
+  if (!list.length) return;
+  for (const f of list) {
+    if (pendingImages.length >= 4) { toast("이미지는 한 번에 최대 4장까지 첨부할 수 있어요."); break; }
+    try {
+      const dataUrl = await compressImageFile(f);
+      pendingImages.push(dataUrl);
+    } catch (e) {
+      toast("이미지를 읽지 못했어요.");
+    }
+  }
+  renderAttachPreviews();
+  updateSendState();
+}
+if (attachBtn && fileInput) {
+  attachBtn.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", async () => {
+    await handleFiles(fileInput.files);
+    fileInput.value = "";
+  });
+}
+inputEl.addEventListener("paste", (e) => {
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  const files = [];
+  for (const it of items) if (it.kind === "file" && it.type.startsWith("image/")) files.push(it.getAsFile());
+  if (files.length) { e.preventDefault(); handleFiles(files); }
+});
+formEl.addEventListener("dragover", (e) => { e.preventDefault(); formEl.classList.add("dragover"); });
+formEl.addEventListener("dragleave", () => formEl.classList.remove("dragover"));
+formEl.addEventListener("drop", (e) => {
+  e.preventDefault();
+  formEl.classList.remove("dragover");
+  if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+});
+
 /* ---------- composer ---------- */
 function parseMentions(text) {
   const out = [];
@@ -1086,14 +1247,14 @@ function insertMention(name) {
   inputEl.focus();
   try { inputEl.setSelectionRange(pos, pos); } catch (e) {}
   autoGrow();
-  sendBtn.disabled = !inputEl.value.trim();
+  updateSendState();
 }
 chipsEl.addEventListener("click", (e) => {
   const c = e.target.closest(".chip");
   if (!c) return;
   insertMention(c.dataset.name);
 });
-inputEl.addEventListener("input", () => { autoGrow(); sendBtn.disabled = !inputEl.value.trim(); });
+inputEl.addEventListener("input", () => { autoGrow(); updateSendState(); });
 inputEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
@@ -1103,21 +1264,34 @@ inputEl.addEventListener("keydown", (e) => {
 formEl.addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = inputEl.value.trim();
-  if (!text) return;
+  if (!text && pendingImages.length === 0) return;
   sendBtn.disabled = true;
   // @ 태그를 하나도 안 붙였으면 모든 비서에게 가도록 @전체로 보낸다(본문은 건드리지 않는다).
   const mentions = parseMentions(text);
   if (!mentions.length) mentions.push("전체");
   try {
-    await push(ref(db, "messages"), {
+    const now = Date.now();
+    const imageIds = [];
+    for (const dataUrl of pendingImages) {
+      const refImg = await push(ref(db, "images"), { dataUrl, ts: now });
+      if (refImg && refImg.key) {
+        imgCache.set(refImg.key, dataUrl);
+        imageIds.push(refImg.key);
+      }
+    }
+    const payload = {
       sender: "서준",
       senderType: "user",
       text,
       mentions,
       status: "pending",
-      ts: Date.now()
-    });
+      ts: now
+    };
+    if (imageIds.length) payload.imageIds = imageIds;
+    await push(ref(db, "messages"), payload);
     inputEl.value = "";
+    pendingImages = [];
+    renderAttachPreviews();
     autoGrow();
     toggleFilter(null);
     feedEl.scrollTop = feedEl.scrollHeight;
@@ -1125,11 +1299,11 @@ formEl.addEventListener("submit", async (e) => {
   } catch (err) {
     toast("보내지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
   } finally {
-    sendBtn.disabled = !inputEl.value.trim();
+    updateSendState();
   }
 });
 autoGrow();
-sendBtn.disabled = true;
+updateSendState();
 if (window.matchMedia("(max-width:900px)").matches) inputEl.placeholder = "태그 없으면 전체에게 갑니다";
 
 feedEl.addEventListener("scroll", () => {
@@ -1488,6 +1662,9 @@ window.__office = {
   get usageCards() { return document.querySelectorAll(".ucard").length; },
   get filter() { return filterKey; }
 };
+const imgModalEl = $("#imgModal");
+if (imgModalEl) imgModalEl.addEventListener("click", () => { imgModalEl.hidden = true; });
 </script>
+<div class="img-modal" id="imgModal" hidden><img id="imgModalImg" alt="확대 이미지"></div>
 </body>
 </html>
