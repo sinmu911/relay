@@ -365,6 +365,17 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
   border-top:1px dashed var(--line2);padding-top:6px;margin-top:1px}
 .ufoot{margin:2px 2px 6px;font-size:10.5px;color:var(--muted);line-height:1.65}
 .ufoot code{background:#f6f1e9;border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:10px}
+/* AI별 맞춤 카드: 리셋 시각·티켓·이벤트·호출 건수 같은 짧은 정보칸 */
+.uc-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:1px}
+.ptag{display:inline-flex;align-items:baseline;gap:3px;font-size:9.5px;line-height:1.7;border-radius:999px;padding:0 7px;
+  background:#f7f2fb;border:1px solid #ece3f6;color:#5f5375;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ptag b{font-weight:800;color:#3f3555;font-variant-numeric:tabular-nums}
+.ptag.tk{background:#eef7f3;border-color:#cfe9df;color:#1f7a62}
+.ptag.tk b{color:#175f4c}
+.ptag.ev{background:#fff3e2;border-color:#f6dfb8;color:#9a6a12}
+.ptag.ev b{color:#8a5c0c}
+.ptag.mute{background:#f6f3ee;border-color:#eae2d6;color:#8b8194}
+.ptag.mute b{color:#7c7286}
 
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
   background:#33303a;color:#fff;font-size:12.5px;padding:9px 15px;border-radius:11px;z-index:40;
@@ -461,13 +472,18 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 <div id="boot"><div class="b-wrap"><i class="spin"></i><p>비서실 문 여는 중…</p></div></div>
 
 <div id="lock" hidden>
-  <form class="lock-card" id="lockForm" autocomplete="on">
+  <form class="lock-card" id="lockForm" method="post" action="#" autocomplete="on">
     <div class="lock-art"><div class="la-row" id="lockArt"></div><i class="la-desk"></i></div>
     <h1>피클 합동 비서실</h1>
     <p class="sub">피클 팀 셋 + AI 팀 넷이 함께 있는 방</p>
-    <input id="acct" type="email" name="email" autocomplete="username" value="office@seojun.local" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:0;top:0;width:1px;height:1px;margin:0;padding:0;border:0;opacity:0;pointer-events:none">
+    <!-- 화면에는 비밀번호 칸만 보이지만, 브라우저 비밀번호 관리자가 계정을 알아볼 수 있도록
+         username 필드를 폼 안에 둔다. display:none/hidden이면 Chrome이 무시하므로
+         화면 밖으로 밀어 두는 방식(position:-9999px + opacity:0)을 쓴다. -->
+    <input id="acct" type="email" name="username" autocomplete="username" value="office@seojun.local"
+           tabindex="-1" aria-hidden="true"
+           style="position:absolute;left:-9999px;top:0;width:1px;height:1px;margin:0;padding:0;border:0;opacity:0;pointer-events:none">
     <label class="fl" for="pw">비밀번호</label>
-    <input id="pw" type="password" autocomplete="current-password" placeholder="비밀번호를 입력해 주세요" required>
+    <input id="pw" type="password" name="password" autocomplete="current-password" placeholder="비밀번호를 입력해 주세요" required>
     <button id="enter" type="submit">입장하기</button>
     <p class="err" id="lockErr" role="alert"></p>
     <p class="note">서준님만 쓰는 공간이에요. 한 번 들어오면 이 기기에서는 계속 열려 있어요.</p>
@@ -560,11 +576,11 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
     <section class="tab-panel panel-usage" id="panel-usage" role="tabpanel" aria-labelledby="tab-usage" hidden>
       <div class="uhead">
         <h2>📊 남은 사용량</h2>
-        <p>한 사람당 세션(시간)·주간·무료 사용권 세 가지 한도를 한눈에 봐요. 값은 RTDB <code>/usage</code>로 갱신돼요.</p>
+        <p>AI마다 보는 한도가 달라요 — 피클 3인은 일일 크레딧·리셋 티켓, GPT·코덱스는 주간 한도, 클로드·제미나이는 5시간·주간, Groq은 일일 건수·분당 토큰. 값은 RTDB <code>/usage</code>로 갱신돼요.</p>
       </div>
 
       <div class="ugroup">
-        <div class="ugroup-head"><span class="zt pickle">피클 팀</span><span class="ugsub" id="usagePickleSub">열매달 · 겨울이 · 맥모닝</span></div>
+        <div class="ugroup-head"><span class="zt pickle">피클 팀</span><span class="ugsub" id="usagePickleSub">열매달 · 겨울이 · 맥모닝 (일일 크레딧)</span></div>
         <div class="ugrid" id="usagePickle"></div>
       </div>
 
@@ -573,12 +589,18 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
         <div class="ugrid" id="usageAi"></div>
       </div>
 
-      <div class="ugroup">
-        <div class="ugroup-head"><span class="zt free">무료 사용권</span><span class="ugsub">Gemini · Groq 무료 티어</span></div>
+      <div class="ugroup" id="usageFreeGroup">
+        <div class="ugroup-head"><span class="zt free">무료 사용권</span><span class="ugsub" id="usageFreeSub">Groq 무료 티어</span></div>
         <div class="ugrid" id="usageFree"></div>
       </div>
 
-      <p class="ufoot">값이 <b>—</b>인 자리는 아직 보고 전이에요. 각 비서가 <code>/usage/{agent}</code>에 <code>session_pct</code>·<code>weekly_pct</code>·<code>free_pct</code>(0~100)를 쓰면 새로고침 없이 바로 반영됩니다.</p>
+      <p class="ufoot">
+        필드 규약 — 피클 3인 <code>session_pct</code>(또는 <code>daily_remaining_pct</code>)·<code>daily_reset_at</code>·<code>full_tickets</code>·<code>half_tickets</code>·<code>event_badge</code>,
+        GPT·코덱스 <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>),
+        클로드 <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code>,
+        제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
+        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요.
+      </p>
     </section>
   </main>
 </div>
@@ -1459,12 +1481,8 @@ function gauge(label, pct, sub) {
   return d;
 }
 
-function buildUsageCard(o) {
-  const card = document.createElement("article");
-  card.className = "ucard";
-  card.dataset.team = o.team;
-  card.dataset.key = o.key;
-
+/* 카드 머리(아바타·이름·상태)와 공통 조각들 */
+function usageHead(o) {
   const head = document.createElement("div");
   head.className = "uc-head";
   const av = document.createElement("span");
@@ -1491,28 +1509,57 @@ function buildUsageCard(o) {
     st.append(dot, t);
     head.append(st);
   }
-  card.append(head);
+  return head;
+}
 
+function usageHero(value, label, example) {
   const main = document.createElement("div");
   main.className = "uc-main";
   const big = document.createElement("b");
-  big.textContent = o.remaining === null ? "—" : o.remaining + "%";
+  big.textContent = value;
   main.append(big);
   const lab = document.createElement("span");
   lab.className = "u-label";
-  lab.textContent = o.remainingLabel || "집계 대기 중";
+  lab.textContent = label;
   main.append(lab);
-  if (o.example) {
+  if (example) {
     const ex = document.createElement("em");
     ex.className = "uc-ex";
     ex.textContent = "예시";
     main.append(ex);
   }
-  card.append(main);
+  return main;
+}
 
-  card.append(gauge("세션 한도", o.session, o.sessionLabel));
-  card.append(gauge("주간 한도", o.weekly, o.weeklyLabel));
-  if (o.team !== "free") card.append(gauge("무료 사용권", o.free, o.freeLabel));
+function tagList(items) {
+  const wrap = document.createElement("div");
+  wrap.className = "uc-tags";
+  (items || []).forEach((it) => {
+    if (!it) return;
+    const s = document.createElement("span");
+    s.className = "ptag" + (it.cls ? " " + it.cls : "");
+    if (it.label) s.append(document.createTextNode(it.label + (it.value ? " " : "")));
+    if (it.value) {
+      const b = document.createElement("b");
+      b.textContent = it.value;
+      s.append(b);
+    }
+    wrap.append(s);
+  });
+  return wrap;
+}
+
+/* 카드 한 장: 머리 → 큰 숫자 → 게이지 줄 → 정보칸 → 꼬리말 */
+function buildUsageCard(o) {
+  const card = document.createElement("article");
+  card.className = "ucard";
+  card.dataset.team = o.team;
+  card.dataset.key = o.key;
+  card.dataset.kind = o.kind || "";
+  card.append(usageHead(o));
+  card.append(usageHero(o.hero, o.heroLabel, o.example));
+  (o.rows || []).forEach((r) => card.append(gauge(r.label, r.pct, r.sub)));
+  if (o.tags && o.tags.length) card.append(tagList(o.tags));
 
   const foot = document.createElement("div");
   foot.className = "uc-foot";
@@ -1525,60 +1572,239 @@ function buildUsageCard(o) {
   return card;
 }
 
+/* 값 다루기 */
+function firstVal() {
+  for (let i = 0; i < arguments.length; i++) {
+    const v = arguments[i];
+    if (v !== null && v !== undefined && v !== "") return v;
+  }
+  return null;
+}
+function numOf(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return isFinite(n) ? n : null;
+}
+function strOf(v) {
+  return v === null || v === undefined ? "" : String(v).trim();
+}
+function fmtNum(n) {
+  return n === null || n === undefined ? "—" : Number(n).toLocaleString("ko-KR");
+}
+/* 초기화 시각: 숫자 타임스탬프나 ISO 문자열이면 12/01 08:23 형태로, 그 밖에는 적힌 그대로 */
+function fmtReset(v) {
+  const s = strOf(v);
+  if (!s) return "";
+  const raw = Number(s);
+  const d = /^\d{10,}$/.test(s.replace(/[^0-9]/g, "")) && isFinite(raw) ? new Date(raw) : new Date(s);
+  if (!isNaN(d.getTime()) && /^\d{4}-\d{2}-\d{2}|\d{10,}$/.test(s)) {
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return (d.getMonth() + 1) + "/" + String(d.getDate()).padStart(2, "0") + " " + hh + ":" + mm;
+  }
+  return s;
+}
+/* 옛 보고(문장 라벨)만 있는 항목을 위한 임시 보조: "999/1,000건" 같은 숫자를 꺼낸다 */
+function ratioFromText(s, unit) {
+  const m = String(s || "").match(/([\d,]+)\s*\/\s*([\d,]+)\s*/);
+  if (!m) return null;
+  const a = numOf(m[1].replace(/,/g, ""));
+  const b = numOf(m[2].replace(/,/g, ""));
+  return a === null ? null : { value: a, limit: b };
+}
+/* 옛 라벨 문장에만 적힌 초기화 시각("12/04 21:13 초기화")을 꺼내는 보조 */
+function resetFromText(s) {
+  const m = String(s || "").match(/(\d{1,2}\/\d{1,2})\s*(\d{1,2}:\d{2})?/);
+  return m ? m[1] + (m[2] ? " " + m[2] : "") : "";
+}
+
+const PICKLE_DAILY_RESET = "매일 04:00";
+
+/* 피클 3인: 일일 크레딧 잔여 % + 초기화 시각 + 보유 리셋 티켓 + 이벤트 배지
+   (주간 한도·무료 사용권은 피클에 없는 개념이라 그리지 않는다) */
+function pickleUsage(u, meta) {
+  const daily = pctOf(firstVal(u.session_pct, u.daily_remaining_pct, u.remaining_pct));
+  const note = strOf(firstVal(u.session_label, u.daily_label, u.remaining_label, u.label));
+  const full = numOf(u.full_tickets);
+  const half = numOf(u.half_tickets);
+  const tags = [];
+  tags.push({ label: "🔄 초기화", value: strOf(u.daily_reset_at) || PICKLE_DAILY_RESET });
+  if (full === null && half === null) {
+    tags.push({ label: "🎟 리셋 티켓", value: "미보고", cls: "mute" });
+  } else {
+    tags.push({ label: "🎟 전체", value: full === null ? "—" : fmtNum(full) + "장", cls: "tk" });
+    tags.push({ label: "반절", value: half === null ? "—" : fmtNum(half) + "장", cls: "tk" });
+  }
+  const ev = strOf(u.event_badge);
+  if (ev) tags.push({ label: "🎁", value: ev, cls: "ev" });
+  return Object.assign({}, meta, {
+    kind: "pickle",
+    hero: daily === null ? "—" : daily + "%",
+    heroLabel: "일일 크레딧 잔여",
+    rows: [{ label: "일일 크레딧", pct: daily, sub: note }],
+    tags
+  });
+}
+
+/* GPT·코덱스: 주간 한도와 초기화 일시만 (5시간 세션 한도를 제공하지 않는 플랜) */
+function weeklyUsage(u, meta) {
+  const weekly = pctOf(firstVal(u.weekly_pct, u.remaining_pct));
+  const reset = fmtReset(firstVal(u.weekly_reset_at, u.reset_at)) || resetFromText(u.weekly_label);
+  const note = strOf(u.weekly_label || u.remaining_label);
+  const tags = [{ label: "⏳ 초기화", value: reset || "미보고", cls: reset ? "" : "mute" }];
+  return Object.assign({}, meta, {
+    kind: "weekly",
+    hero: weekly === null ? "—" : weekly + "%",
+    heroLabel: "주간 한도 잔여",
+    rows: [{ label: "주간 한도", pct: weekly, sub: note }],
+    tags
+  });
+}
+
+/* 클로드·제미나이: 5시간 세션 + 주간 한도 (무료 사용권 칸은 없음) */
+function sessionWeeklyUsage(u, meta, todayCalls) {
+  const session = pctOf(firstVal(u.session_pct, u.five_hour_pct));
+  const weekly = pctOf(firstVal(u.weekly_pct, u.remaining_pct));
+  const sReset = fmtReset(firstVal(u.session_reset_at, u.session_reset)) || resetFromText(u.session_label);
+  const wReset = fmtReset(firstVal(u.weekly_reset_at, u.reset_at)) || resetFromText(u.weekly_label);
+  const rows = [
+    { label: "5시간 세션 한도", pct: session, sub: strOf(u.session_label) || (sReset ? sReset + " 초기화" : "") },
+    { label: "주간 한도", pct: weekly, sub: strOf(u.weekly_label) || (wReset ? wReset + " 초기화" : "") }
+  ];
+  const tags = [];
+  if (todayCalls) {
+    let calls = numOf(u.today_calls);
+    if (calls === null) {
+      const m = String(u.note || "").match(/오늘 호출\s*([\d,]+)\s*건/);
+      if (m) calls = numOf(m[1].replace(/,/g, ""));
+    }
+    tags.push({ label: "📞 오늘 호출", value: calls === null ? "미보고" : fmtNum(calls) + "건", cls: calls === null ? "mute" : "" });
+  }
+  if (sReset || wReset) tags.push({ label: "⏳ 초기화", value: [sReset, wReset].filter(Boolean).join(" · ") });
+  return Object.assign({}, meta, {
+    kind: todayCalls ? "gemini" : "claude",
+    hero: session !== null ? session + "%" : weekly !== null ? weekly + "%" : "—",
+    heroLabel: session !== null ? "5시간 한도 잔여" : "주간 한도 잔여",
+    rows,
+    tags
+  });
+}
+
+/* Groq 무료 티어: 일일 잔여 건수 + 분당 토큰 (퍼센트 게이지보다 건수가 기준) */
+function groqUsage(u, meta) {
+  const tpmText = ratioFromText(u.session_label || u.tpm_label || "", "토큰");
+  let remain = numOf(firstVal(u.daily_remaining_count, u.remaining_count));
+  let limit = numOf(firstVal(u.daily_limit, u.daily_total));
+  if (remain === null) {
+    const r = ratioFromText(u.remaining_label || "");
+    if (r) { remain = r.value; if (limit === null) limit = r.limit; }
+  }
+  let tpm = numOf(firstVal(u.tpm, u.tokens_per_minute));
+  let tpmLimit = numOf(firstVal(u.tpm_limit, u.tokens_per_minute_limit));
+  if (tpm === null && tpmText) { tpm = tpmText.value; if (tpmLimit === null) tpmLimit = tpmText.limit; }
+  const pct = pctOf(firstVal(u.daily_remaining_pct, u.remaining_pct, limit && remain !== null ? (remain / limit) * 100 : null));
+  const tags = [];
+  tags.push({
+    label: "⚡ 분당 토큰",
+    value: tpm === null ? "미보고" : fmtNum(tpm) + (tpmLimit ? " / " + fmtNum(tpmLimit) : ""),
+    cls: tpm === null ? "mute" : ""
+  });
+  const reset = strOf(firstVal(u.daily_reset_at, u.reset_at));
+  if (reset) tags.push({ label: "🔄 초기화", value: reset });
+  const hero = remain !== null ? fmtNum(remain) + (limit ? " / " + fmtNum(limit) : "건")
+    : pct !== null ? pct + "%" : "—";
+  return Object.assign({}, meta, {
+    kind: "groq",
+    hero,
+    heroLabel: remain !== null ? "일일 잔여 건수" : "일일 한도 잔여",
+    rows: pct === null ? [] : [{ label: "일일 한도", pct, sub: strOf(u.remaining_label) }],
+    tags
+  });
+}
+
+/* 남는 free_tier 항목(다른 무료 모델 등)은 예전 3게이지 양식으로 */
+function genericUsage(u, meta) {
+  return Object.assign({}, meta, {
+    kind: "generic",
+    hero: pctOf(u.remaining_pct) === null ? "—" : pctOf(u.remaining_pct) + "%",
+    heroLabel: strOf(firstVal(u.remaining_label, u.note)) || "집계 대기 중",
+    rows: [
+      { label: "세션 한도", pct: pctOf(u.session_pct), sub: strOf(u.session_label) },
+      { label: "주간 한도", pct: pctOf(u.weekly_pct), sub: strOf(u.weekly_label) }
+    ],
+    tags: []
+  });
+}
+
+function mergeNode(a, b) {
+  const out = Object.assign({}, b && typeof b === "object" ? b : {}, a && typeof a === "object" ? a : {});
+  return out;
+}
+function usageNode(val, freeTier, t) {
+  const direct = pickNode(val, [t.key].concat(t.alias || []), "updated_at");
+  const alt = freeTier[t.key + "_free"] || freeTier[t.key];
+  return mergeNode(direct, alt && typeof alt === "object" ? alt : null);
+}
+
 function fillUsage() {
   const val = lastUsageVal || {};
   const statusVal = lastStatusVal || {};
+  const freeTier = val.free_tier && typeof val.free_tier === "object" ? val.free_tier : {};
+
   ["pickle", "ai"].forEach((team) => {
     const box = usageEls[team];
+    if (!box) return;
     box.textContent = "";
     TEAM.filter((t) => t.team === team).forEach((t) => {
-      const u = pickNode(val, [t.key].concat(t.alias), "updated_at");
+      const u = usageNode(val, freeTier, t);
       const st = pickNode(statusVal, [t.key].concat(t.alias), "updatedAt");
       const stateKey = stateFromNode(st);
-      box.append(buildUsageCard({
+      const meta = {
         key: t.key, team, name: t.name, role: t.role, color: t.color,
-        remaining: pctOf(u.remaining_pct),
-        remainingLabel: u.remaining_label || u.label || "집계 대기 중",
-        session: pctOf(u.session_pct),
-        sessionLabel: u.session_label || "",
-        weekly: pctOf(u.weekly_pct),
-        weeklyLabel: u.weekly_label || "",
-        free: pctOf(u.free_pct),
-        freeLabel: u.free_label || "",
         example: !!u.example,
-        updatedAt: u.updated_at,
-        source: st.model || t.plate,
+        updatedAt: u.updated_at || u.updatedAt,
+        source: st.model || u.model || t.plate,
         state: { txt: STATE_TXT[stateKey], dot: stateDot(stateKey) }
-      }));
+      };
+      let spec;
+      if (t.key === "claude") spec = sessionWeeklyUsage(u, meta, false);
+      else if (t.key === "gemini") spec = sessionWeeklyUsage(u, meta, true);
+      else if (t.key === "gpt" || t.key === "codex") spec = weeklyUsage(u, meta);
+      else spec = pickleUsage(u, meta);
+      box.append(buildUsageCard(spec));
     });
   });
 
-  const free = val.free_tier && typeof val.free_tier === "object" ? val.free_tier : {};
-  usageEls.free.textContent = "";
-  const freeList = Object.entries(free).filter(([, n]) => n && typeof n === "object");
-  if (!freeList.length) {
-    const e = document.createElement("div");
-    e.className = "f-empty";
-    e.innerHTML = "<div><b>무료 사용권 정보가 없어요</b>RTDB /usage/free_tier 에 Gemini·Groq 무료 한도를 적어 두면 여기에 보여요.</div>";
-    usageEls.free.append(e);
-  } else {
-    freeList.forEach(([key, n]) => {
-      const card = buildUsageCard({
+  /* 무료 티어: Gemini 무료 티어는 위 제미나이 카드로 합쳐 중복을 없애고,
+     Groq은 건수·토큰 중심 전용 양식으로 보여 준다. */
+  const freeBox = usageEls.free;
+  const freeGroup = $("#usageFreeGroup");
+  const freeSub = $("#usageFreeSub");
+  if (freeBox) {
+    freeBox.textContent = "";
+    const cards = [];
+    const groq = mergeNode(val.groq, freeTier.groq_free || freeTier.groq);
+    if (groq && Object.keys(groq).length) {
+      cards.push({ name: groq.name || "Groq 무료 티어" });
+      freeBox.append(buildUsageCard(groqUsage(groq, {
+        key: "groq", team: "free", name: groq.name || "Groq 무료 티어",
+        role: groq.model || "openai/gpt-oss-120b", color: "#d7913f",
+        updatedAt: groq.updated_at || groq.updatedAt,
+        source: "무료 티어"
+      })));
+    }
+    Object.entries(freeTier).forEach(([key, n]) => {
+      if (!n || typeof n !== "object") return;
+      if (/^gemini/i.test(key) || /^groq/i.test(key)) return; // 위 카드로 합침
+      cards.push({ name: n.name || key });
+      freeBox.append(buildUsageCard(genericUsage(n, {
         key, team: "free", name: n.name || key, role: n.model || "", color: "#d7913f",
-        remaining: pctOf(n.remaining_pct),
-        remainingLabel: n.remaining_label || n.note || "집계 대기 중",
-        session: pctOf(n.session_pct),
-        sessionLabel: n.session_label || "",
-        weekly: pctOf(n.weekly_pct),
-        weeklyLabel: n.weekly_label || "",
-        free: pctOf(n.free_pct),
-        freeLabel: n.free_label || "",
         updatedAt: n.updated_at,
-        source: n.note || "무료 티어",
-        state: null
-      });
-      usageEls.free.append(card);
+        source: n.note || "무료 티어"
+      })));
     });
+    if (freeGroup) freeGroup.hidden = cards.length === 0;
+    if (freeSub) freeSub.textContent = cards.length ? cards.map((c) => c.name).join(" · ") : "";
   }
 }
 
@@ -1701,8 +1927,20 @@ lockForm.addEventListener("submit", async (e) => {
   lockErr.textContent = "";
   enterBtn.disabled = true;
   enterBtn.textContent = "들어가는 중…";
+  /* 비밀번호 저장 프롬프트용 자격 증명은 폼이 화면에서 사라지기 전에 만들어 둔다. */
+  let saveCred = null;
+  try {
+    if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
+      saveCred = new PasswordCredential(lockForm);
+    }
+  } catch (_) { saveCred = null; }
   try {
     await signInWithEmailAndPassword(auth, OFFICE_EMAIL, pw);
+    /* SPA라 페이지 이동이 없어서 Chrome이 스스로 저장 팝업을 띄우지 않는다.
+       로그인 성공 직후 직접 저장을 요청해 "비밀번호를 저장할까요?"가 뜨게 한다. */
+    if (saveCred) {
+      try { await navigator.credentials.store(saveCred); } catch (_) {}
+    }
     pwEl.value = "";
   } catch (err) {
     const code = (err && err.code) || "";
@@ -1776,6 +2014,18 @@ window.__office = {
   get seats() { return [...document.querySelectorAll(".seat")].map((s) => ({ key: s.dataset.key, state: s.dataset.state, task: s.querySelector(".task").textContent, bubble: s.querySelector('[data-role="bubble"]').textContent })); },
   get feed() { return document.querySelectorAll(".f-item").length; },
   get usageCards() { return document.querySelectorAll(".ucard").length; },
+  get usageDetail() {
+    return [...document.querySelectorAll(".ucard")].map((c) => ({
+      key: c.dataset.key, kind: c.dataset.kind,
+      hero: c.querySelector(".uc-main b").textContent,
+      heroLabel: c.querySelector(".u-label").textContent,
+      rows: [...c.querySelectorAll(".g")].map((g) => ({
+        label: g.querySelector(".g-top span").textContent,
+        val: g.querySelector(".g-top b").textContent
+      })),
+      tags: [...c.querySelectorAll(".ptag")].map((p) => p.textContent)
+    }));
+  },
   get filter() { return filterKey; },
   get states() { return Object.fromEntries([...document.querySelectorAll(".seat")].map((s) => [s.dataset.key, s.dataset.state])); },
   get streamingBadges() { return document.querySelectorAll('.f-live').length; }
