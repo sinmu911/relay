@@ -1680,7 +1680,10 @@ function sessionWeeklyUsage(u, meta, todayCalls) {
     }
     tags.push({ label: "📞 오늘 호출", value: calls === null ? "미보고" : fmtNum(calls) + "건", cls: calls === null ? "mute" : "" });
   }
-  if (sReset || wReset) tags.push({ label: "⏳ 초기화", value: [sReset, wReset].filter(Boolean).join(" · ") });
+  if (sReset || wReset) {
+    const all = sReset === wReset ? [sReset] : [sReset, wReset].filter(Boolean);
+    tags.push({ label: "⏳ 초기화", value: all.join(" · ") });
+  }
   return Object.assign({}, meta, {
     kind: todayCalls ? "gemini" : "claude",
     hero: session !== null ? session + "%" : weekly !== null ? weekly + "%" : "—",
@@ -2014,6 +2017,9 @@ window.__office = {
   get seats() { return [...document.querySelectorAll(".seat")].map((s) => ({ key: s.dataset.key, state: s.dataset.state, task: s.querySelector(".task").textContent, bubble: s.querySelector('[data-role="bubble"]').textContent })); },
   get feed() { return document.querySelectorAll(".f-item").length; },
   get usageCards() { return document.querySelectorAll(".ucard").length; },
+  /* 검수용: 데이터를 넣어 카드 모양만 확인한다(통신 없이 화면 표시만 바뀌고,
+     새로고침하면 RTDB 값으로 돌아온다). */
+  previewUsage(v) { renderUsage(v || {}); return this.usageDetail; },
   get usageDetail() {
     return [...document.querySelectorAll(".ucard")].map((c) => ({
       key: c.dataset.key, kind: c.dataset.kind,
