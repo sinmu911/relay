@@ -209,7 +209,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-state="online"] .dot{background:var(--ok);box-shadow:0 0 0 2px rgba(74,169,111,.16)}
 .seat[data-state="working"] .dot{background:var(--warn);box-shadow:0 0 0 2px rgba(224,172,28,.18);animation:pulse 1.7s infinite}
 .seat[data-state="idle"] .dot{background:var(--off)}
-.seat[data-state="standby"] .dot,.seat[data-state="offline"] .dot{background:#cdc7d2;box-shadow:0 0 0 2px rgba(140,132,150,.10)}
+.seat[data-state="standby"] .dot,.seat[data-state="offline"] .dot,.seat[data-state="unknown"] .dot{background:#c8c3cf;box-shadow:0 0 0 2px rgba(140,132,150,.10)}
+.seat[data-state="limit"] .dot{background:#d9822b;box-shadow:0 0 0 2px rgba(217,130,43,.18)}
+.seat[data-state="blocked"] .dot{background:#cc5a5a;box-shadow:0 0 0 2px rgba(204,90,90,.18)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .seat .state{font-size:10px;line-height:1.2;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .seat .task{margin:2px 0 0;font-size:10.5px;line-height:1.32;color:var(--ink2);max-width:100%;
@@ -278,6 +280,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .f-who .tag.ai{background:var(--mint-l);color:#1f7a62;border-color:var(--mint-b)}
 .f-who .tag.user{background:#efece9;color:#6c6473;border-color:#e2ddd7}
 .f-who time{font-variant-numeric:tabular-nums}
+.f-who .f-live{font-size:9px;font-weight:800;color:#8a7660;background:#f6f1e9;border:1px solid var(--line);
+  border-radius:999px;padding:0 6px;line-height:1.5;animation:pulse 1.4s infinite}
 .f-txt{max-width:100%;background:#fff;border:1px solid var(--line);border-radius:3px 11px 11px 11px;
   padding:7px 10px;font-size:12.5px;line-height:1.52;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;
   box-shadow:0 1px 3px rgba(90,70,50,.05)}
@@ -596,7 +600,7 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
   setPersistence, browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, onValue, push, get } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, onValue, push, get, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD_BhK_JIHXq7o0iK_9EFT0rXbMzbjoqI4",
@@ -627,8 +631,30 @@ const NAME_TO_KEY = {
   "yeolmaedal": "yeolmaedal", "gyeouri": "gyeouri", "gyeoul": "gyeouri",
   "macmorning": "macmorning", "mcmorning": "macmorning", "codex": "codex", "서준": "user"
 };
-const STATE_TXT = { online: "온라인", working: "작업 중", idle: "대기 중", standby: "연결 대기", offline: "오프라인" };
-const STATE_RANK = { working: 3, online: 2, idle: 1, standby: 0, offline: 0 };
+/* 비서실 현황판 상태(지시서 7번) — 검증된 실제 상태만 표시한다.
+   online  실제 응답 검증 완료 / working 실제 작업 수행 중 / idle 연결 정상·작업 대기
+   limit   구독 사용량 소진 / offline 연결 단절 / blocked 권한·외부 의존성 차단 / unknown 검증 증거 없음
+   단순 프로세스 실행이나 인증 성공만으로 ONLINE을 표시하지 않는다(verified:false → 확인 전). */
+const STATE_TXT = {
+  online: "온라인", working: "작업 중", idle: "대기 중",
+  limit: "한도 소진", blocked: "차단됨", offline: "오프라인", unknown: "확인 전"
+};
+const STATE_ALIAS = {
+  standby: "unknown", "rate_limited": "limit", ratelimited: "limit", quota: "limit", exhausted: "limit",
+  down: "offline", disconnected: "offline", error: "blocked", auth_required: "blocked"
+};
+/* 연결이 살아 있는 상태(요약의 '온라인' 수) */
+const STATE_CONNECTED = { online: true, working: true, idle: true };
+function normState(raw) {
+  const s = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (s && Object.prototype.hasOwnProperty.call(STATE_TXT, s)) return s;
+  if (s && Object.prototype.hasOwnProperty.call(STATE_ALIAS, s)) return STATE_ALIAS[s];
+  return "unknown";
+}
+function stateDot(s) {
+  return s === "working" ? "#e0ac1c" : s === "online" ? "#4aa96f" : s === "idle" ? "#8a8194"
+    : s === "limit" ? "#d9822b" : s === "blocked" ? "#cc5a5a" : s === "offline" ? "#b0a9b6" : "#cdc7d2";
+}
 
 /* ---------- character art ---------- */
 const ART = {
@@ -790,6 +816,9 @@ const $ = (s) => document.querySelector(s);
 const lockEl = $("#lock"), appEl = $("#app"), bootEl = $("#boot");
 const lockForm = $("#lockForm"), pwEl = $("#pw"), enterBtn = $("#enter"), lockErr = $("#lockErr");
 const feedEl = $("#feed"), feedCnt = $("#feedCnt"), jumpEl = $("#jump");
+const feedEls = new Map();   // 메시지 key → DOM(스트리밍 청크 시 그 항목만 갈아 끼우기)
+const feedSigs = new Map();  // 메시지 key → 내용 지문
+let feedKeys = "";           // 목록 구조(순서·구성) 지문
 const liveEl = $("#live"), liveTxt = $("#liveTxt"), live2 = $("#live2");
 const officePanel = $("#officePanel"), collapseBtn = $("#collapse"), toastEl = $("#toast");
 const sumPickle = $("#sumPickle"), sumAi = $("#sumAi");
@@ -885,16 +914,35 @@ document.querySelectorAll(".seats").forEach((box) => {
 });
 $("#lockArt").innerHTML = KEYS.map((k) => `<span class="c">${ART[k]}</span>`).join("");
 
+function tsNum(v) {
+  if (typeof v === "number" && isFinite(v)) return v;
+  if (typeof v === "string" && v) { const p = Date.parse(v); return isNaN(p) ? 0 : p; }
+  return 0;
+}
+function nodeTs(n, tsField) {
+  if (!n || typeof n !== "object") return 0;
+  return tsNum(n[tsField]) || tsNum(n.updatedAt) || tsNum(n.updated_at) || tsNum(n.ts) || 0;
+}
+/* 표준 키가 있으면 구 키(별칭)와 섞지 않고 표준 키만 본다(중복 키가 화면을 덮어쓰지 않게). */
 function pickNode(src, keys, tsField) {
   if (!src || typeof src !== "object") return {};
+  const list = [].concat(keys).filter((k) => src[k] && typeof src[k] === "object");
+  if (!list.length) return {};
+  const canon = src[list[0]];
+  if (canon && typeof canon === "object" && Object.keys(canon).length) return canon;
   let best = null, bestTs = -1;
-  [].concat(keys).forEach((k) => {
+  list.forEach((k) => {
     const n = src[k];
-    if (!n || typeof n !== "object") return;
-    const ts = Number(n[tsField] || n.updatedAt || 0);
+    const ts = nodeTs(n, tsField);
     if (best === null || ts > bestTs) { best = n; bestTs = ts; }
   });
   return best || {};
+}
+
+function stateFromNode(st) {
+  let s = normState(st.state);
+  if ((s === "online" || s === "working") && st.verified === false) s = "unknown";
+  return s;
 }
 
 function renderStatus(val) {
@@ -905,21 +953,25 @@ function renderStatus(val) {
     const st = pickNode(val, [t.key].concat(t.alias), "updatedAt");
     const seat = document.querySelector('.seat[data-key="' + t.key + '"]');
     if (!seat) return;
-    const state = Object.prototype.hasOwnProperty.call(STATE_TXT, st.state) ? st.state : "idle";
+    const state = stateFromNode(st);
+    const ts = nodeTs(st, "updatedAt");
     seat.dataset.state = state;
     seat.querySelector(".meta b").textContent = st.name || t.name;
-    seat.querySelector(".state").textContent = STATE_TXT[state] + (st.updatedAt ? " · " + rel(st.updatedAt) : "");
-    seat.querySelector(".task").textContent = st.task || t.role;
+    seat.querySelector(".state").textContent = STATE_TXT[state] + (ts ? " · " + rel(ts) : "");
+    seat.querySelector(".task").textContent = st.task || (state === "unknown" ? "검증 전" : t.role);
     seat.querySelector(".plate").textContent = st.model || st.handle || t.plate;
     const b = seat.querySelector('[data-role="bubble"]');
     const txt = (st.bubble || "").toString().trim();
     if (txt) { b.textContent = txt; b.hidden = false; } else { b.textContent = ""; b.hidden = true; }
-    seat.setAttribute("aria-label", `${st.name || t.name} · ${STATE_TXT[state]}${st.task && st.task !== STATE_TXT[state] && st.task !== "연결 대기 중" ? " · " + st.task : ""}`);
+    const label = `${st.name || t.name} · ${STATE_TXT[state]}${st.task ? " · " + st.task : ""}`;
+    seat.setAttribute("aria-label", label);
+    seat.title = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음");
     counts[t.team].n++;
-    if (STATE_RANK[state] >= 2) counts[t.team].on++;
+    if (STATE_CONNECTED[state]) counts[t.team].on++;
   });
   sumPickle.textContent = counts.pickle.on + "/" + counts.pickle.n + " 온라인";
   sumAi.textContent = counts.ai.on + "/" + counts.ai.n + " 온라인";
+  sumPickle.title = sumAi.title = "온라인 = 응답 검증 완료 · 작업 중 · 대기 중(연결 정상). 한도 소진·차단·확인 전은 빠집니다.";
   if (lastUsageVal) renderUsage(lastUsageVal);
 }
 
@@ -972,6 +1024,7 @@ function buildItem(m) {
   wrap.className = "f-item";
   const k = senderKey(m);
   wrap.dataset.sender = k;
+  if (m.key) wrap.dataset.msgKey = m.key;
 
   const av = document.createElement("span");
   av.className = "f-av";
@@ -997,6 +1050,13 @@ function buildItem(m) {
     t.textContent = hhmm(m.ts);
     t.title = new Date(m.ts).toLocaleString("ko-KR");
     who.append(t);
+  }
+  // 스트리밍 중인 답변(맥모닝이 같은 메시지 text를 PATCH로 덮어쓰는 동안)
+  if (k !== "user" && String(m.status || "").toLowerCase() === "streaming") {
+    const sb = document.createElement("span");
+    sb.className = "f-live";
+    sb.textContent = "작성 중…";
+    who.append(sb);
   }
   body.append(who);
 
@@ -1042,6 +1102,14 @@ function nearBottom() {
   return feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 80;
 }
 
+function msgSig(m) {
+  return [
+    m.text || "", m.status || "", m.ts || "",
+    Array.isArray(m.imageIds) ? m.imageIds.join("+") : "",
+    Array.isArray(m.images) ? m.images.length : 0
+  ].join("\u0001");
+}
+
 function renderFeed(val, keepScroll) {
   rawMessages = val;
   const arr = [];
@@ -1064,7 +1132,36 @@ function renderFeed(val, keepScroll) {
   maxTs = Math.max(maxTs, latest);
 
   const list = filterKey ? msgs.filter((m) => senderKey(m) === filterKey) : msgs;
+  const keysNow = list.map((m) => m.key).join(",");
+
+  // 목록 구조가 그대로면 내용이 바뀐 항목만 제자리에서 갈아 끼운다.
+  // (맥모닝이 codex app-server 청크를 같은 메시지의 text에 PATCH로 덮어쓸 때 화면 전체를 다시 그리지 않게)
+  if (!keepScroll && keysNow === feedKeys && list.length === feedEls.size) {
+    let touched = 0;
+    list.forEach((m) => {
+      const sig = msgSig(m);
+      if (feedSigs.get(m.key) === sig) return;
+      const old = feedEls.get(m.key);
+      if (!old) return;
+      const nv = buildItem(m);
+      old.replaceWith(nv);
+      feedEls.set(m.key, nv);
+      feedSigs.set(m.key, sig);
+      touched++;
+    });
+    feedCnt.textContent = list.length + "건";
+    if (touched && stick) {
+      feedEl.scrollTop = feedEl.scrollHeight;
+      unread = 0;
+      jumpEl.hidden = true;
+      paintTitle();
+    }
+    return;
+  }
+
   feedEl.textContent = "";
+  feedEls.clear();
+  feedSigs.clear();
   if (!list.length) {
     const e = document.createElement("div");
     e.className = "f-empty";
@@ -1083,9 +1180,13 @@ function renderFeed(val, keepScroll) {
         feedEl.append(d);
         lastDay = dk;
       }
-      feedEl.append(buildItem(m));
+      const item = buildItem(m);
+      feedEl.append(item);
+      feedEls.set(m.key, item);
+      feedSigs.set(m.key, msgSig(m));
     });
   }
+  feedKeys = keysNow;
   feedCnt.textContent = list.length + "건";
   if (stick) {
     feedEl.scrollTop = feedEl.scrollHeight;
@@ -1432,7 +1533,7 @@ function fillUsage() {
     TEAM.filter((t) => t.team === team).forEach((t) => {
       const u = pickNode(val, [t.key].concat(t.alias), "updated_at");
       const st = pickNode(statusVal, [t.key].concat(t.alias), "updatedAt");
-      const stateKey = Object.prototype.hasOwnProperty.call(STATE_TXT, st.state) ? st.state : "idle";
+      const stateKey = stateFromNode(st);
       box.append(buildUsageCard({
         key: t.key, team, name: t.name, role: t.role, color: t.color,
         remaining: pctOf(u.remaining_pct),
@@ -1446,7 +1547,7 @@ function fillUsage() {
         example: !!u.example,
         updatedAt: u.updated_at,
         source: st.model || t.plate,
-        state: { txt: STATE_TXT[stateKey], dot: stateKey === "working" ? "#e0ac1c" : stateKey === "online" ? "#4aa96f" : "#bcb6c3" }
+        state: { txt: STATE_TXT[stateKey], dot: stateDot(stateKey) }
       }));
     });
   });
@@ -1534,7 +1635,7 @@ setPersistence(auth, browserLocalPersistence).catch(() => {});
 function startListeners() {
   stopListeners();
   detach.push(onValue(ref(db, "status"), (s) => renderStatus(s.val()), () => toast("상태를 읽지 못했어요.")));
-  detach.push(onValue(ref(db, "messages"), (s) => renderFeed(s.val(), !msgs.length), () => toast("활동 기록을 읽지 못했어요.")));
+  detach.push(onValue(query(ref(db, "messages"), limitToLast(150)), (s) => renderFeed(s.val(), !msgs.length), () => toast("활동 기록을 읽지 못했어요.")));
   detach.push(onValue(ref(db, "usage"), (s) => renderUsage(s.val()), () => toast("사용량을 읽지 못했어요.")));
   detach.push(onValue(ref(db, ".info/connected"), (s) => setLive(!!s.val())));
 }
@@ -1557,6 +1658,9 @@ function leave() {
   msgs = [];
   rawMessages = null;
   feedEl.textContent = "";
+  feedEls.clear();
+  feedSigs.clear();
+  feedKeys = "";
   feedCnt.textContent = "0건";
   maxTs = 0;
   unread = 0;
@@ -1660,7 +1764,9 @@ window.__office = {
   get seats() { return [...document.querySelectorAll(".seat")].map((s) => ({ key: s.dataset.key, state: s.dataset.state, task: s.querySelector(".task").textContent, bubble: s.querySelector('[data-role="bubble"]').textContent })); },
   get feed() { return document.querySelectorAll(".f-item").length; },
   get usageCards() { return document.querySelectorAll(".ucard").length; },
-  get filter() { return filterKey; }
+  get filter() { return filterKey; },
+  get states() { return Object.fromEntries([...document.querySelectorAll(".seat")].map((s) => [s.dataset.key, s.dataset.state])); },
+  get streamingBadges() { return document.querySelectorAll('.f-live').length; }
 };
 const imgModalEl = $("#imgModal");
 if (imgModalEl) imgModalEl.addEventListener("click", () => { imgModalEl.hidden = true; });
