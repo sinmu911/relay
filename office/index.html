@@ -465,6 +465,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
     <div class="lock-art"><div class="la-row" id="lockArt"></div><i class="la-desk"></i></div>
     <h1>피클 합동 비서실</h1>
     <p class="sub">피클 팀 셋 + AI 팀 넷이 함께 있는 방</p>
+    <input id="acct" type="email" name="email" autocomplete="username" value="office@seojun.local" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:0;top:0;width:1px;height:1px;margin:0;padding:0;border:0;opacity:0;pointer-events:none">
     <label class="fl" for="pw">비밀번호</label>
     <input id="pw" type="password" autocomplete="current-password" placeholder="비밀번호를 입력해 주세요" required>
     <button id="enter" type="submit">입장하기</button>
@@ -1630,8 +1631,6 @@ const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
 const db = getDatabase(fbApp);
 
-setPersistence(auth, browserLocalPersistence).catch(() => {});
-
 function startListeners() {
   stopListeners();
   detach.push(onValue(ref(db, "status"), (s) => renderStatus(s.val()), () => toast("상태를 읽지 못했어요.")));
@@ -1676,11 +1675,24 @@ function leave() {
   setTimeout(() => { try { pwEl.focus({ preventScroll: true }); } catch (e) {} }, 80);
 }
 
-onAuthStateChanged(auth, (u) => {
+/* 세션 유지 설정을 쓰고 나서 로그인 상태 감지를 붙인다.
+   setPersistence를 기다리지 않고 바로 감지를 걸면, 저장소가 아직 local로
+   바뀌기 전 상태를 읽어 새로고침 때 로그인이 풀렸다. */
+function handleAuthState(u) {
   if (u) enter();
   else if (!booting) leave();
   else { booting = false; setScreen("lock"); setTimeout(() => pwEl.focus(), 80); }
-});
+}
+
+(async function beginAuth() {
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+  } catch (err) {
+    /* 유지 설정이 실패해도 이번 방문은 쓸 수 있게 넘어간다(다음 방문에 다시 로그인). */
+    console.warn("[office] 세션 유지 설정 실패:", (err && err.code) || err);
+  }
+  onAuthStateChanged(auth, handleAuthState);
+})();
 
 lockForm.addEventListener("submit", async (e) => {
   e.preventDefault();
