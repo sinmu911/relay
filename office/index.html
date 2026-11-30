@@ -1632,8 +1632,9 @@ function pickleUsage(u, meta) {
   if (full === null && half === null) {
     tags.push({ label: "🎟 리셋 티켓", value: "미보고", cls: "mute" });
   } else {
-    tags.push({ label: "🎟 전체", value: full === null ? "—" : fmtNum(full) + "장", cls: "tk" });
-    tags.push({ label: "반절", value: half === null ? "—" : fmtNum(half) + "장", cls: "tk" });
+    const f = full === null ? "—" : fmtNum(full) + "장";
+    const h = half === null ? "—" : fmtNum(half) + "장";
+    tags.push({ label: "🎟 초기화권", value: "전체 " + f + " · 반절 " + h, cls: "tk" });
   }
   const ev = strOf(u.event_badge);
   if (ev) tags.push({ label: "🎁", value: ev, cls: "ev" });
