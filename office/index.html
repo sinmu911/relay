@@ -989,15 +989,18 @@ function renderStatus(val) {
     if (!seat) return;
     const state = stateFromNode(st);
     const ts = nodeTs(st, "updatedAt");
+    /* 좌석 이름은 화면(TEAM)이 정한다 — 노드가 예전 이름('클로드')을 남겨 두어도
+       좌석 표기가 흔들리지 않게 한다(상태·작업·모델·말풍선만 노드 값을 쓴다). */
+    const nm = t.name;
     seat.dataset.state = state;
-    seat.querySelector(".meta b").textContent = st.name || t.name;
+    seat.querySelector(".meta b").textContent = nm;
     seat.querySelector(".state").textContent = STATE_TXT[state] + (ts ? " · " + rel(ts) : "");
     seat.querySelector(".task").textContent = st.task || (state === "unknown" ? "검증 전" : t.role);
     seat.querySelector(".plate").textContent = st.model || st.handle || t.plate;
     const b = seat.querySelector('[data-role="bubble"]');
     const txt = (st.bubble || "").toString().trim();
     if (txt) { b.textContent = txt; b.hidden = false; } else { b.textContent = ""; b.hidden = true; }
-    const label = `${st.name || t.name} · ${STATE_TXT[state]}${st.task ? " · " + st.task : ""}`;
+    const label = `${nm} · ${STATE_TXT[state]}${st.task ? " · " + st.task : ""}`;
     seat.setAttribute("aria-label", label);
     seat.title = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음");
     counts[t.team].n++;
@@ -2058,6 +2061,7 @@ window.__office = {
   /* 검수용: 데이터를 넣어 카드 모양만 확인한다(통신 없이 화면 표시만 바뀌고,
      새로고침하면 RTDB 값으로 돌아온다). */
   previewUsage(v) { renderUsage(v || {}); return this.usageDetail; },
+  previewStatus(v) { renderStatus(v || {}); return this.seats; },
   get usageDetail() {
     return [...document.querySelectorAll(".ucard")].map((c) => ({
       key: c.dataset.key, kind: c.dataset.kind,
