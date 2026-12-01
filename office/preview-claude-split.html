@@ -1791,7 +1791,8 @@ function fillUsage() {
     const box = usageEls[team];
     if (!box) return;
     box.textContent = "";
-    TEAM.filter((t) => t.team === team).forEach((t) => {
+    // 클로드 블로그는 클로드 비서실장과 같은 Claude Max 계정이라 카드를 따로 그리지 않는다(중복 집계 방지)
+    TEAM.filter((t) => t.team === team && t.key !== "claude_blog").forEach((t) => {
       const u = t.key === "claude" ? sharedClaudeUsage(val, freeTier) : usageNode(val, freeTier, t);
       const st = pickNode(statusVal, [t.key].concat(t.alias), "updatedAt");
       const stateKey = stateFromNode(st);
