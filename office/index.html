@@ -241,7 +241,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-key="gyeouri"] .mug{background:#e9f6fb;border-color:#c6e6f2}
 .seat[data-key="macmorning"] .mug{background:#fdf1e4;border-color:#e8c9a6}
 .seat[data-key="claude"] .mug{background:#fbeee7;border-color:#eecbb9}
-.seat[data-key="claude_blog"] .mug{background:#fdf4ee;border-color:#f2ddcd}
+.seat[data-key="claude_blog"] .mug{background:#fbeee7;border-color:#eecbb9}
 .seat[data-key="gemini"] .mug{background:#eef0fd;border-color:#d3d8f6}
 .seat[data-key="codex"] .mug{background:#eef0f3;border-color:#d7dbe2}
 .seat[data-key="gpt"] .mug{background:#e8f7f2;border-color:#c3e9dd}
@@ -251,7 +251,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-key="gyeouri"] .meta b{color:#2f86a6}
 .seat[data-key="macmorning"] .meta b{color:#b06f2e}
 .seat[data-key="claude"] .meta b{color:#b9623f}
-.seat[data-key="claude_blog"] .meta b{color:#c2724f}
+.seat[data-key="claude_blog"] .meta b{color:#b9623f}
 /* 이름이 두 단어(클로드 비서실장 / 클로드 블로그)라 좁은 화면에서 잘리지 않게 단어 단위로 줄바꿈 */
 .seat[data-key="claude"] .meta,.seat[data-key="claude_blog"] .meta{white-space:normal}
 .seat[data-key="claude"] .meta b,.seat[data-key="claude_blog"] .meta b{flex:1 1 auto;min-width:0;white-space:normal;word-break:keep-all;line-height:1.15;text-align:center}
@@ -312,7 +312,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .chip[data-name="겨울이"]{background:var(--sky-l);border-color:var(--sky-b);color:#2f86a6}
 .chip[data-name="맥모닝"]{background:var(--apricot-l);border-color:var(--apricot-b);color:#b06f2e}
 .chip[data-name="클로드 비서실장"]{background:var(--coral-l);border-color:var(--coral-b);color:#b9623f}
-.chip[data-name="클로드 블로그"]{background:#fdf4ee;border-color:#f2ddcd;color:#c2724f}
+.chip[data-name="클로드 블로그"]{background:var(--coral-l);border-color:var(--coral-b);color:#b9623f}
 .chip[data-name="제미나이"]{background:var(--indigo-l);border-color:var(--indigo-b);color:#5a68c9}
 .chip[data-name="코덱스"]{background:var(--slate-l);border-color:var(--slate-b);color:#5b6472}
 .chip[data-name="GPT"]{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
@@ -583,7 +583,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
     <section class="tab-panel panel-usage" id="panel-usage" role="tabpanel" aria-labelledby="tab-usage" hidden>
       <div class="uhead">
         <h2>📊 남은 사용량</h2>
-        <p>AI마다 보는 한도가 달라요 — 피클 3인은 일일 크레딧·리셋 티켓, GPT·코덱스는 주간 한도, 클로드 비서실장·제미나이는 5시간·주간, Groq은 일일 건수·분당 토큰. 값은 RTDB <code>/usage</code>로 갱신돼요. 클로드 블로그는 클로드 비서실장과 같은 Claude Max 구독을 쓰므로 사용량은 한 카드에만 표시해요.</p>
+        <p>AI마다 보는 한도가 달라요 — 피클 3인은 일일 크레딧·리셋 티켓, GPT·코덱스는 주간 한도, 클로드 비서실장·제미나이는 5시간·주간, Groq은 일일 건수·분당 토큰. 값은 RTDB <code>/usage</code>로 갱신돼요. 클로드 블로그는 클로드 비서실장과 같은 Claude Max 구독을 써서 두 카드에 같은 수치가 보여요(합산하지 않아요).</p>
       </div>
 
       <div class="ugroup">
@@ -592,7 +592,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
       </div>
 
       <div class="ugroup">
-        <div class="ugroup-head"><span class="zt ai">AI 팀</span><span class="ugsub" id="usageAiSub">클로드 비서실장(블로그 공용) · 제미나이 · 코덱스 · GPT</span></div>
+        <div class="ugroup-head"><span class="zt ai">AI 팀</span><span class="ugsub" id="usageAiSub">클로드 비서실장 · 클로드 블로그(공용) · 제미나이 · 코덱스 · GPT</span></div>
         <div class="ugrid" id="usageAi"></div>
       </div>
 
@@ -604,7 +604,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
       <p class="ufoot">
         필드 규약 — 피클 3인 <code>session_pct</code>(또는 <code>daily_remaining_pct</code>)·<code>daily_reset_at</code>·<code>full_tickets</code>·<code>half_tickets</code>·<code>event_badge</code>,
         GPT·코덱스 <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>),
-        클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)는 같은 계정이라 이 카드 값으로 함께 보여요,
+        클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)도 같은 계정이라 같은 값을 함께 보여 줘요(중복 합산 없음),
         제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
         Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요.
       </p>
@@ -649,7 +649,7 @@ const TEAM = [
   { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "트렌드 · 공고 · 야놀자" },
   { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning"], plate: "@leeseojun55", color: "#b06f2e", role: "맥미니 · ERP · 블로그" },
   { key: "claude", team: "ai", name: "클로드 비서실장", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "비서실장 · 코드 · 분석 · 문서" },
-  { key: "claude_blog", team: "ai", name: "클로드 블로그", alias: [], plate: "claude-sonnet · 공용", color: "#c2724f", role: "블로그 · SEO · 콘텐츠" },
+  { key: "claude_blog", team: "ai", name: "클로드 블로그", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "블로그 · SEO · 콘텐츠" },
   { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "리서치 · 이미지 · 초안" },
   { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "코드 · 자동화 · 테스트" },
   { key: "gpt", team: "ai", name: "GPT", alias: [], plate: "gpt-4o-mini", color: "#1f7a62", role: "기획 · 아이디어 · 검수" }
@@ -658,8 +658,9 @@ const KEYS = TEAM.map((t) => t.key);
 const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
 const NAME_TO_KEY = {
   "열매달": "yeolmaedal", "겨울이": "gyeouri", "맥모닝": "macmorning",
-  "클로드": "claude", "클로드 비서실장": "claude", "클로드 블로그": "claude_blog", "클로드블로그": "claude_blog",
-  "claude_blog": "claude_blog", "제미나이": "gemini", "코덱스": "codex", "지피티": "gpt", "GPT": "gpt", "gpt": "gpt",
+  "클로드": "claude", "클로드 비서실장": "claude", "비서실장": "claude",
+  "클로드 블로그": "claude_blog", "블로그": "claude_blog", "claude_blog": "claude_blog", "클로드블로그": "claude_blog",
+  "제미나이": "gemini", "코덱스": "codex", "지피티": "gpt", "GPT": "gpt", "gpt": "gpt",
   "yeolmaedal": "yeolmaedal", "gyeouri": "gyeouri", "gyeoul": "gyeouri",
   "macmorning": "macmorning", "mcmorning": "macmorning", "codex": "codex", "서준": "user"
 };
@@ -1016,10 +1017,14 @@ function renderStatus(val) {
 function senderKey(m) {
   if (m.senderType === "user") return "user";
   const raw = String(m.sender || "").trim();
-  if (!raw) return "unknown";
-  const k = NAME_TO_KEY[raw] || NAME_TO_KEY[raw.toLowerCase()];
-  if (k) return k;
-  if (M[raw.toLowerCase()]) return raw.toLowerCase();
+  if (raw) {
+    const k = NAME_TO_KEY[raw] || NAME_TO_KEY[raw.toLowerCase()];
+    if (k) return k;
+    if (M[raw.toLowerCase()]) return raw.toLowerCase();
+  }
+  /* 브리지는 메시지에 agent("claude" | "claude_blog")도 함께 남긴다 — sender로 못 풀면 이걸 쓴다 */
+  const agent = String(m.agent || "").trim().toLowerCase();
+  if (agent && M[agent]) return agent;
   return "unknown";
 }
 function senderName(m) {
@@ -1041,11 +1046,14 @@ function senderTag(m) {
   return { cls: "", txt: "기타" };
 }
 
-/* 멘션 이름 — 긴 이름을 앞에 둬야 '클로드'가 '클로드 블로그'를 먼저 잡아먹지 않는다 */
-const MENTION_NAMES = ["클로드 비서실장", "클로드 블로그", "클로드블로그", "클로드비서실장", "열매달", "겨울이", "맥모닝", "클로드", "제미나이", "코덱스", "지피티", "GPT", "전체"];
-const MENTION_RE = new RegExp("@(" + MENTION_NAMES.join("|") + ")", "g");
-/* 붙여 쓴 '@클로드블로그'·'@클로드비서실장'도 띄어 쓴 이름으로 모아 준다 */
-const MENTION_CANON = { "클로드블로그": "클로드 블로그", "클로드비서실장": "클로드 비서실장" };
+/* 멘션 이름 — 긴 별칭을 앞에 둔다('클로드'가 '클로드 블로그'를 먼저 잡아먹지 않게).
+   맥모닝 브리지 명세(2026-12-01) 목록에 '클로드 비서실장' 띄어쓰기형만 보태 쓴다. */
+const MENTION_RE = /@(클로드\s?비서실장|클로드\s?블로그|claude_blog|열매달|겨울이|맥모닝|클로드|비서실장|블로그|제미나이|코덱스|지피티|GPT|전체)/g;
+/* 짧은 별칭이나 붙여 쓴 이름도 두 이름으로 모아 준다 */
+const MENTION_CANON = {
+  "클로드비서실장": "클로드 비서실장", "비서실장": "클로드 비서실장",
+  "클로드블로그": "클로드 블로그", "블로그": "클로드 블로그", "claude_blog": "클로드 블로그"
+};
 function mentionName(raw) {
   const s = String(raw || "").trim();
   return MENTION_CANON[s] || s;
@@ -1794,9 +1802,11 @@ function fillUsage() {
     const box = usageEls[team];
     if (!box) return;
     box.textContent = "";
-    // 클로드 블로그는 클로드 비서실장과 같은 Claude Max 계정이라 카드를 따로 그리지 않는다(중복 집계 방지)
-    TEAM.filter((t) => t.team === team && t.key !== "claude_blog").forEach((t) => {
-      const u = t.key === "claude" ? sharedClaudeUsage(val, freeTier) : usageNode(val, freeTier, t);
+    TEAM.filter((t) => t.team === team).forEach((t) => {
+      /* 클로드 비서실장·클로드 블로그는 같은 Claude Max 계정이라 같은 수치를 쓰고,
+         둘 중 더 최근 보고 값을 쓴다(카드마다 '공용'으로 표시하고 합산하지 않는다). */
+      const shared = t.key === "claude" || t.key === "claude_blog";
+      const u = shared ? sharedClaudeUsage(val, freeTier) : usageNode(val, freeTier, t);
       const st = pickNode(statusVal, [t.key].concat(t.alias), "updatedAt");
       const stateKey = stateFromNode(st);
       const meta = {
@@ -1811,6 +1821,11 @@ function fillUsage() {
         spec = sessionWeeklyUsage(u, meta, false);
         // 클로드 블로그와 같은 구독이라 숫자를 따로 그리지 않고 이 카드에서 함께 알린다
         spec.tags.push({ label: "🤝 공용", value: "클로드 블로그와 Claude Max 공유", cls: "tk" });
+      }
+      else if (t.key === "claude_blog") {
+        spec = sessionWeeklyUsage(u, meta, false);
+        // 같은 계정을 쓰므로 위 카드와 같은 수치를 보여 준다(중복 합산 없음)
+        spec.tags.push({ label: "🤝 공용", value: "클로드 비서실장과 같은 Claude Max 구독", cls: "tk" });
       }
       else if (t.key === "gemini") spec = sessionWeeklyUsage(u, meta, true);
       else if (t.key === "gpt" || t.key === "codex") spec = weeklyUsage(u, meta);
