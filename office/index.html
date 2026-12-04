@@ -358,8 +358,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .bar{height:6px;border-radius:999px;background:#efe8dd;overflow:hidden}
 .um{display:flex;align-items:center;gap:7px;min-width:0}
 .um b{flex:0 0 auto;font-size:12px;font-weight:800;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.um:first-of-type b{font-size:20px;letter-spacing:-.02em;line-height:1}
-.um.wide:first-of-type b{font-size:14px}
+.um.hero b{font-size:20px;letter-spacing:-.02em;line-height:1}
+.um.hero.wide b{font-size:14px}
 .umb{flex:1 1 34px;min-width:30px;height:5px;border-radius:999px;background:#efe8dd;overflow:hidden}
 .umb i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#a99be0,#7f68bb);transition:width .4s}
 .ucard[data-team="ai"] .umb i{background:linear-gradient(90deg,#79d3b8,#2f9c7f)}
@@ -1498,8 +1498,10 @@ function usageHead(o) {
   id.className = "uc-id";
   const nm = document.createElement("b");
   nm.textContent = o.name;
+  nm.title = o.name;
   const rl = document.createElement("small");
   rl.textContent = o.role;
+  rl.title = o.role;
   id.append(nm, rl);
   head.append(av, id);
   if (o.state) {
@@ -1517,9 +1519,9 @@ function usageHead(o) {
 }
 
 /* 값 + 게이지 + 짧은 라벨을 한 줄에: 큰 % 아래에 같은 말을 한 줄 더 쓰지 않는다 */
-function metricLine(value, pct, label, title) {
+function metricLine(value, pct, label, title, hero) {
   const row = document.createElement("div");
-  row.className = "um" + (pct === null ? " empty" : "") + (String(value || "").length > 6 ? " wide" : "");
+  row.className = "um" + (hero ? " hero" : "") + (pct === null ? " empty" : "") + (String(value || "").length > 6 ? " wide" : "");
   const b = document.createElement("b");
   b.textContent = value;
   const bar = document.createElement("span");
@@ -1558,7 +1560,7 @@ function buildUsageCard(o) {
   card.dataset.kind = o.kind || "";
   if (o.tip) card.title = o.tip;
   card.append(usageHead(o));
-  (o.metrics || []).forEach((m, i) => card.append(metricLine(m.value, m.pct, m.label, i === 0 ? o.tip : "")));
+  (o.metrics || []).forEach((m, i) => card.append(metricLine(m.value, m.pct, m.label, i === 0 ? o.tip : "", i === 0)));
 
   const foot = document.createElement("div");
   foot.className = "uc-foot";

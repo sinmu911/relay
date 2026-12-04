@@ -1,0 +1,268 @@
+/* 카드 머리: 아바타 · 이름 · 역할 · 상태 — 한 줄로 붙인다 */
+function usageHead(o) {
+  const head = document.createElement("div");
+  head.className = "uc-head";
+  const av = document.createElement("span");
+  av.className = "uc-av";
+  av.style.background = o.color;
+  av.textContent = o.name.slice(0, 1);
+  av.setAttribute("aria-hidden", "true");
+  const id = document.createElement("div");
+  id.className = "uc-id";
+  const nm = document.createElement("b");
+  nm.textContent = o.name;
+  const rl = document.createElement("small");
+  rl.textContent = o.role;
+  id.append(nm, rl);
+  head.append(av, id);
+  if (o.state) {
+    const st = document.createElement("span");
+    st.className = "uc-state";
+    const dot = document.createElement("i");
+    dot.className = "dot";
+    dot.style.background = o.state.dot || "#bcb6c3";
+    const t = document.createElement("span");
+    t.textContent = o.state.txt;
+    st.append(dot, t);
+    head.append(st);
+  }
+  return head;
+}
+
+/* 값 + 게이지 + 짧은 라벨을 한 줄에: 큰 % 아래에 같은 말을 한 줄 더 쓰지 않는다 */
+function metricLine(value, pct, label, title) {
+  const row = document.createElement("div");
+  row.className = "um" + (pct === null ? " empty" : "") + (String(value || "").length > 6 ? " wide" : "");
+  const b = document.createElement("b");
+  b.textContent = value;
+  const bar = document.createElement("span");
+  bar.className = "umb";
+  const fill = document.createElement("i");
+  fill.style.width = (pct === null ? 0 : pct) + "%";
+  if (pct !== null && pct < 20) fill.classList.add("low");
+  bar.append(fill);
+  const lab = document.createElement("span");
+  lab.className = "u-lab";
+  lab.textContent = label || "";
+  row.append(b, bar, lab);
+  if (title) row.title = title;
+  return row;
+}
+
+function tagEl(it) {
+  const s = document.createElement("span");
+  s.className = "ptag" + (it.cls ? " " + it.cls : "");
+  if (it.title) s.title = it.title;
+  if (it.label) s.append(document.createTextNode(it.label + (it.value ? " " : "")));
+  if (it.value) {
+    const b = document.createElement("b");
+    b.textContent = it.value;
+    s.append(b);
+  }
+  return s;
+}
+
+/* 카드 한 장 = 머리 1줄 + 값·게이지 줄 + 꼬리 1줄(초기화권·초기화 시각 | 갱신 시각) */
+function buildUsageCard(o) {
+  const card = document.createElement("article");
+  card.className = "ucard";
+  card.dataset.team = o.team;
+  card.dataset.key = o.key;
+  card.dataset.kind = o.kind || "";
+  if (o.tip) card.title = o.tip;
+  card.append(usageHead(o));
+  (o.metrics || []).forEach((m, i) => card.append(metricLine(m.value, m.pct, m.label, i === 0 ? o.tip : "")));
+
+  const foot = document.createElement("div");
+  foot.className = "uc-foot";
+  const meta = document.createElement("span");
+  meta.className = "uc-meta";
+  (o.chips || []).forEach((c) => { if (c) meta.append(tagEl(c)); });
+  if (o.note) {
+    const s = document.createElement("span");
+    s.textContent = o.note;
+    meta.append(s);
+  }
+  const tm = document.createElement("span");
+  tm.className = "uc-ts";
+  tm.textContent = o.updatedAt ? "갱신 " + stamp(o.updatedAt) : "갱신 전";
+  foot.append(meta, tm);
+  card.append(foot);
+  return card;
+}
+
+/* 값 다루기 */
+function firstVal() {
+  for (let i = 0; i < arguments.length; i++) {
+    const v = arguments[i];
+    if (v !== null && v !== undefined && v !== "") return v;
+  }
+  return null;
+}
+function numOf(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return isFinite(n) ? n : null;
+}
+function strOf(v) {
+  return v === null || v === undefined ? "" : String(v).trim();
+}
+function fmtNum(n) {
+  return n === null || n === undefined ? "—" : Number(n).toLocaleString("ko-KR");
+}
+/* 초기화 시각: 숫자 타임스탬프나 ISO 문자열이면 12/01 08:23 형태로, 그 밖에는 적힌 그대로 */
+function fmtReset(v) {
+  const s = strOf(v);
+  if (!s) return "";
+  const raw = Number(s);
+  const d = /^\d{10,}$/.test(s.replace(/[^0-9]/g, "")) && isFinite(raw) ? new Date(raw) : new Date(s);
+  if (!isNaN(d.getTime()) && /^\d{4}-\d{2}-\d{2}|\d{10,}$/.test(s)) {
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return (d.getMonth() + 1) + "/" + String(d.getDate()).padStart(2, "0") + " " + hh + ":" + mm;
+  }
+  return s;
+}
+/* 옛 보고(문장 라벨)만 있는 항목을 위한 임시 보조: "999/1,000건" 같은 숫자를 꺼낸다 */
+function ratioFromText(s, unit) {
+  const m = String(s || "").match(/([\d,]+)\s*\/\s*([\d,]+)\s*/);
+  if (!m) return null;
+  const a = numOf(m[1].replace(/,/g, ""));
+  const b = numOf(m[2].replace(/,/g, ""));
+  return a === null ? null : { value: a, limit: b };
+}
+/* 옛 라벨 문장에만 적힌 초기화 시각("12/04 21:13 초기화")을 꺼내는 보조 */
+function resetFromText(s) {
+  const m = String(s || "").match(/(\d{1,2}\/\d{1,2})\s*(\d{1,2}:\d{2})?/);
+  return m ? m[1] + (m[2] ? " " + m[2] : "") : "";
+}
+
+const PICKLE_DAILY_RESET = "매일 04:00";
+
+/* 피클 3인: 일일 크레딧 잔여 % 한 줄 + 초기화권(보유했을 때만).
+   수치가 비어 있으면 0%로 단정하지 않고 "— · 수치 미연동"으로 둔다. */
+function pickleUsage(u, meta) {
+  const daily = pctOf(firstVal(u.session_pct, u.daily_remaining_pct, u.remaining_pct));
+  const note = strOf(firstVal(u.session_label, u.daily_label, u.remaining_label, u.label));
+  const full = numOf(u.full_tickets);
+  const half = numOf(u.half_tickets);
+  const chips = [];
+  if ((full !== null && full > 0) || (half !== null && half > 0)) {
+    chips.push({
+      label: "🎟 전체",
+      value: fmtNum(full === null ? 0 : full) + " · 반절 " + fmtNum(half === null ? 0 : half),
+      cls: "tk",
+      title: "남아 있는 초기화권(리셋 티켓)"
+    });
+  }
+  const ev = strOf(u.event_badge);
+  if (ev) chips.push({ label: "🎁", value: ev, cls: "ev" });
+  if (u.example) chips.push({ label: "예시", cls: "ev", title: "예시 값이에요" });
+  const reset = strOf(u.daily_reset_at) || PICKLE_DAILY_RESET;
+  return Object.assign({}, meta, {
+    kind: "pickle",
+    metrics: [{
+      value: daily === null ? "—" : daily + "%",
+      pct: daily,
+      label: daily === null ? "수치 미연동" : "일일 크레딧"
+    }],
+    chips,
+    note: "",
+    tip: ["일일 크레딧 잔여 · 초기화 " + reset, note, meta.source].filter(Boolean).join(" · ")
+  });
+}
+
+/* GPT·코덱스: 주간 한도와 초기화 일시만 (5시간 세션 한도를 제공하지 않는 플랜) */
+function weeklyUsage(u, meta) {
+  const weekly = pctOf(firstVal(u.weekly_pct, u.remaining_pct));
+  const reset = fmtReset(firstVal(u.weekly_reset_at, u.reset_at)) || resetFromText(u.weekly_label);
+  const note = strOf(u.weekly_label || u.remaining_label);
+  return Object.assign({}, meta, {
+    kind: "weekly",
+    metrics: [{
+      value: weekly === null ? "—" : weekly + "%",
+      pct: weekly,
+      label: weekly === null ? "수치 미연동" : "주간"
+    }],
+    chips: u.example ? [{ label: "예시", cls: "ev" }] : [],
+    note: reset ? "⏳ " + reset + " 초기화" : "",
+    tip: ["주간 한도", note, meta.source].filter(Boolean).join(" · ")
+  });
+}
+
+/* 클로드·제미나이: 5시간 세션 + 주간 한도 */
+function sessionWeeklyUsage(u, meta, todayCalls) {
+  const session = pctOf(firstVal(u.session_pct, u.five_hour_pct));
+  const weekly = pctOf(firstVal(u.weekly_pct, u.remaining_pct));
+  const sReset = fmtReset(firstVal(u.session_reset_at, u.session_reset)) || resetFromText(u.session_label);
+  const wReset = fmtReset(firstVal(u.weekly_reset_at, u.reset_at)) || resetFromText(u.weekly_label);
+  const metrics = [
+    { value: session === null ? "—" : session + "%", pct: session, label: "5시간" },
+    { value: weekly === null ? "—" : weekly + "%", pct: weekly, label: "주간" }
+  ];
+  const bits = [];
+  if (todayCalls) {
+    let calls = numOf(u.today_calls);
+    if (calls === null) {
+      const m = String(u.note || "").match(/오늘 호출\s*([\d,]+)\s*건/);
+      if (m) calls = numOf(m[1].replace(/,/g, ""));
+    }
+    bits.push("📞 " + (calls === null ? "미보고" : fmtNum(calls) + "건"));
+  }
+  const resets = [sReset, wReset].filter((v, i, a) => v && a.indexOf(v) === i);
+  if (resets.length) bits.push("⏳ " + resets.join(" · ") + " 초기화");
+  return Object.assign({}, meta, {
+    kind: todayCalls ? "gemini" : "claude",
+    metrics,
+    chips: u.example ? [{ label: "예시", cls: "ev" }] : [],
+    note: bits.join(" · "),
+    tip: [meta.source, strOf(u.session_label), strOf(u.weekly_label)].filter(Boolean).join(" · ")
+  });
+}
+
+/* Groq 무료 티어: 일일 잔여 건수 + 분당 토큰 (퍼센트 게이지보다 건수가 기준) */
+function groqUsage(u, meta) {
+  const tpmText = ratioFromText(u.session_label || u.tpm_label || "", "토큰");
+  let remain = numOf(firstVal(u.daily_remaining_count, u.remaining_count));
+  let limit = numOf(firstVal(u.daily_limit, u.daily_total));
+  if (remain === null) {
+    const r = ratioFromText(u.remaining_label || "");
+    if (r) { remain = r.value; if (limit === null) limit = r.limit; }
+  }
+  let tpm = numOf(firstVal(u.tpm, u.tokens_per_minute));
+  let tpmLimit = numOf(firstVal(u.tpm_limit, u.tokens_per_minute_limit));
+  if (tpm === null && tpmText) { tpm = tpmText.value; if (tpmLimit === null) tpmLimit = tpmText.limit; }
+  const pct = pctOf(firstVal(u.daily_remaining_pct, u.remaining_pct, limit && remain !== null ? (remain / limit) * 100 : null));
+  const bits = [];
+  bits.push("⚡ " + (tpm === null ? "토큰 미보고" : fmtNum(tpm) + (tpmLimit ? " / " + fmtNum(tpmLimit) : "") + " tpm"));
+  const reset = strOf(firstVal(u.daily_reset_at, u.reset_at));
+  if (reset) bits.push("⏳ " + reset);
+  const hero = remain !== null ? fmtNum(remain) + (limit ? " / " + fmtNum(limit) : "건")
+    : pct !== null ? pct + "%" : "—";
+  return Object.assign({}, meta, {
+    kind: "groq",
+    metrics: [{ value: hero, pct, label: remain !== null ? "일일 건수" : "일일 한도" }],
+    note: bits.join(" · "),
+    tip: [strOf(u.remaining_label), meta.source].filter(Boolean).join(" · ")
+  });
+}
+
+/* 남는 free_tier 항목(다른 무료 모델 등)은 같은 한 줄 양식으로 */
+function genericUsage(u, meta) {
+  const pct = pctOf(u.remaining_pct);
+  const metrics = [{
+    value: pct === null ? "—" : pct + "%",
+    pct,
+    label: pct === null ? "수치 미연동" : (strOf(firstVal(u.remaining_label, u.note)) || "잔여")
+  }];
+  const session = pctOf(u.session_pct);
+  const weekly = pctOf(u.weekly_pct);
+  if (session !== null) metrics.push({ value: session + "%", pct: session, label: "5시간" });
+  if (weekly !== null) metrics.push({ value: weekly + "%", pct: weekly, label: "주간" });
+  return Object.assign({}, meta, {
+    kind: "generic",
+    metrics,
+    note: "",
+    tip: [strOf(u.session_label), strOf(u.weekly_label), meta.source].filter(Boolean).join(" · ")
+  });
+}
