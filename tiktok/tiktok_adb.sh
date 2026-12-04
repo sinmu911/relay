@@ -1,0 +1,1617 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  틱톡 라이트 자동화 (Termux + 무선 ADB)   version ADB-V1   2026-12-04
+#  - 무선 ADB 호스트(IP) 자동 감지: 127.0.0.1 고정 대신 폰의 Wi-Fi IP 사용
+#    (우선순위: 환경변수 ADB_HOST > ~/.tiktok_adb/config 의 HOST= > 자동 감지)
+#  - 단일 실행 락 / 무한 스와이프(20초) / 플레이스토어·외부앱 자동 복귀
+#  - 20분마다 '포인트 받기' 수령 (uiautomator XML 로 글씨 찾아 클릭)
+#  - Firebase /macro_logs 원격 로그 (version=ADB-V1)
+#  - 사용자가 다른 앱을 열면 일시 정지 후 자동 재개
+#
+#  ※ 이 파일에는 비서실 Firebase 로그인 정보가 들어 있습니다.
+#    공개 저장소나 외부에 그대로 올리지 마세요.
+#
+#  사용법 요약
+#    bash tiktok_adb.sh setup      # 패키지 설치 + 페어링 + 연결 (처음 한 번)
+#    bash tiktok_adb.sh connect    # 재부팅/포트 변경 뒤 다시 연결
+#    bash tiktok_adb.sh start      # 자동화 시작 (백그라운드 아님, 화면 점유)
+#    bash tiktok_adb.sh once       # 리워드 1회만 받고 종료 (동작 확인용)
+#    bash tiktok_adb.sh status     # 실행 상태/누적 수치
+#    bash tiktok_adb.sh stop       # 중지
+#    bash tiktok_adb.sh logs       # 최근 로그 30줄
+#    bash tiktok_adb.sh host       # 감지된 폰 IP·포트 확인
+#    bash tiktok_adb.sh selftest   # 기기 없이 파싱·락·로그 자체 점검
+#    ADB_HOST=192.168.0.12 bash tiktok_adb.sh connect   # IP 직접 지정
+# =============================================================================
+set -uo pipefail
+
+APP_VER="ADB-V1"
+SELF="$(basename "$0")"
+SCRIPT_PATH="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$SELF"
+
+# ---------------------------------------------------------------- 사용자 설정
+PKG="${PKG:-com.ss.android.ugc.tiktok.lite}"
+
+STATE_DIR="${STATE_DIR:-$HOME/.tiktok_adb}"
+RUN_LOG_DIR="$STATE_DIR"
+STOP_FILE="$STATE_DIR/stop"
+PAUSE_FILE="$STATE_DIR/pause"
+LOCK_DIR="$STATE_DIR/lock"
+STATE_FILE="$STATE_DIR/state"
+CFG_FILE="$STATE_DIR/config"
+
+SWIPE_WAIT="${SWIPE_WAIT:-20}"            # 영상 1편당 대기(초) — 20초
+REWARD_INTERVAL="${REWARD_INTERVAL:-1200}" # 20분마다 포인트 받기
+REWARD_RETRY="${REWARD_RETRY:-180}"        # 아직 안 열렸을 때 재시도 간격
+REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 시
+GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
+USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
+AD_MODE="${AD_MODE:-off}"                  # off | once  (매일 광고 시청)
+AD_MAX="${AD_MAX:-1}"                      # 사이클당 광고 시도 횟수 (안전하게 1회)
+AD_WATCH="${AD_WATCH:-36}"                 # 광고 시청 대기(초)
+WAKE="${WAKE:-1}"                          # 화면 꺼져 있으면 깨우기
+STAY_AWAKE="${STAY_AWAKE:-1}"              # 실행 중 충전 중 화면 유지(종료 시 원복)
+HEARTBEAT="${HEARTBEAT:-300}"              # 원격 하트비트 간격(초)
+REPLACE_DUP="${REPLACE_DUP:-1}"            # 중복 실행 자동 정리
+MAX_SWIPES="${MAX_SWIPES:-0}"              # 0=무한
+RUN_MINUTES="${RUN_MINUTES:-0}"            # 0=무한
+
+ADB_BIN="${ADB_BIN:-adb}"
+DRY_RUN="${DRY_RUN:-0}"
+DEBUG="${DEBUG:-0}"
+
+# 위 값은 비어 있을 수 있다 (solve: resolve_adb_host 참고)
+ADB_HOST="${ADB_HOST:-}"
+ADB_HOST_SRC=""
+ADB_TARGET=""
+ANDROID_SERIAL_SET=0     # 우리가 ANDROID_SERIAL 을 걸었는지
+
+# 비서실 Firebase (기존 매크로와 동일 계정/노드)
+[ -f "${HOME}/.tiktok_env" ] && . "${HOME}/.tiktok_env"
+FB_DB="${FB_DB:-}"
+FB_KEY="${FB_KEY:-}"
+FB_EMAIL="${FB_EMAIL:-}"
+FB_PASS="${FB_PASS:-}"
+FB_ON="${FB_ON:-1}"
+FB_NODE="macro_logs"
+
+# 광고/스토어성 외부앱 — 보이면 즉시 틱톡으로 복귀
+AD_PKGS="${AD_PKGS:-com.android.vending com.android.chrome com.sec.android.app.sbrowser com.google.android.gms com.sec.android.app.samsungapps com.android.browser com.opera.browser com.brave.browser}"
+
+# 리워드 화면 판정 키워드 (V10.13~V10.15에서 검증된 것)
+REWARD_KEYS=(
+  "20분마다 리워드" "영상 시청시" "매일 광고" "정규 리워드" "보유 포인트"
+  "보는 재미를" "데일리 게시물" "초대 코드" "60회 입력" "좋아요 누르고"
+  "캔디 선택하기" "5분 동안 시청" "매일 6회 검색"
+)
+
+# ---------------------------------------------------------------- 공통 유틸
+now_s() { date +%s; }
+now_ms() {
+  local v
+  v=$(date +%s%3N 2>/dev/null || true)
+  case "$v" in *N*|"") echo $(( $(now_s) * 1000 )) ;; *) echo "$v" ;; esac
+}
+rnd() { # rnd min max
+  local lo="$1" hi="$2"
+  echo $(( lo + (RANDOM % (hi - lo + 1)) ))
+}
+json_escape() {
+  printf '%s' "$1" | sed -e 's/\\/ /g' -e 's/"/'"'"'/g' -e 's/\t/ /g' -e 's/\r/ /g' | tr -d '\n'
+}
+utc_off() { date '+%m-%d %H:%M:%S'; }
+
+# awk 는 Termux 기본에 없을 수 있어 실제로 도는 것을 고른다
+pick_awk() {
+  local c
+  for c in awk gawk mawk; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" 'BEGIN{exit 0}' 2>/dev/null; then
+      printf '%s' "$c"; return 0
+    fi
+  done
+  if command -v busybox >/dev/null 2>&1 && busybox awk 'BEGIN{exit 0}' 2>/dev/null; then
+    printf 'busybox awk'; return 0
+  fi
+  return 1
+}
+AWK="${AWK:-$(pick_awk || true)}"
+
+SID="$(date '+%m%d-%H%M%S')"
+SWIPES=0; REWARDS=0; CYCLES=0; BOUNCES=0; PAUSES=0
+FB_TOKEN=""; FB_TOKEN_TS=0; FB_BACKOFF=0
+START_TS=$(now_s)
+PHASE="boot"
+ORIG_STAYON=""
+
+log() { # log LEVEL MESSAGE...
+  local lvl="$1"; shift
+  local line
+  line="$(utc_off) [$lvl] $*"
+  printf '%s\n' "$line"
+  [ -n "${RUN_LOG:-}" ] && printf '%s\n' "$line" >>"$RUN_LOG" 2>/dev/null
+  return 0
+}
+dbg() { [ "$DEBUG" = "1" ] && log DBG "$@"; return 0; }
+
+save_state() { # 실행 중 상태를 파일로 (status 명령용)
+  {
+    printf 'PID=%s\n' "$$"
+    printf 'SID=%s\n' "$SID"
+    printf 'VER=%s\n' "$APP_VER"
+    printf 'START=%s\n' "$START_TS"
+    printf 'PHASE=%s\n' "$PHASE"
+    printf 'SWIPES=%s\n' "$SWIPES"
+    printf 'REWARDS=%s\n' "$REWARDS"
+    printf 'CYCLES=%s\n' "$CYCLES"
+    printf 'BOUNCES=%s\n' "$BOUNCES"
+    printf 'PAUSES=%s\n' "$PAUSES"
+    printf 'UPDATED=%s\n' "$(now_s)"
+  } >"$STATE_FILE.tmp" 2>/dev/null && mv -f "$STATE_FILE.tmp" "$STATE_FILE" 2>/dev/null
+  return 0
+}
+set_phase() { PHASE="$1"; save_state; }
+
+# ---------------------------------------------------------------- 중복 실행 락
+is_our_proc() { # PID
+  local pid="$1" cmd=""
+  [ -r "/proc/$pid/cmdline" ] || return 1
+  cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
+  case "$cmd" in *tiktok_adb*) return 0 ;; *) return 1 ;; esac
+}
+
+acquire_lock() {
+  mkdir -p "$STATE_DIR" || return 1
+  if mkdir "$LOCK_DIR" 2>/dev/null; then
+    printf '%s\n' "$$" >"$LOCK_DIR/pid"
+    return 0
+  fi
+  local pid
+  pid=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && is_our_proc "$pid"; then
+    if [ "$REPLACE_DUP" = "1" ]; then
+      log WARN "이미 실행 중인 인스턴스(PID $pid)를 정리하고 시작합니다"
+      kill -TERM "$pid" 2>/dev/null
+      local i=0
+      while [ $i -lt 16 ]; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.5; i=$((i + 1))
+      done
+      kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null
+      sleep 0.5
+    else
+      log ERROR "이미 실행 중입니다 (PID $pid). 중지: bash $SELF stop"
+      return 2
+    fi
+  else
+    dbg "오래된 락 정리 (pid=${pid:-none})"
+  fi
+  rm -rf "$LOCK_DIR" 2>/dev/null
+  mkdir "$LOCK_DIR" 2>/dev/null || { log ERROR "락 생성 실패"; return 1; }
+  printf '%s\n' "$$" >"$LOCK_DIR/pid"
+  return 0
+}
+
+release_lock() {
+  local pid
+  pid=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+  [ "$pid" = "$$" ] && rm -rf "$LOCK_DIR" 2>/dev/null
+  return 0
+}
+
+# ---------------------------------------------------------------- Firebase 로그
+fb_login() {
+  [ "$FB_ON" = "1" ] || return 1
+  command -v curl >/dev/null 2>&1 || return 1
+  local resp
+  resp=$(curl -s --max-time 8 \
+    "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$FB_KEY" \
+    -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$FB_EMAIL\",\"password\":\"$FB_PASS\",\"returnSecureToken\":true}" 2>/dev/null)
+  FB_TOKEN=$(printf '%s' "$resp" | sed -n 's/.*"idToken" *: *"\([^"]*\)".*/\1/p')
+  if [ -n "$FB_TOKEN" ]; then
+    FB_TOKEN_TS=$(now_s)
+    return 0
+  fi
+  FB_TOKEN=""
+  return 1
+}
+
+fb_send() { # fb_send "로그문장"
+  [ "$FB_ON" = "1" ] || return 0
+  local now body
+  now=$(now_s)
+  [ "$FB_BACKOFF" -gt "$now" ] && return 0
+  if [ -z "$FB_TOKEN" ] || [ $(( now - FB_TOKEN_TS )) -gt 3000 ]; then
+    fb_login || { FB_BACKOFF=$(( now + 300 )); dbg "fb login 실패 → 5분 쉼"; return 1; }
+  fi
+  body="{\"version\":\"$APP_VER\",\"ts\":\"$(now_ms)\",\"log\":\"$(json_escape "$1")\",\"sid\":\"$SID\"}"
+  if ! curl -s --max-time 6 -o /dev/null -X POST \
+      "$FB_DB/$FB_NODE.json?auth=$FB_TOKEN" \
+      -H 'Content-Type: application/json' -d "$body" 2>/dev/null; then
+    dbg "fb 전송 실패"
+    FB_BACKOFF=$(( now + 120 ))
+    return 1
+  fi
+  return 0
+}
+
+fb_send_bg() { fb_send "$@" >/dev/null 2>&1 & return 0; }
+
+# ---------------------------------------------------------------- adb 래퍼
+A() { # A <adb 인자...>
+  if [ "$DRY_RUN" = "1" ]; then
+    printf '[dry] adb %s\n' "$*" >&2
+    return 0
+  fi
+  "$ADB_BIN" "$@" 2>/dev/null
+}
+ash() { # ash "쉘 안에서 실행할 문자열"
+  if [ "$DRY_RUN" = "1" ]; then
+    printf '[dry] adb shell %s\n' "$*" >&2
+    return 0
+  fi
+  "$ADB_BIN" shell "$@" 2>/dev/null
+}
+
+adb_serials() { # 'device' 상태인 시리얼 목록
+  [ -n "$AWK" ] || return 1
+  A devices 2>/dev/null | $AWK 'NR>1 && $2=="device" { print $1 }'
+}
+
+# adb_ok — 127.0.0.1 이든 192.168.x.x:port 든 'device' 상태면 성공.
+#   기기가 여러 대면 네트워크 기기(host:port)를 골라 ANDROID_SERIAL 로 고정한다.
+adb_ok() {
+  [ -n "$AWK" ] || return 1
+  local out list n pick
+  out=$(A devices 2>/dev/null) || return 1
+  list=$(printf '%s\n' "$out" | $AWK 'NR>1 && $2=="device" { print $1 }')
+  if [ -z "$list" ]; then
+    [ "$ANDROID_SERIAL_SET" = "1" ] && { unset ANDROID_SERIAL 2>/dev/null; ANDROID_SERIAL_SET=0; }
+    return 1
+  fi
+  n=$(printf '%s\n' "$list" | grep -c . 2>/dev/null || true)
+  case "$n" in ''|*[!0-9]*) n=1 ;; esac
+  if [ "$n" -gt 1 ]; then
+    pick="$ADB_TARGET"
+    if [ -z "$pick" ] || ! printf '%s\n' "$list" | grep -qx "$pick" 2>/dev/null; then
+      pick=$(printf '%s\n' "$list" | grep -m1 ':[0-9][0-9]*$' 2>/dev/null || true)
+    fi
+    [ -z "$pick" ] && pick=$(printf '%s\n' "$list" | head -1)
+    [ -n "$pick" ] && { export ANDROID_SERIAL="$pick"; ANDROID_SERIAL_SET=1; }
+  elif [ "$ANDROID_SERIAL_SET" = "1" ]; then
+    unset ANDROID_SERIAL 2>/dev/null; ANDROID_SERIAL_SET=0
+  fi
+  return 0
+}
+
+load_cfg() { # load_cfg KEY
+  [ -r "$CFG_FILE" ] || return 1
+  local v
+  v=$(sed -n "s/^$1=//p" "$CFG_FILE" 2>/dev/null | tail -1)
+  [ -n "$v" ] && printf '%s' "$v"
+}
+save_cfg() { # save_cfg KEY VALUE
+  mkdir -p "$STATE_DIR"
+  touch "$CFG_FILE"
+  if grep -q "^$1=" "$CFG_FILE" 2>/dev/null; then
+    sed -i "s|^$1=.*|$1=$2|" "$CFG_FILE"
+  else
+    printf '%s=%s\n' "$1" "$2" >>"$CFG_FILE"
+  fi
+}
+
+# ---------------------------------------------------------------- 무선 ADB 주소
+#  adb pair/connect 는 폰의 '무선 디버깅' 화면에 나오는 Wi-Fi IP 로 붙어야 한다.
+#  127.0.0.1 하드코딩은 One UI(삼성) 무선 디버깅에서 실패한다.
+normalize_host() {
+  printf '%s' "${1:-}" | tr -d ' \r\n' | sed -e 's|^[a-zA-Z]*://||' -e 's|/.*$||'
+}
+
+valid_ipv4() { # 사설/공인 IPv4 만 (루프백·링크로컬 제외)
+  local ip="${1:-}"
+  case "$ip" in ''|*[!0-9.]*) return 1 ;; esac
+  printf '%s' "$ip" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$' || return 1
+  case "$ip" in 127.*|0.0.0.0|169.254.*) return 1 ;; esac
+  return 0
+}
+
+sysbin() { # sysbin ip → 실행 경로 (PATH 또는 /system/bin)
+  local p
+  p=$(command -v "$1" 2>/dev/null || true)
+  [ -n "$p" ] && { printf '%s' "$p"; return 0; }
+  for p in "/system/bin/$1" "/system/xbin/$1"; do
+    [ -x "$p" ] && { printf '%s' "$p"; return 0; }
+  done
+  return 1
+}
+
+iface_ip() { # iface_ip wlan0
+  local b; b=$(sysbin ifconfig || true)
+  [ -n "$b" ] || return 1
+  "$b" "$1" 2>/dev/null \
+    | sed -n 's/.*[[:space:]]inet[[:space:]]\{1,\}\(addr:\)\{0,1\}\([0-9][0-9.]*\).*/\2/p' | head -1
+}
+
+detect_lan_ip() { # 폰의 Wi-Fi IP 추정 → 없으면 빈 문자열
+  local ip="" i ipbin gpbin
+  ipbin=$(sysbin ip || true)
+  gpbin=$(sysbin getprop || true)
+
+  # 1) Wi-Fi 인터페이스 주소 (가장 확실)
+  if [ -n "$ipbin" ]; then
+    for i in wlan0 wlan1 eth0; do
+      ip=$("$ipbin" -4 addr show dev "$i" 2>/dev/null \
+        | sed -n 's/.*[[:space:]]inet[[:space:]]\{1,\}\([0-9][0-9.]*\)\/.*/\1/p' | head -1)
+      valid_ipv4 "$ip" && break
+      ip=""
+    done
+  fi
+  if [ -z "$ip" ]; then
+    for i in wlan0 wlan1 eth0; do
+      ip=$(iface_ip "$i")
+      valid_ipv4 "$ip" && break
+      ip=""
+    done
+  fi
+  # 2) 기본 라우트의 소스 주소
+  if [ -z "$ip" ] && [ -n "$ipbin" ]; then
+    ip=$("$ipbin" -4 route get 1.1.1.1 2>/dev/null \
+      | sed -n 's/.*[[:space:]]src[[:space:]]\{1,\}\([0-9][0-9.]*\).*/\1/p' | head -1)
+    valid_ipv4 "$ip" || ip=""
+  fi
+  # 3) Android DHCP 속성
+  if [ -z "$ip" ] && [ -n "$gpbin" ]; then
+    for i in dhcp.wlan0.ipaddress dhcp.wlan0.ip dhcp.eth0.ipaddress; do
+      ip=$("$gpbin" "$i" 2>/dev/null | tr -d ' \r\n')
+      valid_ipv4 "$ip" && break
+      ip=""
+    done
+  fi
+  # 4) Termux:API
+  if [ -z "$ip" ] && command -v termux-wifi-connectioninfo >/dev/null 2>&1; then
+    ip=$(termux-wifi-connectioninfo 2>/dev/null \
+      | sed -n 's/.*"ip"[[:space:]]*:[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' | head -1)
+    valid_ipv4 "$ip" || ip=""
+  fi
+  printf '%s' "$ip"
+}
+
+resolve_adb_host() { # "<결정경로> <host>" 출력 — 환경변수 > config HOST= > 자동 감지 > 127.0.0.1
+  local eh ch lan
+  eh=$(normalize_host "${ADB_HOST:-}")
+  if [ -n "$eh" ]; then printf 'env %s' "$eh"; return 0; fi
+
+  ch=$(normalize_host "$(load_cfg HOST || true)")
+  lan=$(detect_lan_ip)
+
+  case "$ch" in
+    "")
+      if [ -n "$lan" ]; then
+        save_cfg HOST "$lan"
+        printf 'detect %s' "$lan"
+      else
+        printf 'loopback 127.0.0.1'
+      fi
+      return 0
+      ;;
+    127.0.0.1|localhost)
+      printf 'config %s' "$ch"; return 0
+      ;;
+  esac
+
+  # 예전에 저장한 IP 가 바뀌었으면 현재 Wi-Fi IP 로 갱신
+  if [ -n "$lan" ] && [ "$lan" != "$ch" ]; then
+    save_cfg HOST "$lan"
+    printf 'detect-changed %s' "$lan"; return 0
+  fi
+  printf 'config %s' "$ch"
+}
+
+# adb mdns services 한 줄에서 'host port' 를 뽑는다 (stdin)
+#  예: adb-A1B2._adb-tls-connect._tcp.   192.168.0.12:37123
+parse_mdns_addr() { # parse_mdns_addr <서비스 이름 조각>
+  local svc="$1"
+  [ -n "$AWK" ] || return 1
+  $AWK -v s="$svc" '
+    index($0, s) == 0 { next }
+    {
+      a = $NF
+      if (match(a, /[0-9]+$/) == 0) next
+      p = substr(a, RSTART)
+      if (p == "" || p + 0 == 0) next
+      h = substr(a, 1, RSTART - 2)
+      gsub(/^\[|\]$/, "", h)
+      if (substr(a, RSTART - 1, 1) != ":") next
+      print (h == "" ? "127.0.0.1" : h), p
+      exit
+    }'
+}
+
+mdns_addr() { # mdns_addr <서비스> → "host port"
+  A start-server >/dev/null 2>&1
+  A mdns services 2>/dev/null | parse_mdns_addr "$1"
+}
+
+discover_addr() { mdns_addr "_adb-tls-connect._tcp" | head -1; }
+discover_pair_addr() { mdns_addr "_adb-tls-pairing._tcp" | head -1; }
+
+discover_port() {
+  local a
+  a=$(discover_addr)
+  [ -n "$a" ] && { printf '%s' "$a" | cut -d' ' -f2; return 0; }
+  return 1
+}
+
+adb_note_ok() { # adb_note_ok <host> <port> — 성공한 주소를 기억
+  local h="$1" p="$2"
+  [ -n "$p" ] && save_cfg PORT "$p"
+  if [ -n "$h" ] && [ "$h" != "$ADB_HOST" ]; then
+    log INFO "ADB 호스트 갱신: $ADB_HOST → $h"
+    ADB_HOST="$h"; ADB_HOST_SRC="connect"
+  fi
+  [ -n "$h" ] && [ "$h" != "$(load_cfg HOST || true)" ] && save_cfg HOST "$h"
+  ADB_TARGET="${h}:${p}"
+  adb_ok || true      # ANDROID_SERIAL 고정(여러 대일 때)
+  log INFO "ADB 연결됨 ($h:$p)"
+  return 0
+}
+
+adb_try() { # adb_try <host> <port> → 성공 시 0
+  local h="$1" p="$2"
+  [ -n "$h" ] && [ -n "$p" ] || return 1
+  log INFO "adb connect $h:$p"
+  A connect "$h:$p" >/dev/null 2>&1
+  sleep 1
+  adb_ok
+}
+
+adb_connect() { # adb_connect [port]
+  local port="${1:-}" addr h p lan
+  if adb_ok; then return 0; fi
+  A start-server >/dev/null 2>&1
+  [ -z "$port" ] && port=$(load_cfg PORT || true)
+
+  # 1) 지금 알고 있는 주소
+  if adb_try "$ADB_HOST" "$port"; then adb_note_ok "$ADB_HOST" "$port"; return 0; fi
+
+  # 2) mDNS 로 IP·포트 함께 (무선 디버깅 주소가 바뀐 경우도 잡힌다)
+  log INFO "무선 디버깅 주소 자동 탐색..."
+  addr=$(discover_addr)
+  h=$(printf '%s' "$addr" | cut -d' ' -f1)
+  p=$(printf '%s' "$addr" | cut -d' ' -f2)
+  if [ -n "$p" ]; then
+    [ -z "$h" ] && h="$ADB_HOST"
+    if adb_try "$h" "$p"; then adb_note_ok "$h" "$p"; return 0; fi
+    [ -z "$port" ] && port="$p"
+  fi
+
+  # 3) 현재 Wi-Fi IP + 알고 있는 포트 (IP 만 바뀐 경우)
+  lan=$(detect_lan_ip)
+  if [ -n "$lan" ] && [ "$lan" != "$ADB_HOST" ] && [ -n "$port" ]; then
+    if adb_try "$lan" "$port"; then adb_note_ok "$lan" "$port"; return 0; fi
+  fi
+
+  log ERROR "ADB 연결 실패 — 폰의 '무선 디버깅'이 켜져 있는지, IP($ADB_HOST)·포트가 맞는지 확인"
+  log INFO "현재 Wi-Fi IP: ${lan:-알 수 없음} · 다시 페어링: bash $SELF setup  (IP 직접 지정: ADB_HOST=192.168.0.12 bash $SELF connect)"
+  A devices 2>/dev/null | sed 's/^/    /'
+  return 1
+}
+
+# 시작 시 한 번 결정 (env > config HOST= > 자동 감지 > 127.0.0.1)
+_resolved="$(resolve_adb_host)"
+ADB_HOST_SRC="${_resolved%% *}"
+ADB_HOST="${_resolved#* }"
+
+# ---------------------------------------------------------------- 기기 상태
+fg_pkg() {
+  local out=""
+  out=$(ash "dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp'" 2>/dev/null)
+  [ -z "$out" ] && out=$(ash "dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity|mResumedActivity'" 2>/dev/null)
+  [ -z "$out" ] && out=$(ash "dumpsys activity top 2>/dev/null | grep -E 'ACTIVITY'" 2>/dev/null)
+  [ -z "$out" ] && return 0
+  printf '%s\n' "$out" \
+    | grep -oE '[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+/[a-zA-Z0-9_.$]+' \
+    | head -1 | cut -d/ -f1
+}
+
+wake_state() {
+  ash "dumpsys power 2>/dev/null | grep -m1 -oE 'mWakefulness=[A-Za-z]+'" 2>/dev/null | cut -d= -f2
+}
+
+# 잠금 여부: 키가드 플래그 · 포커스가 키가드 · 시스템UI 키가드
+is_locked() {
+  local out
+  out=$(ash "dumpsys window 2>/dev/null | grep -E 'mShowingLockscreen|mDreamingLockscreen|KeyguardShowing|keyguardShowing|mKeyguardShowing|isStatusBarKeyguard'" 2>/dev/null)
+  case "$out" in *"=true"*|*"isStatusBarKeyguard=true"*) return 0 ;; esac
+  out=$(ash "dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp'" 2>/dev/null)
+  case "$out" in *eyguard*) return 0 ;; esac
+  return 1
+}
+
+wm_size() {
+  local o ov
+  o=$(ash "wm size" 2>/dev/null)
+  ov=$(printf '%s' "$o" | sed -n 's/.*Override size: *\([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1 \2/p' | head -1)
+  if [ -z "$ov" ]; then
+    ov=$(printf '%s' "$o" | sed -n 's/.*Physical size: *\([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1 \2/p' | head -1)
+  fi
+  W=$(printf '%s' "$ov" | cut -d' ' -f1)
+  H=$(printf '%s' "$ov" | cut -d' ' -f2)
+  case "$W" in ''|*[!0-9]*) W=0 ;; esac
+  case "$H" in ''|*[!0-9]*) H=0 ;; esac
+  [ "$W" -gt 0 ] && [ "$H" -gt 0 ]
+}
+
+resolve_activity() {
+  local r
+  r=$(ash "cmd package resolve-activity --brief $PKG" 2>/dev/null | tail -1)
+  case "$r" in
+    "$PKG"/*) printf '%s' "$r"; return 0 ;;
+  esac
+  return 1
+}
+
+launch_tiktok() {
+  local act
+  act="${TIKTOK_ACT:-}"
+  if [ -z "$act" ]; then
+    act=$(resolve_activity || true)
+    [ -n "$act" ] && { TIKTOK_ACT="$act"; save_cfg ACT "$act"; }
+  fi
+  dbg "launch act=${act:-monkey}"
+  if [ -n "$act" ]; then
+    if A shell am start -W -n "$act" >/dev/null 2>&1; then
+      return 0
+    fi
+    dbg "am start 실패 → monkey 폴백"
+    TIKTOK_ACT=""; save_cfg ACT ""
+  fi
+  A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  return 0
+}
+
+# ---------------------------------------------------------------- 입력 동작
+tap()  { A shell input tap "$1" "$2" >/dev/null 2>&1; }
+key()  { A shell input keyevent "$1" >/dev/null 2>&1; }
+swipe() { A shell input swipe "$1" "$2" "$3" "$4" "$5" >/dev/null 2>&1; }
+back() { key KEYCODE_BACK; }
+
+nap() { # nap 초 — 중지 파일을 보며 1초씩
+  local n="${1:-1}" i=0
+  while [ "$i" -lt "$n" ]; do
+    [ -f "$STOP_FILE" ] && return 1
+    sleep 1
+    i=$((i + 1))
+  done
+  return 0
+}
+
+# ---------------------------------------------------------------- 화면 XML
+UI_TABLE=""; UI_OK=0; UI_RAW=""
+
+dump_ui() {
+  local f=/data/local/tmp/tiktok_ui.xml xml="" i=0
+  ash "rm -f $f" >/dev/null 2>&1          # 옛 파일을 읽지 않도록 먼저 지운다
+  while [ "$i" -lt 3 ]; do
+    if [ "$i" -eq 0 ]; then
+      ash "uiautomator dump $f >/dev/null 2>&1" >/dev/null 2>&1
+    else
+      ash "uiautomator dump --compressed $f >/dev/null 2>&1" >/dev/null 2>&1
+    fi
+    xml=$(ash "cat $f" 2>/dev/null)
+    case "$xml" in
+      *"<hierarchy"*) printf '%s' "$xml"; return 0 ;;
+    esac
+    sleep 1
+    i=$((i + 1))
+  done
+  return 1
+}
+
+ui_refresh() {
+  local xml
+  if ! xml=$(dump_ui); then
+    UI_OK=0; UI_TABLE=""; UI_RAW=""
+    dbg "uiautomator dump 실패 (영상 재생 중일 수 있음)"
+    return 1
+  fi
+  UI_OK=1
+  UI_RAW="$xml"
+  [ -n "$AWK" ] || return 1
+  UI_TABLE=$(printf '%s' "$xml" | sed 's/<node /\n<node /g' | $AWK '
+    {
+      if ($0 !~ /^<node /) next
+      t=""; d=""; b=""; c="-"
+      if (match($0, / text="[^"]*"/))        t = substr($0, RSTART+7,  RLENGTH-8)
+      if (match($0, / content-desc="[^"]*"/)) d = substr($0, RSTART+15, RLENGTH-16)
+      if (match($0, /bounds="\[[0-9-]+,[0-9-]+\]\[[0-9-]+,[0-9-]+\]"/)) b = substr($0, RSTART+8, RLENGTH-9)
+      if ($0 ~ /clickable="true"/) c = "C"
+      if (t == "" && d == "") next
+      gsub(/\t/, " ", t); gsub(/\t/, " ", d)
+      printf "%s\t%s\t%s\t%s\n", c, t, d, b
+    }')
+  case "$UI_TABLE" in
+    *"&amp;"*) UI_TABLE=$(printf '%s\n' "$UI_TABLE" | sed 's/&amp;/\&/g; s/&quot;/"/g; s/&lt;/</g; s/&gt;/>/g') ;;
+  esac
+  [ -n "$UI_TABLE" ] && return 0
+  return 1
+}
+
+# ui_match <찾을글자> [exact|sub] [minY%] [maxY%]
+#   출력: 클릭가능여부 \t centerX \t centerY \t x1 \t y1 \t x2 \t y2 \t text \t desc
+ui_match() {
+  local q="$1" mode="${2:-sub}" ymin="${3:-0}" ymax="${4:-100}"
+  [ -n "$UI_TABLE" ] && [ -n "$AWK" ] || return 1
+  printf '%s\n' "$UI_TABLE" | $AWK -F'\t' \
+    -v q="$q" -v mode="$mode" -v H="${H:-1000}" -v ymin="$ymin" -v ymax="$ymax" '
+    {
+      c=$1; t=$2; d=$3; b=$4
+      if (b == "") next
+      ok = 0
+      if (mode == "exact") { if (t == q || d == q) ok = 1 }
+      else { if (index(t, q) > 0 || index(d, q) > 0) ok = 1 }
+      if (!ok) next
+      gsub(/[][]/, " ", b); gsub(/,/, " ", b); gsub(/ +/, " ", b); split(b, p, " ")
+      if (p[4] == "") next
+      x1=p[1]+0; y1=p[2]+0; x2=p[3]+0; y2=p[4]+0
+      cx=int((x1+x2)/2); cy=int((y1+y2)/2)
+      r=(cy*100)/H
+      if (r < ymin || r > ymax) next
+      printf "%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n", c, cx, cy, x1, y1, x2, y2, t, d
+    }'
+}
+
+ui_has() { ui_match "$1" "${2:-sub}" "${3:-0}" "${4:-100}" | head -1 | grep -q . ; }
+
+ui_has_any() {
+  local k
+  for k in "$@"; do ui_has "$k" sub && return 0; done
+  return 1
+}
+
+ui_sig() {
+  [ -n "$UI_TABLE" ] || { printf 'none'; return 0; }
+  printf '%s\n' "$UI_TABLE" | $AWK -F'\t' '$2 != "" { printf "%s/", $2 }' | cut -c1-160
+}
+
+ui_texts() {
+  [ -n "$UI_TABLE" ] || { printf 'none'; return 0; }
+  printf '%s\n' "$UI_TABLE" | $AWK -F'\t' '$2 != "" { printf "%s/", $2 }' | cut -c1-220
+}
+
+tap_line() { # ui_match 출력 한 줄을 탭
+  local line="$1" cx cy
+  cx=$(printf '%s' "$line" | cut -f2)
+  cy=$(printf '%s' "$line" | cut -f3)
+  case "$cx$cy" in ''|*[!0-9]*) return 1 ;; esac
+  tap "$cx" "$cy"
+  dbg "tap $cx,$cy"
+  return 0
+}
+
+tap_text() { # tap_text 글자 [exact|sub] [minY%] [maxY%]
+  local line
+  line=$(ui_match "$1" "${2:-sub}" "${3:-0}" "${4:-100}" | head -1)
+  [ -n "$line" ] || return 1
+  tap_line "$line"
+}
+
+# ---------------------------------------------------------------- 화면 판정
+on_rewards() {
+  local k
+  for k in "${REWARD_KEYS[@]}"; do
+    ui_has "$k" sub && return 0
+  done
+  return 1
+}
+
+wrong_screen_kind() { # 틀린 화면이면 이름 출력, 아니면 빈 값
+  if ui_has "캠페인 이용 약관" sub || ui_has "이용 약관" sub; then echo terms; return; fi
+  if ui_has "돌리고 받으세요" sub || { ui_has "기회 더 받기" sub && ui_has "남은 횟수" sub; }; then echo roulette; return; fi
+  if ui_has "히트" sub && ui_has "챌린지" sub; then echo hit; return; fi
+  if ui_has "최근 검색어" sub || ui_has "인기 검색어" sub; then echo search; return; fi
+  if ui_has "본인 인증" sub || ui_has "교환 센터" sub || ui_has "출금 방법" sub || ui_has "출금 계좌" sub; then echo withdraw; return; fi
+  if ui_has "이벤트 설명" sub || ui_has "랭킹 대전" sub || ui_has "친구 초대하고 티켓" sub; then echo eventdesc; return; fi
+  if ui_has "We use cookies" sub || ui_has "Accept all" sub; then echo browser; return; fi
+  echo ""
+}
+
+close_popups() {
+  local pass=0 acted line
+  while [ "$pass" -lt 2 ]; do
+    acted=0
+    ui_refresh || return 0
+    # 1) 확실한 닫기/나중에 글자
+    local k
+    for k in "나중에 하기" "취소" "나중에" "허용 안 함" "닫기" "Close" "×" "X"; do
+      if line=$(ui_match "$k" exact 0 100 | head -1) && [ -n "$line" ]; then
+        tap_line "$line" && { dbg "pop=$k"; sleep 1; acted=1; }
+        ui_refresh || break
+      fi
+    done
+    # 2) 리워드 팝업
+    if ui_has "축하합니다" sub && ui_has "받은 리워드" sub; then
+      tap_text "확인" exact && { dbg "pop=reward_ok"; sleep 1; acted=1; ui_refresh; }
+    fi
+    if ui_has "연속 출석체크에 실패" sub || ui_has "출석체크 미션" sub; then
+      tap_text "확인하기" exact && { dbg "pop=checkin"; sleep 1; acted=1; ui_refresh; }
+    fi
+    if ui_has "연속 출석하고" sub && ui_has "출석하기" exact; then
+      tap_text "출석하기" exact && { dbg "pop=daily_checkin"; sleep 1; acted=1; ui_refresh; }
+    fi
+    # 3) '추가 리워드' 유도 팝업 → 광고 보지 않고 닫기
+    if ui_has "추가 리워드" sub || ui_has "나중에 하기" sub; then
+      if ! tap_text "나중에 하기" exact; then tap $((W * 50 / 100)) $((H * 618 / 1000)); fi
+      sleep 1; acted=1
+      ui_refresh && { ui_has "추가 리워드" sub && tap $((W * 50 / 100)) $((H * 725 / 1000)); sleep 1; }
+      dbg "pop=extra_reward_later"
+    fi
+    [ "$acted" = "1" ] || break
+    pass=$((pass + 1))
+  done
+  return 0
+}
+
+recover_wrong_screen() { # 잘못 들어간 화면에서 빠져나오기
+  local kind
+  ui_refresh || return 0
+  on_rewards && return 0
+  kind=$(wrong_screen_kind)
+  case "$kind" in
+    roulette|hit|eventdesc|terms|search|browser|withdraw)
+      log WARN "화면 이탈($kind) → 뒤로가기"
+      back; sleep 1
+      ui_refresh || return 0
+      if [ -n "$(wrong_screen_kind)" ] && ! on_rewards; then
+        tap $((W * 70 / 1000)) $((H * 63 / 1000)); sleep 1   # 좌상단 ＜
+      fi
+      ;;
+  esac
+  return 0
+}
+
+# ---------------------------------------------------------------- 틱톡 복귀
+is_ad_pkg() {
+  local p="$1" x
+  [ -z "$p" ] && return 1
+  for x in $AD_PKGS; do [ "$p" = "$x" ] && return 0; done
+  return 1
+}
+
+ensure_tiktok() { # 틱톡을 앞으로. 성공 시 0
+  local fg i=0
+  fg=$(fg_pkg)
+  [ "$fg" = "$PKG" ] && return 0
+  launch_tiktok
+  sleep 3
+  while [ $i -lt 2 ]; do
+    [ "$(fg_pkg)" = "$PKG" ] && return 0
+    back; sleep 1
+    launch_tiktok; sleep 2
+    i=$((i + 1))
+  done
+  [ "$(fg_pkg)" = "$PKG" ] && return 0
+  return 1
+}
+
+# ---------------------------------------------------------------- 화면/잠금
+ensure_screen() { # 화면 켜짐·잠금 해제 보장. 실패 시 1
+  local st fg
+  st=$(wake_state)
+  case "$st" in
+    Awake) : ;;
+    *)
+      if [ "$WAKE" = "1" ]; then
+        dbg "화면 꺼짐($st) → 깨우기"
+        key KEYCODE_WAKEUP
+        sleep 1
+      fi
+      ;;
+  esac
+  # 잠금 검사는 화면을 방금 깨웠거나 포커스가 시스템UI/없음일 때만 (매회 호출 줄이기)
+  fg=$(fg_pkg)
+  case "${st}:${fg}" in
+    Awake:com.ss.android.ugc.tiktok.lite) return 0 ;;
+  esac
+  [ "$fg" = "com.android.systemui" ] || [ -z "$fg" ] || [ "$st" != "Awake" ] || return 0
+  if is_locked; then
+    ash "wm dismiss-keyguard" >/dev/null 2>&1
+    sleep 1
+    if is_locked; then
+      log WARN "잠금 화면입니다 (PIN/지문). 폰 잠금을 풀어 주세요 — 풀릴 때까지 대기"
+      fb_send "PAUSE locked"
+      local waited=0
+      while is_locked; do
+        [ -f "$STOP_FILE" ] && return 1
+        sleep 5; waited=$((waited + 5))
+        [ $((waited % 300)) -eq 0 ] && log INFO "잠금 대기 ${waited}초"
+      done
+      log INFO "잠금 해제됨 — 계속"
+      fb_send "RESUME unlocked"
+    fi
+  fi
+  return 0
+}
+
+stay_awake_on() {
+  [ "$STAY_AWAKE" = "1" ] || return 0
+  ORIG_STAYON=$(ash "settings get global stay_on_while_plugged_in" 2>/dev/null | tr -d '\r')
+  case "$ORIG_STAYON" in ''|*[!0-9]*) ORIG_STAYON="" ;; esac
+  ash "svc power stayon true" >/dev/null 2>&1
+  dbg "stay awake on (원래값=${ORIG_STAYON:-모름})"
+}
+
+stay_awake_off() {
+  [ "$STAY_AWAKE" = "1" ] || return 0
+  ash "svc power stayon false" >/dev/null 2>&1
+  if [ -n "$ORIG_STAYON" ] && [ "$ORIG_STAYON" != "0" ]; then
+    ash "settings put global stay_on_while_plugged_in $ORIG_STAYON" >/dev/null 2>&1
+  fi
+  dbg "stay awake 원복 (=${ORIG_STAYON:-0})"
+}
+
+# ---------------------------------------------------------------- 리워드 흐름
+scroll_content_up() { swipe $((W * 50 / 100)) $((H * 72 / 100)) $((W * 50 / 100)) $((H * 30 / 100)) 350; }
+scroll_content_down() { swipe $((W * 50 / 100)) $((H * 30 / 100)) $((W * 50 / 100)) $((H * 72 / 100)) 350; }
+
+tap_rewards_tab() {
+  local line k
+  for k in "포인트" "리워드" "혜택"; do
+    line=$(ui_match "$k" exact 88 100 | head -1)
+    [ -n "$line" ] && { tap_line "$line" && { dbg "pt_tab=$k"; return 0; }; }
+  done
+  # 좌표 폴백 (1440x3120 실측 30%,92%)
+  tap $((W * 30 / 100)) $((H * 92 / 100))
+  dbg "pt_tab=coord"
+  return 0
+}
+
+# 0=탭함 1=라벨은 있는데 버튼 없음(아직) 2=못 찾음
+find_tap_reward_button() {
+  local line saw=0 down i
+  line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+  [ -n "$line" ] && { tap_line "$line"; return 0; }
+  ui_has "20분마다 리워드" sub && saw=1
+  down=$([ "$saw" = "1" ] && echo 2 || echo 4)
+  i=0
+  while [ "$i" -lt "$down" ]; do
+    i=$((i + 1))
+    ensure_tiktok || return 2
+    close_popups
+    scroll_content_up; sleep 1
+    ui_refresh || continue
+    line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+    [ -n "$line" ] && { tap_line "$line"; return 0; }
+    ui_has "20분마다 리워드" sub && saw=1
+  done
+  [ "$saw" = "1" ] && return 1
+  i=0
+  while [ "$i" -lt 5 ]; do
+    i=$((i + 1))
+    ensure_tiktok || return 2
+    scroll_content_down; sleep 1
+    ui_refresh || continue
+    line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+    [ -n "$line" ] && { tap_line "$line"; return 0; }
+    if ui_has "20분마다 리워드" sub; then
+      swipe $((W * 50 / 100)) $((H * 72 / 100)) $((W * 50 / 100)) $((H * 45 / 100)) 300
+      sleep 1; ui_refresh || continue
+      line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+      [ -n "$line" ] && { tap_line "$line"; return 0; }
+      return 1
+    fi
+  done
+  return 2
+}
+
+back_to_feed() {
+  local i=0 line
+  while [ "$i" -lt 3 ]; do
+    ui_refresh || { ensure_tiktok; return 0; }
+    if on_rewards || [ -n "$(wrong_screen_kind)" ]; then
+      # 홈 탭 글자 → 없으면 실측 좌표
+      line=$(ui_match "홈" exact 88 100 | head -1)
+      if [ -n "$line" ]; then tap_line "$line"; else tap $((W * 10 / 100)) $((H * 95 / 100)); fi
+      sleep 2
+    else
+      return 0
+    fi
+    i=$((i + 1))
+  done
+  ui_refresh || return 0
+  if on_rewards; then
+    tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 2
+  fi
+  return 0
+}
+
+daily_ads() { # AD_MODE=once 일 때만. 성공 0
+  local line watched n=0
+  while [ "$n" -lt "$AD_MAX" ]; do
+    n=$((n + 1))
+    ui_refresh || return 1
+    on_rewards || return 1
+    line=$(ui_match "매일 광고" sub 0 100 | head -1)
+    [ -z "$line" ] && { dbg "매일 광고 없음"; return 1; }
+    line=$(ui_match "시청" exact 0 100 | head -1)
+    [ -z "$line" ] && return 1
+    tap_line "$line"
+    log INFO "광고 $n 시청 대기 ${AD_WATCH}초"
+    watched=0
+    while [ "$watched" -lt "$AD_WATCH" ]; do
+      sleep 3; watched=$((watched + 3))
+      local fg; fg=$(fg_pkg)
+      if [ "$fg" != "$PKG" ]; then
+        if is_ad_pkg "$fg"; then
+          BOUNCES=$((BOUNCES + 1))
+          log WARN "광고 중 외부앱($fg) → 틱톡 복귀"
+          fb_send "AD_BOUNCE pkg=$fg where=ad"
+          ensure_tiktok || return 1
+          sleep 2
+          continue
+        fi
+        log WARN "광고 중 다른 앱($fg) → 광고 중단"
+        return 1
+      fi
+      ui_refresh && on_rewards && break
+    done
+    close_popups
+    ui_refresh || true
+    if on_rewards; then
+      log INFO "광고 $n 완료"
+      fb_send "AD${n}_DONE"
+    else
+      back_to_feed
+      log WARN "광고 $n 닫기 실패 → 광고 중단"
+      fb_send "AD${n}_FAIL"
+      return 1
+    fi
+  done
+  return 0
+}
+
+# 리워드 수령: 0=처리함 1=아직(재시도) 2=화면 진입 실패
+reward_flow() {
+  CYCLES=$((CYCLES + 1))
+  set_phase reward
+  log INFO "── 사이클 $CYCLES · 리워드 수령 시작"
+  fb_send "CYCLE_START n=$CYCLES swipes=$SWIPES"
+  ensure_screen || return 2
+  ensure_tiktok || { log WARN "틱톡을 앞으로 못 가져옴"; fb_send "REWARD_SKIP:NO_TIKTOK"; return 2; }
+  close_popups
+  if ! on_rewards; then
+    tap_rewards_tab; sleep 3; close_popups
+    ui_refresh || true
+  fi
+  if ! on_rewards; then
+    tap_rewards_tab; sleep 3; close_popups
+    ui_refresh || true
+  fi
+  if ! on_rewards; then
+    recover_wrong_screen
+    ui_refresh || true
+  fi
+  if ! on_rewards; then
+    if [ "$UI_OK" != "1" ]; then
+      log WARN "화면을 읽지 못함(uiautomator dump 실패) — ${REWARD_RETRY}초 뒤 다시"
+      fb_send "REWARD_SKIP:DUMP_FAIL"
+      back_to_feed
+      set_phase feed
+      return 1
+    fi
+    log WARN "리워드 화면 아님 → $(ui_texts)"
+    fb_send "REWARD_SKIP:NOT_ON_REWARDS t=$(ui_texts)"
+    back_to_feed
+    return 2
+  fi
+
+  local rc
+  find_tap_reward_button; rc=$?
+  if [ "$rc" -eq 0 ]; then
+    sleep 2
+    close_popups
+    REWARDS=$((REWARDS + 1))
+    log INFO "포인트 받기 완료 (누적 $REWARDS회)"
+    fb_send "REWARD_OK n=$REWARDS t=$(ui_sig)"
+    if [ "$AD_MODE" = "once" ]; then
+      daily_ads || true
+    fi
+    back_to_feed
+    set_phase feed
+    return 0
+  fi
+  if [ "$rc" -eq 1 ]; then
+    log INFO "포인트 받기 버튼이 아직 없음(쿨다운) — ${REWARD_RETRY}초 뒤 다시"
+    fb_send "REWARD_WAIT t=$(ui_sig)"
+    back_to_feed
+    set_phase feed
+    return 1
+  fi
+  log WARN "포인트 받기 버튼을 못 찾음 → $(ui_texts)"
+  fb_send "REWARD_MISS btn=none t=$(ui_texts)"
+  back_to_feed
+  set_phase feed
+  return 1
+}
+
+# ---------------------------------------------------------------- 스와이프
+do_swipe() {
+  local x1 x2 y1 y2 dur dx
+  x1=$((W * 42 / 100 + RANDOM % (W * 14 / 100)))   # 0.42~0.56
+  dx=$((RANDOM % 21 - 10))
+  x2=$((x1 + dx))
+  y1=$((H * 72 / 100 + RANDOM % (H * 8 / 100)))    # 0.72~0.80
+  y2=$((H * 20 / 100 + RANDOM % (H * 8 / 100)))    # 0.20~0.28
+  dur=$((240 + RANDOM % 181))                       # 240~420ms
+  swipe "$x1" "$y1" "$x2" "$y2" "$dur"
+  dbg "swipe $x1,$y1 → $x2,$y2 (${dur}ms)"
+}
+
+hard_swipe() {
+  swipe $((W * 48 / 100)) $((H * 82 / 100)) $((W * 48 / 100)) $((H * 18 / 100)) 420
+}
+
+guard_screen() { # 스와이프 사이 화면 점검
+  ui_refresh || return 0
+  local kind
+  kind=$(wrong_screen_kind)
+  if [ -n "$kind" ]; then
+    log WARN "화면 이탈($kind) → 피드 복귀"
+    fb_send "GUARD kind=$kind"
+    recover_wrong_screen
+    back_to_feed
+    return 0
+  fi
+  # 리워드/혜택 화면에 들어와 있으면 피드로 돌린다
+  if on_rewards; then
+    dbg "가드: 리워드 화면 → 피드로"
+    back_to_feed
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------- 사용자 개입
+pause_for_user() { # pause_for_user "패키지"
+  local why="$1" waited=0 fg
+  PAUSES=$((PAUSES + 1))
+  set_phase paused
+  log WARN "다른 앱 사용 중($why) — 일시 정지. 틱톡으로 돌아오면 자동 재개"
+  fb_send "PAUSE user_app=$why swipes=$SWIPES"
+  : >"$PAUSE_FILE" 2>/dev/null
+  while :; do
+    [ -f "$STOP_FILE" ] && { rm -f "$PAUSE_FILE"; return 1; }
+    sleep 5; waited=$((waited + 5))
+    fg=$(fg_pkg)
+    if [ "$fg" = "$PKG" ]; then
+      rm -f "$PAUSE_FILE" 2>/dev/null
+      log INFO "틱톡 복귀 확인 — 재개 (대기 ${waited}초)"
+      fb_send "RESUME after=${waited}s"
+      set_phase feed
+      return 0
+    fi
+    if [ $((waited % 300)) -eq 0 ]; then
+      log INFO "일시 정지 중 (${waited}초) fg=${fg:-?}"
+      fb_send "PAUSE_HOLD ${waited}s fg=${fg:-?}"
+      save_state
+    fi
+    if [ "$RUN_MINUTES" != "0" ] && [ -n "$RUN_MINUTES" ]; then
+      local elapsed=$(( $(now_s) - START_TS ))
+      [ "$elapsed" -ge $((RUN_MINUTES * 60)) ] && { log INFO "실행 시간 종료"; return 1; }
+    fi
+  done
+}
+
+handle_away() { # 틱톡이 앞에 없을 때
+  local fg="$1" fg2
+  BOUNCES=$((BOUNCES + 1))
+  case "$fg" in
+    ""|unknown|com.android.systemui)
+      ensure_screen && return 0
+      ;;
+  esac
+  if is_ad_pkg "$fg"; then
+    log WARN "외부앱($fg) → 틱톡 앞으로 복귀"
+    fb_send "AD_BOUNCE pkg=$fg"
+    ensure_tiktok || log WARN "복귀 실패"
+    sleep 1
+    return 0
+  fi
+  sleep "$USER_GRACE"
+  fg2=$(fg_pkg)
+  [ "$fg2" = "$PKG" ] && { log INFO "틱톡으로 돌아옴"; return 0; }
+  if is_ad_pkg "$fg2"; then
+    log WARN "외부앱($fg2) → 틱톡 앞으로 복귀"
+    fb_send "AD_BOUNCE pkg=$fg2"
+    ensure_tiktok || true
+    return 0
+  fi
+  pause_for_user "${fg2:-unknown}"
+}
+
+# ---------------------------------------------------------------- 메인 루프
+run_loop() {
+  local next_reward now fg guard_counter=0 fb_counter=0 last_hb stuck_sig="" stuck=0
+  next_reward=$(now_s)
+  last_hb=$(now_s)
+  set_phase feed
+  log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE}"
+
+  while :; do
+    local t_cycle t_done wait_left
+    t_cycle=$(now_s)
+    [ -f "$STOP_FILE" ] && { log INFO "중지 신호"; return 0; }
+    if [ "$MAX_SWIPES" != "0" ] && [ "$SWIPES" -ge "$MAX_SWIPES" ]; then
+      log INFO "${MAX_SWIPES}편 완료 — 종료"; return 0
+    fi
+    if [ -n "$RUN_MINUTES" ] && [ "$RUN_MINUTES" != "0" ]; then
+      [ $(( $(now_s) - START_TS )) -ge $((RUN_MINUTES * 60)) ] && { log INFO "실행 시간 종료"; return 0; }
+    fi
+
+    ensure_screen || return 1
+    fg=$(fg_pkg)
+    if [ "$fg" != "$PKG" ]; then
+      handle_away "${fg:-unknown}"
+      [ -f "$STOP_FILE" ] && return 0
+      continue
+    fi
+
+    now=$(now_s)
+    if [ "$now" -ge "$next_reward" ]; then
+      reward_flow
+      case $? in
+        0) next_reward=$(now_s); next_reward=$((next_reward + REWARD_INTERVAL)) ;;
+        1) next_reward=$(( $(now_s) + REWARD_RETRY )) ;;
+        *) next_reward=$(( $(now_s) + REWARD_PAGE_RETRY )) ;;
+      esac
+      guard_counter=0
+      continue
+    fi
+
+    if [ "$guard_counter" -ge "$GUARD_EVERY" ]; then
+      guard_counter=0
+      guard_screen
+      # 같은 화면이 계속 유지되면 스와이프가 씹힌 것
+      if [ "$UI_OK" = "1" ]; then
+        local sig; sig=$(ui_sig)
+        if [ -n "$stuck_sig" ] && [ "$sig" = "$stuck_sig" ]; then
+          stuck=$((stuck + 1))
+          [ "$stuck" -ge 2 ] && {
+            log WARN "화면 변화 없음 — 강한 스와이프"
+            hard_swipe; sleep 1
+            tap $((W * 10 / 100)) $((H * 95 / 100)); sleep 1
+            stuck=0
+          }
+        else
+          stuck=0
+        fi
+        stuck_sig="$sig"
+      fi
+      fg=$(fg_pkg)
+      [ "$fg" != "$PKG" ] && { handle_away "${fg:-unknown}"; continue; }
+    fi
+
+    do_swipe
+    SWIPES=$((SWIPES + 1)); guard_counter=$((guard_counter + 1)); fb_counter=$((fb_counter + 1))
+
+    if [ "$fb_counter" -ge 10 ]; then
+      fb_counter=0
+      fb_send "SWIPES n=$SWIPES t=$(date '+%H:%M')"
+      save_state
+    fi
+    now=$(now_s)
+    if [ $(( now - last_hb )) -ge "$HEARTBEAT" ]; then
+      last_hb=$now
+      log INFO "진행: ${SWIPES}편 / 리워드 ${REWARDS}회 / 복귀 ${BOUNCES}회"
+      fb_send "HEARTBEAT up=$(( now - START_TS ))s swipes=$SWIPES rewards=$REWARDS returns=$BOUNCES"
+      save_state
+      # ADB 연결이 끊겼는지 (재부팅·무선 디버깅 꺼짐) 점검
+      if ! adb_ok; then
+        log WARN "ADB 연결이 끊겼습니다 — 재연결 시도"
+        fb_send "ADB_LOST swipes=$SWIPES"
+        if ! adb_connect; then
+          log ERROR "ADB 재연결 실패 — 무선 디버깅을 다시 켜고 'bash $SELF connect' 후 시작해 주세요"
+          return 1
+        fi
+        log INFO "ADB 재연결됨"
+        fb_send "ADB_BACK"
+      fi
+    fi
+
+    # 20초 간격 — 점검·스와이프에 쓴 시간을 빼고 남은 만큼만 대기
+    wait_left=$(( SWIPE_WAIT - ( $(now_s) - t_cycle ) ))
+    [ "$wait_left" -lt 0 ] && wait_left=0
+    while [ "$wait_left" -gt 0 ]; do
+      [ -f "$STOP_FILE" ] && return 0
+      sleep 1
+      wait_left=$((wait_left - 1))
+    done
+  done
+}
+
+# ---------------------------------------------------------------- 정리
+CLEANED=0
+cleanup() {
+  local reason="${1:-EXIT}"
+  [ "$CLEANED" = "1" ] && return 0
+  CLEANED=1
+  log INFO "종료($reason) — 편당 ${SWIPES}회 스와이프, 리워드 ${REWARDS}회"
+  fb_send "STOP reason=$reason swipes=$SWIPES rewards=$REWARDS cycles=$CYCLES returns=$BOUNCES pauses=$PAUSES up=$(( $(now_s) - START_TS ))s"
+  stay_awake_off
+  command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock 2>/dev/null
+  rm -f "$PAUSE_FILE" 2>/dev/null
+  release_lock
+  save_state 2>/dev/null
+  return 0
+}
+
+on_signal() { cleanup "SIGNAL"; exit 0; }
+
+# ---------------------------------------------------------------- 명령들
+cmd_setup() {
+  echo "──────────────────────────────────────────────"
+  echo " 틱톡 라이트 ADB 자동화 · 설치/페어링"
+  echo "──────────────────────────────────────────────"
+  if ! command -v pkg >/dev/null 2>&1; then
+    echo "! Termux 에서 실행해 주세요."
+    return 1
+  fi
+  echo "[1/4] 패키지 확인..."
+  local need=""
+  command -v adb >/dev/null 2>&1 || need="$need android-tools"
+  command -v curl >/dev/null 2>&1 || need="$need curl"
+  [ -z "$AWK" ] && need="$need gawk"
+  if [ -n "$need" ]; then
+    echo "    설치:$need"
+    pkg install -y $need || { echo "! 설치 실패. 'pkg update -y' 후 다시 실행"; return 1; }
+  else
+    echo "    adb/curl 이미 있음"
+  fi
+  command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock 2>/dev/null
+
+  echo
+  echo "[2/4] 폰에서 무선 디버깅 켜기"
+  echo "    설정 → 휴대전화 정보 → 소프트웨어 정보 → 빌드번호 7번 탭"
+  echo "    설정 → 개발자 옵션 → '무선 디버깅' 켜기"
+  echo "    '무선 디버깅' 누르기 → '페어링 코드로 기기 페어링'"
+  echo "    이 폰의 Wi-Fi IP: $ADB_HOST  (다르면 ADB_HOST=192.168.x.x bash $SELF setup)"
+  echo
+  if [ -t 0 ]; then
+    local pport pcode cport pair_addr ph pp cport_in
+    pair_addr=$(discover_pair_addr)
+    ph=$(printf '%s' "$pair_addr" | cut -d' ' -f1)
+    pp=$(printf '%s' "$pair_addr" | cut -d' ' -f2)
+    if [ -n "$pp" ]; then
+      echo "    페어링 창 자동 발견: ${ph:-$ADB_HOST}:$pp"
+      read -r -p "[3/4] 페어링 포트 [$pp]: " pport
+      pport=${pport:-$pp}
+      if [ -n "$ph" ] && [ "$ph" != "$ADB_HOST" ]; then
+        ADB_HOST="$ph"; save_cfg HOST "$ADB_HOST"
+      fi
+    else
+      read -r -p "[3/4] 페어링 포트(6자리 코드 화면에 표시): " pport
+    fi
+    read -r -p "      6자리 페어링 코드: " pcode
+    if [ -n "$pport" ] && [ -n "$pcode" ]; then
+      echo "    adb pair $ADB_HOST:$pport"
+      A pair "$ADB_HOST:$pport" "$pcode"
+      echo "    (실패하면 페어링 창에 나오는 IP:포트를 그대로: ADB_HOST=<IP> bash $SELF pair <포트> <6자리>)"
+    fi
+    echo
+    echo "[4/4] 연결 포트 — '무선 디버깅' 화면 상단 'IP 주소 및 포트'의 포트"
+    cport=$(discover_port)
+    if [ -n "$cport" ]; then
+      echo "    자동 발견: $cport  (그대로 엔터)"
+      read -r -p "    포트 [$cport]: " cport_in
+      [ -n "${cport_in:-}" ] && cport="$cport_in"
+    else
+      read -r -p "    포트 입력: " cport
+    fi
+    [ -n "$cport" ] && save_cfg PORT "$cport"
+    adb_connect "${cport:-}"
+    echo
+    if adb_ok; then
+      echo "✔ 연결 완료. 이제: bash $SELF once   (리워드 1회 테스트)"
+      echo "               bash $SELF start  (무한 반복)"
+    else
+      echo "✘ 연결 실패 — '무선 디버깅'을 껐다 켜고 포트가 바뀌었는지 확인"
+      echo "   확인: bash $SELF host"
+    fi
+  else
+    echo "   (대화형 아님) 페어링:  adb pair $ADB_HOST:<페어링포트> <6자리>"
+    echo "   연결:                  adb connect $ADB_HOST:<연결포트>"
+    echo "   이후:                  bash $SELF connect <연결포트>"
+  fi
+  echo "──────────────────────────────────────────────"
+}
+
+cmd_host() { # 감지된 주소·설정값 확인 (진단용)
+  echo "ADB_HOST     = ${ADB_HOST:-?}    (결정: ${ADB_HOST_SRC:-?})"
+  echo "config HOST  = $(load_cfg HOST || echo '(없음)')    ($CFG_FILE)"
+  echo "config PORT  = $(load_cfg PORT || echo '(없음)')"
+  echo "자동 감지 IP = $(detect_lan_ip || true)"
+  echo "adb          = $(command -v "$ADB_BIN" 2>/dev/null || echo '없음')"
+  if command -v "$ADB_BIN" >/dev/null 2>&1; then
+    local d; d=$(discover_addr || true)
+    echo "mDNS 발견   = ${d:-없음}   (adb mdns services)"
+    echo "연결 기기   = $(adb_serials 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')"
+  fi
+  return 0
+}
+
+cmd_pair() { # cmd_pair <페이링포트|IP:포트> <6자리 코드>
+  local tgt="${1:-}" code="${2:-}"
+  if [ -z "$tgt" ] || [ -z "$code" ]; then
+    echo "사용: bash $SELF pair <페이링포트> <6자리 코드>"
+    return 1
+  fi
+  case "$tgt" in
+    *:* ) : ;;
+    * ) tgt="$ADB_HOST:$tgt" ;;
+  esac
+  echo "adb pair $tgt"
+  A pair "$tgt" "$code"
+  echo "이제: bash $SELF connect <연결포트>   (포트를 모르면 그냥: bash $SELF connect)"
+}
+
+cmd_connect() {
+  adb_connect "${1:-}" || return 1
+  A devices 2>/dev/null | sed 's/^/  /'
+  local m
+  m=$(ash "getprop ro.product.model" 2>/dev/null | tr -d '\r')
+  [ -n "$m" ] && echo "  기기: $m"
+  return 0
+}
+
+cmd_start() {
+  mkdir -p "$STATE_DIR"
+  RUN_LOG="$RUN_LOG_DIR/run-$(date '+%Y%m%d').log"
+  rm -f "$STOP_FILE" 2>/dev/null
+  acquire_lock || return $?
+  trap on_signal INT TERM
+  trap 'cleanup EXIT' EXIT
+
+  if ! adb_ok; then
+    log INFO "ADB 연결 없음 → 연결 시도"
+    adb_connect || { log ERROR "ADB 연결 실패"; exit 3; }
+  fi
+  if ! wm_size; then
+    log ERROR "화면 크기를 읽지 못했습니다 (wm size)"
+    exit 3
+  fi
+  DEV_MODEL=$(ash "getprop ro.product.model" 2>/dev/null | tr -d '\r')
+  TIKTOK_ACT="$(load_cfg ACT || true)"
+  [ -z "$TIKTOK_ACT" ] && TIKTOK_ACT=$(resolve_activity || true)
+  [ -n "$TIKTOK_ACT" ] && { save_cfg ACT "$TIKTOK_ACT"; log INFO "틱톡 액티비티: $TIKTOK_ACT"; }
+  stay_awake_on
+  command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock 2>/dev/null
+  if [ "$FB_ON" = "1" ]; then
+    log INFO "비서실 로그 로그인 중..."
+    fb_login && dbg "fb 토큰 ok" || log WARN "비서실 로그 실패 — 로컬 로그만 남깁니다"
+  else
+    log INFO "원격 로그 꺼짐(FB_ON=0) — 로컬에만 기록"
+  fi
+  run_loop
+  cleanup "END"
+}
+
+cmd_once() {
+  mkdir -p "$STATE_DIR"
+  RUN_LOG="$RUN_LOG_DIR/run-$(date '+%Y%m%d').log"
+  rm -f "$STOP_FILE" 2>/dev/null
+  acquire_lock || return $?
+  trap 'cleanup EXIT' EXIT
+  adb_ok || adb_connect || { log ERROR "ADB 연결 실패"; exit 3; }
+  wm_size || { log ERROR "화면 크기 확인 실패"; exit 3; }
+  DEV_MODEL=$(ash "getprop ro.product.model" 2>/dev/null | tr -d '\r')
+  fb_login || true
+  ensure_screen || exit 1
+  reward_flow
+  local rc=$?
+  log INFO "once 결과: $rc (0=수령, 1=아직/못찾음, 2=화면 진입 실패)"
+  cleanup "ONCE"
+  return 0
+}
+
+cmd_bg() { # 백그라운드로 시작 (Termux 창을 닫아도 돌게)
+  mkdir -p "$STATE_DIR"
+  if [ -d "$LOCK_DIR" ] && kill -0 "$(cat "$LOCK_DIR/pid" 2>/dev/null)" 2>/dev/null; then
+    echo "이미 실행 중입니다."; return 0
+  fi
+  command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock 2>/dev/null
+  nohup bash "$SCRIPT_PATH" start >>"$STATE_DIR/bg.log" 2>&1 &
+  sleep 2
+  cmd_status
+}
+
+cmd_stop() {
+  if [ ! -d "$LOCK_DIR" ]; then
+    echo "실행 중인 인스턴스가 없습니다."
+    return 0
+  fi
+  touch "$STOP_FILE"
+  local pid
+  pid=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    echo "중지 신호 전송 (PID $pid)"
+    local i=0
+    while [ $i -lt 20 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
+    kill -0 "$pid" 2>/dev/null && { kill -TERM "$pid" 2>/dev/null; sleep 1; }
+  fi
+  rm -f "$STOP_FILE"
+  echo "중지됨."
+}
+
+cmd_status() {
+  if [ -d "$LOCK_DIR" ]; then
+    local pid
+    pid=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      echo "실행 중 (PID $pid)"
+    else
+      echo "락 폴더만 남음 (PID ${pid:-?} 없음)"
+    fi
+  else
+    echo "실행 중 아님"
+  fi
+  if [ -r "$STATE_FILE" ]; then
+    echo "────────────────────────────"
+    sed 's/^/  /' "$STATE_FILE"
+    local up now st
+    now=$(now_s); st=$(sed -n 's/^START=//p' "$STATE_FILE" | tail -1)
+    case "$st" in ''|*[!0-9]*) : ;; *) echo "  UPTIME=$(( now - st ))s" ;; esac
+  fi
+  if adb_ok; then
+    local fg; fg=$(fg_pkg)
+    echo "────────────────────────────"
+    echo "  ADB: 연결됨 (${ADB_TARGET:-$ADB_HOST})"
+    echo "  현재 앱: ${fg:-?}"
+  else
+    echo "  ADB: 연결 안 됨 (호스트 $ADB_HOST)"
+  fi
+}
+
+cmd_logs() {
+  local f
+  f=$(ls -1t "$RUN_LOG_DIR"/run-*.log 2>/dev/null | head -1)
+  [ -z "$f" ] && { echo "로그 없음"; return 0; }
+  echo "== $f =="
+  tail -n "${1:-30}" "$f"
+}
+
+cmd_restore() {
+  local v
+  v="${1:-0}"
+  ash "svc power stayon false" >/dev/null 2>&1
+  ash "settings put global stay_on_while_plugged_in $v" >/dev/null 2>&1
+  echo "stay_on_while_plugged_in=$v 로 복구"
+}
+
+cmd_selftest() {
+  local fail=0
+  echo "── 자체 점검 (기기 없이) ──"
+  echo "  awk=${AWK:-없음}  curl=$(command -v curl >/dev/null 2>&1 && echo 있음 || echo 없음)"
+  [ -z "$AWK" ] && { echo "✘ awk 없음 — pkg install gawk"; fail=1; }
+
+  # 1) JSON 이스케이프
+  local esc
+  esc=$(json_escape 'a"b\c
+d	e')
+  case "$esc" in *'"'*|*'\'*) echo "✘ json_escape"; fail=1 ;; *) echo "✔ json_escape" ;; esac
+
+  # 2) XML 파서
+  local t
+  t=$(printf '%s' '<hierarchy><node index="0" text="포인트 받기" content-desc="" bounds="[100,1200][400,1300]" clickable="true" /><node index="1" text="" content-desc="홈" bounds="[0,2700][288,2860]" clickable="true" /></hierarchy>' \
+    | sed 's/<node /\n<node /g' | $AWK '
+      {
+        if ($0 !~ /^<node /) next
+        t=""; d=""; b=""; c="-"
+        if (match($0, / text="[^"]*"/))        t = substr($0, RSTART+7,  RLENGTH-8)
+        if (match($0, / content-desc="[^"]*"/)) d = substr($0, RSTART+15, RLENGTH-16)
+        if (match($0, /bounds="\[[0-9-]+,[0-9-]+\]\[[0-9-]+,[0-9-]+\]"/)) b = substr($0, RSTART+8, RLENGTH-9)
+        if ($0 ~ /clickable="true"/) c = "C"
+        if (t == "" && d == "") next
+        printf "%s\t%s\t%s\t%s\n", c, t, d, b
+      }')
+  echo "$t" | grep -q '포인트 받기' && echo "✔ XML text 파싱" || { echo "✘ XML text 파싱"; fail=1; }
+  echo "$t" | grep -q '홈.*\[0,2700\]\[288,2860\]' && echo "✔ XML content-desc/bounds" || { echo "✘ XML content-desc/bounds"; fail=1; }
+
+  # 3) 좌표 계산
+  local W=1440 H=3120 line cx cy
+  UI_TABLE="$t"
+  line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+  cx=$(printf '%s' "$line" | cut -f2); cy=$(printf '%s' "$line" | cut -f3)
+  [ "$cx" = "250" ] && [ "$cy" = "1250" ] && echo "✔ 좌표 중심 계산 ($cx,$cy)" || { echo "✘ 좌표 중심 계산 ($cx,$cy)"; fail=1; }
+  line=$(ui_match "홈" exact 88 100 | head -1)
+  [ -n "$line" ] && echo "✔ 하단 탭 영역 필터" || { echo "✘ 하단 탭 영역 필터"; fail=1; }
+  line=$(ui_match "포인트 받기" sub 88 100 | head -1)
+  [ -z "$line" ] && echo "✔ 영역 밖 제외" || { echo "✘ 영역 밖 제외"; fail=1; }
+  UI_TABLE=""
+
+  # 4) 화면 크기 파싱
+  local o="Physical size: 1440x3120"
+  local ov
+  ov=$(printf '%s' "$o" | sed -n 's/.*Physical size: *\([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1 \2/p' | head -1)
+  [ "$ov" = "1440 3120" ] && echo "✔ wm size 파싱" || { echo "✘ wm size 파싱"; fail=1; }
+
+  # 5) 락 동작
+  ( STATE_DIR=$(mktemp -d); LOCK_DIR="$STATE_DIR/lock"
+    mkdir -p "$STATE_DIR"
+    if mkdir "$LOCK_DIR" 2>/dev/null; then echo $$ >"$LOCK_DIR/pid"; else echo "fail-mkdir"; exit 1; fi
+    if mkdir "$LOCK_DIR" 2>/dev/null; then echo "✘ 락 중복 허용"; exit 1; fi
+    rm -rf "$STATE_DIR"; echo "✔ 단일 실행 락" )
+  [ $? -ne 0 ] && fail=1
+
+  # 6) 중복 프로세스 판별 (자기 자신은 매칭, 1번 프로세스는 아님)
+  if is_our_proc $$; then echo "✔ is_our_proc (자기 자신 인식)"; else echo "✘ is_our_proc (자기 자신 못 찾음)"; fail=1; fi
+  if is_our_proc 1; then echo "✘ is_our_proc 오탐"; fail=1; else echo "✔ is_our_proc (타 프로세스 제외)"; fi
+
+  # 7) Firebase (네트워크 있을 때)
+  if command -v curl >/dev/null 2>&1; then
+    if FB_ON=1 fb_login; then
+      echo "✔ 비서실 로그인"
+      if FB_ON=1 fb_send "SELFTEST $APP_VER $(date '+%H:%M:%S')"; then
+        echo "✔ 로그 전송"
+      else
+        echo "△ 로그 전송 실패(네트워크?)"; fail=1
+      fi
+    else
+      echo "△ 로그인 실패(네트워크?)"
+    fi
+  fi
+
+  # 8) 무선 ADB 주소 처리 (127.0.0.1 고정 문제)
+  valid_ipv4 192.168.0.12 && echo "✔ Wi-Fi IPv4 인식" || { echo "✘ Wi-Fi IPv4 인식"; fail=1; }
+  if valid_ipv4 127.0.0.1; then echo "✘ 루프백 제외"; fail=1; else echo "✔ 루프백 제외"; fi
+  if valid_ipv4 "abc"; then echo "✘ 잘못된 IP 거름"; fail=1; else echo "✔ 잘못된 IP 거름"; fi
+  local md
+  md=$(printf 'List of discovered mdns services\nadb-A1B2C3._adb-tls-connect._tcp.\t192.168.0.12:37123\n' \
+    | parse_mdns_addr "_adb-tls-connect._tcp")
+  [ "$md" = "192.168.0.12 37123" ] && echo "✔ mDNS 연결주소 파싱 ($md)" || { echo "✘ mDNS 연결주소 파싱 ($md)"; fail=1; }
+  md=$(printf 'adb-X9._adb-tls-pairing._tcp.\t192.168.0.12:41234\n' \
+    | parse_mdns_addr "_adb-tls-pairing._tcp")
+  [ "$md" = "192.168.0.12 41234" ] && echo "✔ mDNS 페어링주소 파싱" || { echo "✘ mDNS 페어링주소 파싱 ($md)"; fail=1; }
+  md=$(printf 'adb-Y._adb-tls-connect._tcp.\t192.168.0.12:37123\n' | parse_mdns_addr "_adb-tls-pairing._tcp")
+  [ -z "$md" ] && echo "✔ 다른 서비스 제외" || { echo "✘ 다른 서비스 제외"; fail=1; }
+  case "$ADB_HOST" in
+    ''|*[!0-9.]*) echo "✘ ADB_HOST 결정 ($ADB_HOST)"; fail=1 ;;
+    *) echo "✔ ADB_HOST=$ADB_HOST (${ADB_HOST_SRC:-?})" ;;
+  esac
+
+  # 9) 문법
+  if bash -n "$SCRIPT_PATH" 2>/dev/null; then echo "✔ bash 문법"; else echo "✘ bash 문법"; fail=1; fi
+
+  echo "── 결과: $([ $fail -eq 0 ] && echo PASS || echo "FAIL($fail)") ──"
+  return $fail
+}
+
+usage() {
+  sed -n '/^#  사용법 요약/,/^# ====/p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+# ---------------------------------------------------------------- 진입점
+main() {
+  local cmd="${1:-}"; shift 2>/dev/null || true
+  case "$cmd" in
+    setup)     cmd_setup "$@" ;;
+    connect)   cmd_connect "$@" ;;
+    pair)      cmd_pair "$@" ;;
+    host|addr|ip) cmd_host ;;
+    act)       resolve_activity ;;
+    dump)      wm_size; ui_refresh && { echo "${W}x${H}"; ui_texts; echo; ui_sig; } || echo "dump 실패" ;;
+    start)     cmd_start "$@" ;;
+    run)       cmd_start "$@" ;;
+    once)      cmd_once "$@" ;;
+    bg)        cmd_bg ;;
+    stop)      cmd_stop ;;
+    status|st) cmd_status ;;
+    logs)      cmd_logs "${1:-30}" ;;
+    restore)   cmd_restore "${1:-0}" ;;
+    selftest)  cmd_selftest ;;
+    version|-v|--version) echo "$APP_VER" ;;
+    ""|-h|--help|help) usage ;;
+    *) echo "알 수 없는 명령: $cmd"; echo; usage; exit 1 ;;
+  esac
+}
+
+main "$@"
