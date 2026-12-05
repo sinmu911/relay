@@ -109,7 +109,7 @@ while true; do
         echo "[tiktok-sync] $(date '+%H:%M:%S') 새 버전 적용 (${new_hash:0:8})"
         if pgrep -f "tiktok_adb\.sh" >/dev/null 2>&1; then
           bash "${TARGET}" stop >/dev/null 2>&1 || true
-          sleep 1
+          sleep 2
           bash "${TARGET}" bg >/dev/null 2>&1 || true
           echo "[tiktok-sync] 백그라운드 재시작 완료"
         fi

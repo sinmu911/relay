@@ -1507,9 +1507,14 @@ cmd_once() {
 
 cmd_bg() { # 백그라운드로 시작 (Termux 창을 닫아도 돌게)
   mkdir -p "$STATE_DIR"
+  local w=0
+  while [ $w -lt 10 ] && [ -d "$LOCK_DIR" ] && kill -0 "$(cat "$LOCK_DIR/pid" 2>/dev/null)" 2>/dev/null; do
+    sleep 0.5; w=$((w + 1))
+  done
   if [ -d "$LOCK_DIR" ] && kill -0 "$(cat "$LOCK_DIR/pid" 2>/dev/null)" 2>/dev/null; then
     echo "이미 실행 중입니다."; return 0
   fi
+  rm -rf "$LOCK_DIR" 2>/dev/null || true
   command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock 2>/dev/null
   nohup bash "$SCRIPT_PATH" start >>"$STATE_DIR/bg.log" 2>&1 &
   sleep 2
@@ -1530,6 +1535,8 @@ cmd_stop() {
     while [ $i -lt 20 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
     kill -0 "$pid" 2>/dev/null && { kill -TERM "$pid" 2>/dev/null; sleep 1; }
   fi
+  local j=0
+  while [ $j -lt 10 ] && [ -d "$LOCK_DIR" ]; do sleep 0.3; j=$((j + 1)); done
   rm -f "$STOP_FILE"
   echo "중지됨."
 }
