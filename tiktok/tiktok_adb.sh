@@ -43,9 +43,9 @@ CFG_FILE="$STATE_DIR/config"
 
 SWIPE_WAIT="${SWIPE_WAIT:-20}"            # 영상 1편당 대기(초) — 20초
 REWARD_INTERVAL="${REWARD_INTERVAL:-1200}" # 20분마다 포인트 받기
-DAILY_REWARD_MAX="${DAILY_REWARD_MAX:-10}" # 하루 20분 리워드 최대 횟수 (10회)
+DAILY_REWARD_MAX="${DAILY_REWARD_MAX:-6}"  # 하루 20분 리워드 최대 횟수 (120분 = 6회)
 DAILY_CHECKIN="${DAILY_CHECKIN:-1}"        # 하루 1회 출석체크 (1=사용, 0=끔)
-DAILY_DONE_STOP="${DAILY_DONE_STOP:-0}"    # 10회 완료 후 1=종료, 0=다음 날까지 대기
+DAILY_DONE_STOP="${DAILY_DONE_STOP:-0}"    # 일일 목표 완료 후 1=종료, 0=다음 날까지 대기
 REWARD_RETRY="${REWARD_RETRY:-180}"        # 아직 안 열렸을 때 재시도 간격
 REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 시
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
@@ -1202,7 +1202,7 @@ reward_flow() {
     set_phase feed
     return 0
   fi
-  if ui_has "10/10" sub || ui_has_any "오늘 리워드 완료" "오늘의 리워드 완료"; then
+  if ui_has "6/6" sub || ui_has "10/10" sub || ui_has_any "오늘 리워드 완료" "오늘의 리워드 완료"; then
     REWARDS_TODAY="$DAILY_REWARD_MAX"
     save_daily
     log INFO "오늘 20분 리워드 ${DAILY_REWARD_MAX}회 완료 감지"
