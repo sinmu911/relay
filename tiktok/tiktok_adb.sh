@@ -671,12 +671,12 @@ ui_has_any() {
 
 ui_sig() {
   [ -n "$UI_TABLE" ] || { printf 'none'; return 0; }
-  printf '%s\n' "$UI_TABLE" | $AWK -F'\t' '$2 != "" { printf "%s/", $2 }' | cut -c1-160
+  printf '%s\n' "$UI_TABLE" | $AWK -F'\t' '$2 != "" { printf "%s/", $2; next } $3 != "" { printf "[%s]/", $3 }' | cut -c1-160
 }
 
 ui_texts() {
   [ -n "$UI_TABLE" ] || { printf 'none'; return 0; }
-  printf '%s\n' "$UI_TABLE" | $AWK -F'\t' '$2 != "" { printf "%s/", $2 }' | cut -c1-220
+  printf '%s\n' "$UI_TABLE" | $AWK -F'\t' '$2 != "" { printf "%s/", $2; next } $3 != "" { printf "[%s]/", $3 }' | cut -c1-220
 }
 
 tap_line() { # ui_match 출력 한 줄을 탭
@@ -856,9 +856,13 @@ scroll_content_down() { swipe $((W * 50 / 100)) $((H * 30 / 100)) $((W * 50 / 10
 
 tap_rewards_tab() {
   local line k
-  for k in "포인트" "리워드" "혜택"; do
-    line=$(ui_match "$k" exact 88 100 | head -1)
+  for k in "포인트" "리워드" "혜택" "코인"; do
+    line=$(ui_match "$k" exact 84 100 | head -1)
     [ -n "$line" ] && { tap_line "$line" && { dbg "pt_tab=$k"; return 0; }; }
+  done
+  for k in "포인트" "리워드" "혜택" "코인"; do
+    line=$(ui_match "$k" sub 84 100 | head -1)
+    [ -n "$line" ] && { tap_line "$line" && { dbg "pt_tab_sub=$k"; return 0; }; }
   done
   # 좌표 폴백 (1440x3120 실측 30%,92%)
   tap $((W * 30 / 100)) $((H * 92 / 100))
@@ -910,8 +914,8 @@ back_to_feed() {
     ui_refresh || { ensure_tiktok; return 0; }
     if on_rewards || [ -n "$(wrong_screen_kind)" ]; then
       # 홈 탭 글자 → 없으면 실측 좌표
-      line=$(ui_match "홈" exact 88 100 | head -1)
-      if [ -n "$line" ]; then tap_line "$line"; else tap $((W * 10 / 100)) $((H * 95 / 100)); fi
+      line=$(ui_match "홈" exact 84 100 | head -1)
+      if [ -n "$line" ]; then tap_line "$line"; else tap $((W * 10 / 100)) $((H * 92 / 100)); fi
       sleep 2
     else
       return 0
@@ -1179,7 +1183,7 @@ run_loop() {
           [ "$stuck" -ge 2 ] && {
             log WARN "화면 변화 없음 — 강한 스와이프"
             hard_swipe; sleep 1
-            tap $((W * 10 / 100)) $((H * 95 / 100)); sleep 1
+            tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 1
             stuck=0
           }
         else
