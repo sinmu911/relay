@@ -960,9 +960,16 @@ find_tap_reward_button() {
 }
 
 back_to_feed() {
-  local i=0 line
+  local i=0 line act
   while [ "$i" -lt 3 ]; do
-    ui_refresh || { ensure_tiktok; return 0; }
+    if ! ui_refresh; then
+      act=$(fg_act)
+      case "$act" in
+        "$PKG"/*MainActivity*) ensure_tiktok; return 0 ;;
+        "$PKG"/*) back; sleep 1; i=$((i + 1)); continue ;;
+        *) ensure_tiktok; return 0 ;;
+      esac
+    fi
     if on_rewards || [ -n "$(wrong_screen_kind)" ]; then
       # 홈 탭 글자 → 없으면 실측 좌표
       line=$(ui_match "홈" exact 84 100 | head -1)
@@ -1111,11 +1118,18 @@ guard_screen() { # 스와이프 사이 화면 점검
     local act
     act=$(fg_act)
     case "$act" in
-      *Ad*|*ad*|*WebView*|*Landing*|*Reward*|*Interstitial*|*Popup*|*Browser*)
+      *Ad*|*ad*|*WebView*|*Landing*|*Reward*|*Interstitial*|*Popup*|*Browser*|*Spark*|*Bullet*|*Lynx*)
         log WARN "광고/웹뷰 화면 감지($act) → 상단 X·뒤로가기"
         tap $((W * 93 / 100)) $((H * 6 / 100)); sleep 1
         tap $((W * 91 / 100)) $((H * 8 / 100)); sleep 1
         back; sleep 1
+        ;;
+      "$PKG"/*MainActivity*) : ;;
+      "$PKG"/*)
+        [ -n "$act" ] && {
+          log WARN "서브 화면(DUMP_FAIL: $act) → 뒤로가기"
+          back; sleep 1
+        }
         ;;
     esac
     return 0
@@ -1250,7 +1264,8 @@ run_loop() {
         if [ -n "$stuck_sig" ] && [ "$sig" = "$stuck_sig" ]; then
           stuck=$((stuck + 1))
           [ "$stuck" -ge 2 ] && {
-            log WARN "화면 변화 없음 — 강한 스와이프"
+            log WARN "화면 변화 없음 — 뒤로가기 + 강한 스와이프"
+            back; sleep 1
             hard_swipe; sleep 1
             tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 1
             stuck=0
