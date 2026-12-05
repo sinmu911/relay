@@ -24,6 +24,7 @@
 #    ADB_HOST=192.168.0.12 bash tiktok_adb.sh connect   # IP 직접 지정
 # =============================================================================
 set -uo pipefail
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 APP_VER="ADB-V1"
 SELF="$(basename "$0")"
@@ -294,7 +295,9 @@ save_cfg() { # save_cfg KEY VALUE
   mkdir -p "$STATE_DIR"
   touch "$CFG_FILE"
   if grep -q "^$1=" "$CFG_FILE" 2>/dev/null; then
-    sed -i "s|^$1=.*|$1=$2|" "$CFG_FILE"
+    grep -v "^$1=" "$CFG_FILE" >"$CFG_FILE.tmp" 2>/dev/null || true
+    printf '%s=%s\n' "$1" "$2" >>"$CFG_FILE.tmp"
+    mv "$CFG_FILE.tmp" "$CFG_FILE"
   else
     printf '%s=%s\n' "$1" "$2" >>"$CFG_FILE"
   fi

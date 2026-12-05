@@ -1,5 +1,14 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 set -u
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+file_hash() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    shasum -a 256 "$1" | awk '{print $1}'
+  fi
+}
 
 RAW_BASE="https://raw.githubusercontent.com/sinmu911/relay/main/tiktok"
 ADB_URL="${RAW_BASE}/tiktok_adb.sh"
@@ -78,8 +87,8 @@ echo "[tiktok-sync] 자동 동기화 + 원격 명령 워처 시작 (30초 간격
 while true; do
   if curl -fsSL "${SYNC_URL}?t=$(date +%s)" -o "${TMP_SYNC}" 2>/dev/null; then
     if head -n1 "${TMP_SYNC}" | grep -q '^#!' && bash -n "${TMP_SYNC}" 2>/dev/null; then
-      new_sync=$(sha256sum "${TMP_SYNC}" | awk '{print $1}')
-      old_sync=$([ -f "${SELF_PATH}" ] && sha256sum "${SELF_PATH}" | awk '{print $1}' || echo "")
+      new_sync=$(file_hash "${TMP_SYNC}")
+      old_sync=$([ -f "${SELF_PATH}" ] && file_hash "${SELF_PATH}" || echo "")
       if [ "${new_sync}" != "${old_sync}" ]; then
         mv "${TMP_SYNC}" "${SELF_PATH}"
         chmod +x "${SELF_PATH}"
@@ -92,8 +101,8 @@ while true; do
 
   if curl -fsSL "${ADB_URL}?t=$(date +%s)" -o "${TMP_ADB}" 2>/dev/null; then
     if head -n1 "${TMP_ADB}" | grep -q '^#!' && bash -n "${TMP_ADB}" 2>/dev/null; then
-      new_hash=$(sha256sum "${TMP_ADB}" | awk '{print $1}')
-      old_hash=$([ -f "${TARGET}" ] && sha256sum "${TARGET}" | awk '{print $1}' || echo "")
+      new_hash=$(file_hash "${TMP_ADB}")
+      old_hash=$([ -f "${TARGET}" ] && file_hash "${TARGET}" || echo "")
       if [ "${new_hash}" != "${old_hash}" ]; then
         mv "${TMP_ADB}" "${TARGET}"
         chmod +x "${TARGET}"
