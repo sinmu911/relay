@@ -514,6 +514,16 @@ fg_pkg() {
     | head -1 | cut -d/ -f1
 }
 
+fg_act() {
+  local out=""
+  out=$(ash "dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp'" 2>/dev/null)
+  [ -z "$out" ] && out=$(ash "dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity|mResumedActivity'" 2>/dev/null)
+  [ -z "$out" ] && return 0
+  printf '%s\n' "$out" \
+    | grep -oE '[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+/[a-zA-Z0-9_.$]+' \
+    | head -1
+}
+
 wake_state() {
   ash "dumpsys power 2>/dev/null | grep -m1 -oE 'mWakefulness=[A-Za-z]+'" 2>/dev/null | cut -d= -f2
 }
@@ -721,14 +731,44 @@ close_popups() {
   while [ "$pass" -lt 2 ]; do
     acted=0
     ui_refresh || return 0
-    # 1) 확실한 닫기/나중에 글자
+    # 1) 확실한 닫기/나중에/건너뛰기 글자
     local k
-    for k in "나중에 하기" "취소" "나중에" "허용 안 함" "닫기" "Close" "×" "X"; do
+    for k in "나중에 하기" "취소" "나중에" "허용 안 함" "건너뛰기" "Skip" "닫기" "Close" "✕" "✖" "×" "X"; do
       if line=$(ui_match "$k" exact 0 100 | head -1) && [ -n "$line" ]; then
         tap_line "$line" && { dbg "pop=$k"; sleep 1; acted=1; }
         ui_refresh || break
       fi
     done
+    # 1b) 상단(0~22%) 부분일치 닫기/건너뛰기 + resource-id 기반 X 아이콘
+    for k in "닫기" "Close" "close" "Skip" "skip" "건너뛰기"; do
+      if line=$(ui_match "$k" sub 0 22 | head -1) && [ -n "$line" ]; then
+        tap_line "$line" && { dbg "pop_top=$k"; sleep 1; acted=1; }
+        ui_refresh || break
+      fi
+    done
+    if [ -n "${UI_RAW:-}" ] && [ -n "${AWK:-}" ]; then
+      local rid_xy
+      rid_xy=$(printf '%s' "$UI_RAW" | sed 's/<node /\n<node /g' | $AWK -v H="${H:-1000}" '
+        {
+          if ($0 !~ /^<node /) next
+          rid=""
+          if (match($0, /resource-id="[^"]*"/)) {
+            rid = substr($0, RSTART+13, RLENGTH-14)
+          }
+          if (tolower(rid) !~ /(close|dismiss|skip|cancel)/) next
+          if (!match($0, /bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"/)) next
+          b = substr($0, RSTART+8, RLENGTH-9)
+          gsub(/[][]/, " ", b); gsub(/,/, " ", b); gsub(/ +/, " ", b); split(b, p, " ")
+          x1=p[1]+0; y1=p[2]+0; x2=p[3]+0; y2=p[4]+0
+          if (y2 <= int(H * 25 / 100) && (x2 - x1) <= 260) {
+            printf "%d %d\n", int((x1+x2)/2), int((y1+y2)/2)
+            exit
+          }
+        }')
+      if [ -n "$rid_xy" ]; then
+        tap ${rid_xy% *} ${rid_xy#* } && { dbg "pop=rid_close"; sleep 1; acted=1; ui_refresh || true; }
+      fi
+    fi
     # 2) 리워드 팝업
     if ui_has "축하합니다" sub && ui_has "받은 리워드" sub; then
       tap_text "확인" exact && { dbg "pop=reward_ok"; sleep 1; acted=1; ui_refresh; }
@@ -1067,9 +1107,22 @@ hard_swipe() {
 }
 
 guard_screen() { # 스와이프 사이 화면 점검
-  ui_refresh || return 0
-  if ui_has_any "광고 시청" "획득하기" "추가 리워드" "나중에 하기" "축하합니다" "출석체크"; then
-    log WARN "피드 위 팝업 감지 → 닫기"
+  if ! ui_refresh; then
+    local act
+    act=$(fg_act)
+    case "$act" in
+      *Ad*|*ad*|*WebView*|*Landing*|*Reward*|*Interstitial*|*Popup*|*Browser*)
+        log WARN "광고/웹뷰 화면 감지($act) → 상단 X·뒤로가기"
+        tap $((W * 93 / 100)) $((H * 6 / 100)); sleep 1
+        tap $((W * 91 / 100)) $((H * 8 / 100)); sleep 1
+        back; sleep 1
+        ;;
+    esac
+    return 0
+  fi
+  if ui_has_any "광고 시청" "획득하기" "추가 리워드" "나중에 하기" "축하합니다" "출석체크" "건너뛰기" "Skip" "닫기" "Close" \
+     || printf '%s' "${UI_RAW:-}" | grep -qiE 'resource-id="[^"]*(ad_close|close_btn|btn_close|iv_close|skip_btn)'; then
+    log WARN "피드 위 팝업/광고 감지 → 닫기"
     close_popups
     return 0
   fi
