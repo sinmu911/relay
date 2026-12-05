@@ -717,7 +717,7 @@ on_rewards() {
 
 wrong_screen_kind() { # 틀린 화면이면 이름 출력, 아니면 빈 값
   if ui_has "캠페인 이용 약관" sub || ui_has "이용 약관" sub; then echo terms; return; fi
-  if ui_has "돌리고 받으세요" sub || { ui_has "기회 더 받기" sub && ui_has "남은 횟수" sub; }; then echo roulette; return; fi
+  if ui_has "튜토리얼" sub || ui_has "돌리고 받으세요" sub || { ui_has "기회 더 받기" sub && ui_has "남은 횟수" sub; } || { ui_has "돌리기" sub && ui_has_any "남은 횟수" "기회" "룰렛" "포인트" "리워드"; }; then echo roulette; return; fi
   if ui_has "히트" sub && ui_has "챌린지" sub; then echo hit; return; fi
   if ui_has "최근 검색어" sub || ui_has "인기 검색어" sub; then echo search; return; fi
   if ui_has "본인 인증" sub || ui_has "교환 센터" sub || ui_has "출금 방법" sub || ui_has "출금 계좌" sub; then echo withdraw; return; fi
