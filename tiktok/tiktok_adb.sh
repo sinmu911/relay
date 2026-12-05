@@ -23,7 +23,7 @@
 #    bash tiktok_adb.sh selftest   # 기기 없이 파싱·락·로그 자체 점검
 #    ADB_HOST=192.168.0.12 bash tiktok_adb.sh connect   # IP 직접 지정
 # =============================================================================
-set -uo pipefail
+set -o pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 APP_VER="ADB-V1"
@@ -1049,6 +1049,7 @@ reward_flow() {
     ui_refresh || true
   fi
   if ! on_rewards; then
+    back; sleep 1
     tap_rewards_tab; sleep 3; close_popups
     ui_refresh || true
   fi
