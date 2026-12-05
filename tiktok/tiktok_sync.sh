@@ -58,15 +58,32 @@ print(d.get("id",""), d.get("action",""), d.get("status",""), sep="\t")' 2>/dev/
   [ "${cstatus}" = "pending" ] && [ -n "${cid}" ] && [ -n "${caction}" ] || return 0
   last_id=$(cat "${CMD_ID_FILE}" 2>/dev/null || true)
   [ "${cid}" != "${last_id}" ] || return 0
+  case "${caction}" in
+    bg|restart|launch)
+      if ! adb devices 2>/dev/null | grep -qE '[[:space:]]device$'; then
+        bash "${TARGET}" connect >/dev/null 2>&1 || true
+      fi
+      if ! adb devices 2>/dev/null | grep -qE '[[:space:]]device$'; then
+        echo "[tiktok-sync] $(date '+%H:%M:%S') ADB 미연결 기기라 원격 명령(${caction}) 건너뜀"
+        return 0
+      fi
+      ;;
+  esac
   printf '%s' "${cid}" > "${CMD_ID_FILE}"
   echo "[tiktok-sync] $(date '+%H:%M:%S') 원격 명령 수신: ${caction} (${cid})"
   out=""
   case "${caction}" in
     bg|restart)
       bash "${TARGET}" stop >/dev/null 2>&1 || true
-      sleep 1
+      sleep 2
       bash "${TARGET}" bg >/dev/null 2>&1 || true
       out="restarted"
+      ;;
+    launch)
+      bash "${TARGET}" stop >/dev/null 2>&1 || true
+      sleep 2
+      FORCE_LAUNCH=1 bash "${TARGET}" bg >/dev/null 2>&1 || true
+      out="launched"
       ;;
     stop)
       bash "${TARGET}" stop >/dev/null 2>&1 || true

@@ -1192,12 +1192,29 @@ pause_for_user() { # pause_for_user "패키지"
   done
 }
 
+is_launcher_pkg() {
+  case "$1" in
+    com.sec.android.app.launcher|com.google.android.apps.nexuslauncher|com.android.launcher*|com.miui.home|com.oppo.launcher|com.huawei.android.launcher) return 0 ;;
+  esac
+  return 1
+}
+
 handle_away() { # 틱톡이 앞에 없을 때
   local fg="$1" fg2
   BOUNCES=$((BOUNCES + 1))
   case "$fg" in
     ""|unknown|com.android.systemui)
-      ensure_screen && return 0
+      ensure_screen || return 0
+      fg2=$(fg_pkg)
+      if [ "$fg2" = "$PKG" ]; then return 0; fi
+      if is_launcher_pkg "$fg2" || [ "$fg2" = "com.android.systemui" ] || [ -z "$fg2" ]; then
+        log INFO "잠금/시스템 화면 → 틱톡 라이트 실행"
+        fb_send "AUTO_LAUNCH pkg=${fg2:-none}"
+        ensure_tiktok || log WARN "실행 실패"
+        sleep 1
+        return 0
+      fi
+      fg="$fg2"
       ;;
   esac
   if is_ad_pkg "$fg"; then
@@ -1216,6 +1233,13 @@ handle_away() { # 틱톡이 앞에 없을 때
     ensure_tiktok || true
     return 0
   fi
+  if is_launcher_pkg "$fg2"; then
+    log INFO "홈 화면($fg2) 유지 → 틱톡 라이트 자동 실행"
+    fb_send "AUTO_LAUNCH pkg=$fg2"
+    ensure_tiktok || log WARN "자동 실행 실패"
+    sleep 1
+    return 0
+  fi
   pause_for_user "${fg2:-unknown}"
 }
 
@@ -1227,6 +1251,11 @@ run_loop() {
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
   fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE}"
+  if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
+    ensure_screen || true
+    ensure_tiktok || true
+    sleep 2
+  fi
 
   while :; do
     local t_cycle t_done wait_left
@@ -1465,10 +1494,11 @@ cmd_start() {
 
   if ! adb_ok; then
     log INFO "ADB 연결 없음 → 연결 시도"
-    adb_connect || { log ERROR "ADB 연결 실패"; exit 3; }
+    adb_connect || { log ERROR "ADB 연결 실패"; fb_send "ADB_FAIL host=$(hostname -s 2>/dev/null || echo ?)"; exit 3; }
   fi
   if ! wm_size; then
     log ERROR "화면 크기를 읽지 못했습니다 (wm size)"
+    fb_send "WM_FAIL host=$(hostname -s 2>/dev/null || echo ?)"
     exit 3
   fi
   DEV_MODEL=$(ash "getprop ro.product.model" 2>/dev/null | tr -d '\r')
