@@ -343,17 +343,20 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .ugroup-head .zt.free{background:#fdf1e4;color:#9a6a12;border:1px solid #f2dcbb}
 .ugroup-head .ugsub{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ugrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));align-items:start}
-/* 카드 한 장 = 머리 1줄 + 값·게이지 줄(1~2) + 꼬리 1줄. 세로로 길어지던 부연 줄은 걷어냈다. */
+/* 카드 한 장 = 머리 1줄 + 값·게이지 줄(1~2) + 꼬리 1줄. 세로로 길어지던 부연 줄은 걷어냈다.
+   min-width:0 이 없으면 그리드 1fr 트랙의 최소폭이 카드 min-content(글꼴에 따라 300px↑)로 잡혀
+   폰 폭에서 카드가 화면 밖으로 넘치고 오른쪽 '갱신 …'이 잘린다. */
 .ucard{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:7px 10px 6px;
-  box-shadow:0 6px 16px rgba(84,64,44,.05),0 1px 2px rgba(84,64,44,.04);display:flex;flex-direction:column;gap:5px}
+  box-shadow:0 6px 16px rgba(84,64,44,.05),0 1px 2px rgba(84,64,44,.04);display:flex;flex-direction:column;gap:5px;min-width:0}
 .uc-head{display:flex;align-items:center;gap:6px;min-width:0}
 .uc-av{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;
   color:#fff;flex:0 0 auto;box-shadow:0 1px 3px rgba(80,60,40,.14)}
 .uc-id{display:flex;align-items:baseline;gap:5px;min-width:0;flex:1 1 auto}
-.uc-id b{font-size:12.5px;letter-spacing:-.01em;white-space:nowrap;flex:0 0 auto}
+.uc-id b{font-size:12.5px;letter-spacing:-.01em;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .uc-id small{font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.uc-state{display:inline-flex;align-items:center;gap:3px;font-size:9px;color:var(--muted);white-space:nowrap;flex:0 0 auto}
-.uc-state .dot{width:5.5px;height:5.5px}
+.uc-state{display:inline-flex;align-items:center;gap:3px;font-size:9px;color:var(--muted);white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden}
+.uc-state span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uc-state .dot{width:5.5px;height:5.5px;flex:0 0 auto}
 /* 창문·게이지 공통 막대 기본값(현황판 창문이 이 규칙을 쓴다 — 그대로 둔다) */
 .bar{height:6px;border-radius:999px;background:#efe8dd;overflow:hidden}
 .um{display:flex;align-items:center;gap:7px;min-width:0}
@@ -367,11 +370,12 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .umb i.low{background:linear-gradient(90deg,#f2a08c,#d0553f)!important}
 .um.empty .umb{background:repeating-linear-gradient(90deg,#efe8dd 0 5px,#f8f4ec 5px 10px)}
 .um .u-lab{flex:0 1 auto;min-width:0;font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
-.uc-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:9px;color:var(--muted);min-width:0}
-.uc-meta{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.uc-ts{flex:0 0 auto;font-variant-numeric:tabular-nums}
-.ufoot{margin:2px 2px 6px;font-size:10px;color:var(--muted);line-height:1.6}
-.ufoot code{background:#f6f1e9;border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:9.5px}
+/* 꼬리 줄은 폭이 모자라면 칩과 '갱신 …'을 위아래로 접어 갱신 시각이 절대 잘리지 않게 한다. */
+.uc-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 6px;font-size:9px;color:var(--muted);min-width:0}
+.uc-meta{display:flex;align-items:center;gap:4px;min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-ts{flex:0 0 auto;margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ufoot{margin:2px 2px 6px;font-size:10px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+.ufoot code{background:#f6f1e9;border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:9.5px;white-space:normal;overflow-wrap:anywhere}
 /* 꼬리말 정보칸: 초기화권·공용·이벤트처럼 짧은 사실만 한 줄 칩으로 */
 .ptag{display:inline-flex;align-items:baseline;gap:3px;font-size:9px;line-height:1.7;border-radius:999px;padding:0 6px;
   background:#f7f2fb;border:1px solid #ece3f6;color:#5f5375;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -422,13 +426,13 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
   .brand small{display:none}
   .feed-head .ro{display:none}
   .f-txt{font-size:12px}
-  .ugrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  .ugrid{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
 }
 @media (max-width:420px){
   .seat .meta{font-size:10px}
   .zone-head .zs{display:none}
   .lock-card{padding:22px 18px 18px}
-  .ugrid{grid-template-columns:1fr}
+  .ugrid{grid-template-columns:minmax(0,1fr)}
 }
 /* 낮은 화면(노트북·작은 창): 방 안 내용을 줄여 한 화면에 계속 맞춘다 */
 @media (max-height:860px) and (min-width:901px){
