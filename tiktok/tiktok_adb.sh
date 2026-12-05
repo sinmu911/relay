@@ -739,11 +739,22 @@ close_popups() {
     if ui_has "연속 출석하고" sub && ui_has "출석하기" exact; then
       tap_text "출석하기" exact && { dbg "pop=daily_checkin"; sleep 1; acted=1; ui_refresh; }
     fi
-    # 3) '추가 리워드' 유도 팝업 → 광고 보지 않고 닫기
-    if ui_has "추가 리워드" sub || ui_has "나중에 하기" sub; then
-      if ! tap_text "나중에 하기" exact; then tap $((W * 50 / 100)) $((H * 618 / 1000)); fi
-      sleep 1; acted=1
-      ui_refresh && { ui_has "추가 리워드" sub && tap $((W * 50 / 100)) $((H * 725 / 1000)); sleep 1; }
+    # 3) '추가 리워드' / '광고 시청하고 획득하기' 유도 팝업 → 광고 보지 않고 닫기
+    if ui_has "추가 리워드" sub || ui_has "나중에 하기" sub || ui_has "광고 시청" sub || ui_has "획득하기" sub; then
+      if tap_text "나중에 하기" sub || tap_text "건너뛰기" sub || tap_text "닫기" sub; then
+        sleep 1; acted=1
+      else
+        tap $((W * 50 / 100)) $((H * 618 / 1000))
+        sleep 1; acted=1
+      fi
+      ui_refresh && {
+        if ui_has "추가 리워드" sub || ui_has "광고 시청" sub || ui_has "획득하기" sub; then
+          tap $((W * 50 / 100)) $((H * 725 / 1000)); sleep 1
+          ui_refresh && {
+            if ui_has "광고 시청" sub || ui_has "획득하기" sub; then back; sleep 1; fi
+          }
+        fi
+      }
       dbg "pop=extra_reward_later"
     fi
     [ "$acted" = "1" ] || break
@@ -1057,6 +1068,11 @@ hard_swipe() {
 
 guard_screen() { # 스와이프 사이 화면 점검
   ui_refresh || return 0
+  if ui_has_any "광고 시청" "획득하기" "추가 리워드" "나중에 하기" "축하합니다" "출석체크"; then
+    log WARN "피드 위 팝업 감지 → 닫기"
+    close_popups
+    return 0
+  fi
   local kind
   kind=$(wrong_screen_kind)
   if [ -n "$kind" ]; then
