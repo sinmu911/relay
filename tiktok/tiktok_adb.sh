@@ -43,6 +43,9 @@ CFG_FILE="$STATE_DIR/config"
 
 SWIPE_WAIT="${SWIPE_WAIT:-20}"            # 영상 1편당 대기(초) — 20초
 REWARD_INTERVAL="${REWARD_INTERVAL:-1200}" # 20분마다 포인트 받기
+DAILY_REWARD_MAX="${DAILY_REWARD_MAX:-10}" # 하루 20분 리워드 최대 횟수 (10회)
+DAILY_CHECKIN="${DAILY_CHECKIN:-1}"        # 하루 1회 출석체크 (1=사용, 0=끔)
+DAILY_DONE_STOP="${DAILY_DONE_STOP:-0}"    # 10회 완료 후 1=종료, 0=다음 날까지 대기
 REWARD_RETRY="${REWARD_RETRY:-180}"        # 아직 안 열렸을 때 재시도 간격
 REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 시
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
@@ -146,11 +149,51 @@ save_state() { # 실행 중 상태를 파일로 (status 명령용)
     printf 'CYCLES=%s\n' "$CYCLES"
     printf 'BOUNCES=%s\n' "$BOUNCES"
     printf 'PAUSES=%s\n' "$PAUSES"
+    printf 'CHECKIN_DONE=%s\n' "$CHECKIN_DONE"
+    printf 'REWARDS_TODAY=%s\n' "$REWARDS_TODAY"
     printf 'UPDATED=%s\n' "$(now_s)"
   } >"$STATE_FILE.tmp" 2>/dev/null && mv -f "$STATE_FILE.tmp" "$STATE_FILE" 2>/dev/null
   return 0
 }
 set_phase() { PHASE="$1"; save_state; }
+
+DAILY_DATE=""
+CHECKIN_DONE=0
+REWARDS_TODAY=0
+
+load_daily() {
+  local today f
+  today=$(date '+%Y%m%d')
+  f="$STATE_DIR/daily_$today"
+  if [ "$DAILY_DATE" != "$today" ]; then
+    DAILY_DATE="$today"
+    CHECKIN_DONE=0
+    REWARDS_TODAY=0
+  fi
+  if [ -r "$f" ]; then
+    local c r
+    c=$(sed -n 's/^CHECKIN_DONE=//p' "$f" | tail -1)
+    r=$(sed -n 's/^REWARDS_TODAY=//p' "$f" | tail -1)
+    case "$c" in 0|1) CHECKIN_DONE="$c" ;; esac
+    case "$r" in ''|*[!0-9]*) : ;; *) REWARDS_TODAY="$r" ;; esac
+  fi
+  return 0
+}
+
+save_daily() {
+  local today f
+  today=$(date '+%Y%m%d')
+  DAILY_DATE="$today"
+  f="$STATE_DIR/daily_$today"
+  mkdir -p "$STATE_DIR" 2>/dev/null
+  {
+    printf 'DATE=%s\n' "$today"
+    printf 'CHECKIN_DONE=%s\n' "$CHECKIN_DONE"
+    printf 'REWARDS_TODAY=%s\n' "$REWARDS_TODAY"
+    printf 'UPDATED=%s\n' "$(now_s)"
+  } >"$f.tmp" 2>/dev/null && mv -f "$f.tmp" "$f" 2>/dev/null
+  return 0
+}
 
 # ---------------------------------------------------------------- 중복 실행 락
 is_our_proc() { # PID
@@ -780,7 +823,12 @@ close_popups() {
       tap_text "확인하기" exact && { dbg "pop=checkin"; sleep 1; acted=1; ui_refresh; }
     fi
     if ui_has "연속 출석하고" sub && ui_has "출석하기" exact; then
-      tap_text "출석하기" exact && { dbg "pop=daily_checkin"; sleep 1; acted=1; ui_refresh; }
+      tap_text "출석하기" exact && {
+        dbg "pop=daily_checkin"
+        CHECKIN_DONE=1; save_daily
+        fb_send "CHECKIN_OK src=popup"
+        sleep 1; acted=1; ui_refresh
+      }
     fi
     # 3) '추가 리워드' / '광고 시청하고 획득하기' 유도 팝업 → 광고 보지 않고 닫기
     if ui_has "추가 리워드" sub || ui_has "나중에 하기" sub || ui_has "광고 시청" sub || ui_has "획득하기" sub; then
@@ -1035,12 +1083,70 @@ daily_ads() { # AD_MODE=once 일 때만. 성공 0
   return 0
 }
 
+# 하루 1회 출석체크 (리워드 화면에서 호출)
+daily_checkin_flow() {
+  [ "$DAILY_CHECKIN" = "1" ] || return 0
+  load_daily
+  [ "$CHECKIN_DONE" = "1" ] && return 0
+  ui_refresh || return 0
+  on_rewards || return 0
+
+  if ui_has_any "오늘 출석 완료" "출석 완료" "출석완료"; then
+    CHECKIN_DONE=1; save_daily
+    log INFO "오늘 출석체크 이미 완료됨"
+    fb_send "CHECKIN_ALREADY"
+    return 0
+  fi
+
+  local line="" i=0 k
+  for k in "출석하기" "출석 체크" "출석체크" "출석 받기"; do
+    line=$(ui_match "$k" exact 0 100 | head -1)
+    [ -n "$line" ] && break
+  done
+  if [ -z "$line" ]; then
+    while [ "$i" -lt 3 ]; do
+      i=$((i + 1))
+      ensure_tiktok || return 1
+      scroll_content_up; sleep 1
+      ui_refresh || continue
+      if ui_has_any "오늘 출석 완료" "출석 완료" "출석완료"; then
+        CHECKIN_DONE=1; save_daily
+        log INFO "오늘 출석체크 이미 완료됨"
+        fb_send "CHECKIN_ALREADY"
+        return 0
+      fi
+      for k in "출석하기" "출석 체크" "출석체크" "출석 받기"; do
+        line=$(ui_match "$k" exact 0 100 | head -1)
+        [ -n "$line" ] && break
+      done
+      [ -n "$line" ] && break
+    done
+  fi
+
+  if [ -n "$line" ]; then
+    tap_line "$line"
+    sleep 2
+    close_popups
+    CHECKIN_DONE=1; save_daily
+    log INFO "오늘 출석체크 완료"
+    fb_send "CHECKIN_OK src=page"
+    if [ "$i" -gt 0 ]; then
+      local j=0
+      while [ "$j" -lt "$i" ]; do scroll_content_down; sleep 1; j=$((j + 1)); done
+    fi
+    return 0
+  fi
+  dbg "출석 버튼 미발견"
+  return 1
+}
+
 # 리워드 수령: 0=처리함 1=아직(재시도) 2=화면 진입 실패
 reward_flow() {
+  load_daily
   CYCLES=$((CYCLES + 1))
   set_phase reward
-  log INFO "── 사이클 $CYCLES · 리워드 수령 시작"
-  fb_send "CYCLE_START n=$CYCLES swipes=$SWIPES"
+  log INFO "── 사이클 $CYCLES · 리워드 수령 시작 (오늘 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회, 출석=${CHECKIN_DONE})"
+  fb_send "CYCLE_START n=$CYCLES swipes=$SWIPES today=$REWARDS_TODAY/$DAILY_REWARD_MAX checkin=$CHECKIN_DONE"
   ensure_screen || return 2
   ensure_tiktok || { log WARN "틱톡을 앞으로 못 가져옴"; fb_send "REWARD_SKIP:NO_TIKTOK"; return 2; }
   close_popups
@@ -1071,17 +1177,36 @@ reward_flow() {
     return 2
   fi
 
+  daily_checkin_flow || true
+  if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ]; then
+    log INFO "오늘 20분 리워드 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회 이미 완료"
+    back_to_feed
+    set_phase feed
+    return 0
+  fi
+
   local rc
   find_tap_reward_button; rc=$?
   if [ "$rc" -eq 0 ]; then
     sleep 2
     close_popups
     REWARDS=$((REWARDS + 1))
-    log INFO "포인트 받기 완료 (누적 $REWARDS회)"
-    fb_send "REWARD_OK n=$REWARDS t=$(ui_sig)"
+    REWARDS_TODAY=$((REWARDS_TODAY + 1))
+    save_daily
+    log INFO "포인트 받기 완료 (누적 $REWARDS회 · 오늘 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회)"
+    fb_send "REWARD_OK n=$REWARDS today=$REWARDS_TODAY/$DAILY_REWARD_MAX t=$(ui_sig)"
     if [ "$AD_MODE" = "once" ]; then
       daily_ads || true
     fi
+    back_to_feed
+    set_phase feed
+    return 0
+  fi
+  if ui_has "10/10" sub || ui_has_any "오늘 리워드 완료" "오늘의 리워드 완료"; then
+    REWARDS_TODAY="$DAILY_REWARD_MAX"
+    save_daily
+    log INFO "오늘 20분 리워드 ${DAILY_REWARD_MAX}회 완료 감지"
+    fb_send "REWARD_DAILY_FULL today=$REWARDS_TODAY/$DAILY_REWARD_MAX"
     back_to_feed
     set_phase feed
     return 0
@@ -1266,6 +1391,31 @@ run_loop() {
     fi
     if [ -n "$RUN_MINUTES" ] && [ "$RUN_MINUTES" != "0" ]; then
       [ $(( $(now_s) - START_TS )) -ge $((RUN_MINUTES * 60)) ] && { log INFO "실행 시간 종료"; return 0; }
+    fi
+
+    load_daily
+    if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ] \
+       && { [ "$DAILY_CHECKIN" != "1" ] || [ "$CHECKIN_DONE" = "1" ]; }; then
+      log INFO "오늘 목표 완료 (리워드 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회, 출석=${CHECKIN_DONE})"
+      fb_send "DAILY_DONE rewards=$REWARDS_TODAY/$DAILY_REWARD_MAX checkin=$CHECKIN_DONE"
+      if [ "$DAILY_DONE_STOP" = "1" ]; then
+        return 0
+      fi
+      local done_date="$DAILY_DATE"
+      set_phase daily_wait
+      stay_awake_off
+      key KEYCODE_HOME
+      while [ "$(date '+%Y%m%d')" = "$done_date" ]; do
+        [ -f "$STOP_FILE" ] && { log INFO "중지 신호"; return 0; }
+        sleep 30
+      done
+      load_daily
+      stay_awake_on
+      next_reward=$(now_s)
+      set_phase feed
+      log INFO "새 날짜($DAILY_DATE) 시작 — 자동화 재개"
+      fb_send "DAILY_RESUME date=$DAILY_DATE"
+      continue
     fi
 
     ensure_screen || return 1
@@ -1706,6 +1856,14 @@ d	e')
     ''|*[!0-9.]*) echo "✘ ADB_HOST 결정 ($ADB_HOST)"; fail=1 ;;
     *) echo "✔ ADB_HOST=$ADB_HOST (${ADB_HOST_SRC:-?})" ;;
   esac
+
+  # 8b) 일일 상태 저장/복원
+  ( STATE_DIR=$(mktemp -d)
+    CHECKIN_DONE=1; REWARDS_TODAY=7; save_daily
+    CHECKIN_DONE=0; REWARDS_TODAY=0; DAILY_DATE=""; load_daily
+    [ "$CHECKIN_DONE" = "1" ] && [ "$REWARDS_TODAY" = "7" ] && echo "✔ 일일 상태 저장/복원" || { echo "✘ 일일 상태 저장/복원"; exit 1; }
+    rm -rf "$STATE_DIR" )
+  [ $? -ne 0 ] && fail=1
 
   # 9) 문법
   if bash -n "$SCRIPT_PATH" 2>/dev/null; then echo "✔ bash 문법"; else echo "✘ bash 문법"; fail=1; fi
