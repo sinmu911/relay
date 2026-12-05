@@ -370,8 +370,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .umb i.low{background:linear-gradient(90deg,#f2a08c,#d0553f)!important}
 .um.empty .umb{background:repeating-linear-gradient(90deg,#efe8dd 0 5px,#f8f4ec 5px 10px)}
 .um .u-lab{flex:0 1 auto;min-width:0;font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
-/* 꼬리 줄은 폭이 모자라면 칩과 '갱신 …'을 위아래로 접어 갱신 시각이 절대 잘리지 않게 한다. */
-.uc-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 6px;font-size:9px;color:var(--muted);min-width:0}
+/* 꼬리 줄: 넓은 화면에서는 한 줄(모자라면 칩이 말줄임), 폰 폭에서는 접어 '갱신 …'을 절대 다치지 않게 한다(아래 @media). */
+.uc-foot{display:flex;align-items:center;justify-content:space-between;gap:2px 6px;font-size:9px;color:var(--muted);min-width:0}
 .uc-meta{display:flex;align-items:center;gap:4px;min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .uc-ts{flex:0 0 auto;margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ufoot{margin:2px 2px 6px;font-size:10px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
@@ -433,6 +433,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
   .zone-head .zs{display:none}
   .lock-card{padding:22px 18px 18px}
   .ugrid{grid-template-columns:minmax(0,1fr)}
+  /* 폰 폭: 칩과 '갱신 …'이 한 줄에 안 들어가면 위아래로 접어 잘리지 않게 */
+  .uc-foot{flex-wrap:wrap}
 }
 /* 낮은 화면(노트북·작은 창): 방 안 내용을 줄여 한 화면에 계속 맞춘다 */
 @media (max-height:860px) and (min-width:901px){
