@@ -188,6 +188,13 @@ load_daily() {
     case "$r" in ''|*[!0-9]*) : ;; *) REWARDS_TODAY="$r" ;; esac
     case "$a" in ''|*[!0-9]*) : ;; *) ADS_TODAY="$a" ;; esac
   fi
+  # 오탐된 ADS_TODAY=40 1회 리셋 (STATE_DIR/ad_fix_v2 없을 때만)
+  if [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ] && [ ! -f "$STATE_DIR/ad_fix_v2" ]; then
+    ADS_TODAY=0
+    mkdir -p "$STATE_DIR" 2>/dev/null
+    touch "$STATE_DIR/ad_fix_v2" 2>/dev/null || true
+    save_daily
+  fi
   return 0
 }
 
@@ -1118,17 +1125,16 @@ daily_ads() {
 
     # 카드 내 현재 0/40 수치 동기화
     cur_cnt=$(printf '%s' "${UI_RAW:-}" | sed -n 's/.*광고 \([0-9][0-9]*\)\/40.*/\1/p' | head -1)
-    if [ -n "$cur_cnt" ] && [ "$cur_cnt" -gt "$ADS_TODAY" ] 2>/dev/null; then
+    if [ -n "$cur_cnt" ] 2>/dev/null; then
       ADS_TODAY="$cur_cnt"; save_daily
     fi
 
     y_pct=$(( $(printf '%s' "$line" | cut -f3) * 100 / H ))
-    y_min=$((y_pct - 5)); [ "$y_min" -lt 0 ] && y_min=0
-    y_max=$((y_pct + 24)); [ "$y_max" -gt 100 ] && y_max=100
+    y_min=$y_pct; [ "$y_min" -lt 0 ] && y_min=0
+    y_max=$((y_pct + 22)); [ "$y_max" -gt 100 ] && y_max=100
 
-    # 카드 내 완료 여부 확인
-    if ui_match "40/40" sub "$y_min" "$y_max" | head -1 | grep -q . || \
-       ui_match "미션 완료" sub "$y_min" "$y_max" | head -1 | grep -q .; then
+    # 카드 내 완료 여부 확인 (위 카드의 '미션 완료' 오탐 방지를 위해 40/40만 확인)
+    if ui_match "40/40" sub "$y_min" "$y_max" | head -1 | grep -q .; then
       ADS_TODAY="$DAILY_AD_MAX"; save_daily
       log INFO "오늘 매일 광고 ${DAILY_AD_MAX}/${DAILY_AD_MAX} 완료"
       fb_send "AD_DAILY_FULL today=$ADS_TODAY/$DAILY_AD_MAX"
@@ -1592,10 +1598,29 @@ run_loop() {
     if [ "$guard_counter" -ge "$GUARD_EVERY" ]; then
       guard_counter=0
       guard_screen
-      # 같은 화면이 계속 유지되면 스와이프가 씹힌 것
+      # 흰 화면(텍스트 없음) 또는 같은 화면이 계속 유지되면 복구 → 안 되면 앱 재시작
       if [ "$UI_OK" = "1" ]; then
         local sig; sig=$(ui_sig)
-        if [ -n "$stuck_sig" ] && [ "$sig" = "$stuck_sig" ]; then
+        if [ -z "$sig" ] || [ "$sig" = "0/" ]; then
+          stuck=$((stuck + 1))
+          log WARN "빈 화면/흰 화면 감지 (stuck=$stuck)"
+          fb_send "WHITE_SCREEN stuck=$stuck"
+          back; sleep 2
+          ui_refresh || true
+          sig=$(ui_sig)
+          if [ -z "$sig" ] || [ "$sig" = "0/" ]; then
+            if [ "$stuck" -ge 2 ]; then
+              log WARN "흰 화면 지속 → 틱톡 앱 강제 재시작"
+              fb_send "FORCE_RESTART reason=white_screen"
+              A shell am force-stop "$PKG" >/dev/null 2>&1 || true
+              sleep 2
+              launch_tiktok; sleep 4
+              stuck=0
+            fi
+          else
+            stuck=0
+          fi
+        elif [ -n "$stuck_sig" ] && [ "$sig" = "$stuck_sig" ]; then
           stuck=$((stuck + 1))
           [ "$stuck" -ge 2 ] && {
             log WARN "화면 변화 없음 — 뒤로가기 + 강한 스와이프"
