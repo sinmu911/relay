@@ -1335,6 +1335,8 @@ reward_flow() {
   fi
   if ! on_rewards; then
     back; sleep 1
+    tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 2
+    ui_refresh || true
     tap_rewards_tab; sleep 3; close_popups
     ui_refresh || true
   fi
@@ -1632,9 +1634,8 @@ run_loop() {
       continue
     fi
 
-    # 영상·출석은 끝났고 매일 광고만 남았으면 피드 스와이프 대신 바로 광고/쿨다운 대기
+    # 영상 120분이 끝났고 매일 광고만 남았으면 피드 스와이프 대신 광고 타이머만 대기
     if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ] \
-       && { [ "$DAILY_CHECKIN" != "1" ] || [ "$CHECKIN_DONE" = "1" ]; } \
        && [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
       if [ "$now" -lt "$next_reward" ]; then
         nap 5
