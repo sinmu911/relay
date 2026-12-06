@@ -1101,7 +1101,7 @@ daily_ads() {
 
   local batch_max="${1:-$AD_PER_CYCLE}"
   [ "$batch_max" -le 0 ] && return 0
-  local n=0 line watched sc y_pct y_min y_max cur_cnt
+  local n=0 line watched sc y_pct y_min y_max cur_cnt prev_cnt stuck_cnt=0 restarted=0
 
   while [ "$n" -lt "$batch_max" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; do
     [ -f "$STOP_FILE" ] && return 1
@@ -1128,6 +1128,7 @@ daily_ads() {
     if [ -n "$cur_cnt" ] 2>/dev/null; then
       ADS_TODAY="$cur_cnt"; save_daily
     fi
+    prev_cnt="$ADS_TODAY"
 
     y_pct=$(( $(printf '%s' "$line" | cut -f3) * 100 / H ))
     y_min=$y_pct; [ "$y_min" -lt 0 ] && y_min=0
@@ -1182,9 +1183,19 @@ daily_ads() {
         log WARN "광고 중 다른 앱($fg) → 광고 중단"
         return 1
       fi
-      # 9초 이후 리워드 화면으로 이미 돌아왔으면 조기 종료
-      if [ "$watched" -ge 9 ] && ui_refresh && on_rewards; then
-        break
+      # 9초 이후 리워드 화면으로 이미 돌아왔으면 조기 종료, 흰 화면 지속 시 조기 탈출
+      if [ "$watched" -ge 9 ] && ui_refresh; then
+        if on_rewards; then
+          break
+        fi
+        local ad_sig; ad_sig=$(ui_sig)
+        if [ -z "$ad_sig" ] || [ "$ad_sig" = "0/" ]; then
+          if [ "$watched" -ge 12 ]; then
+            log WARN "광고 중 흰 화면 지속(${watched}초) → 조기 복귀"
+            fb_send "AD_WHITE_SCREEN t=${watched}s"
+            break
+          fi
+        fi
       fi
     done
 
@@ -1203,13 +1214,43 @@ daily_ads() {
     done
 
     if on_rewards; then
-      ADS_TODAY=$((ADS_TODAY + 1)); save_daily
-      log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
-      fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX"
+      cur_cnt=$(printf '%s' "${UI_RAW:-}" | sed -n 's/.*광고 \([0-9][0-9]*\)\/40.*/\1/p' | head -1)
+      if [ -n "$cur_cnt" ] && [ "$cur_cnt" -le "$prev_cnt" ] 2>/dev/null; then
+        stuck_cnt=$((stuck_cnt + 1))
+        log WARN "광고 후 카운트 변화 없음 (${cur_cnt}/40, stuck=$stuck_cnt)"
+        fb_send "AD_NO_PROGRESS cnt=$cur_cnt stuck=$stuck_cnt"
+        if [ "$stuck_cnt" -ge 2 ]; then
+          if [ "$restarted" -eq 0 ]; then
+            restarted=1
+            stuck_cnt=0
+            log WARN "광고 미진행 반복 → 틱톡 앱 강제 재시작"
+            fb_send "FORCE_RESTART reason=ad_white_or_stuck"
+            A shell am force-stop "$PKG" >/dev/null 2>&1 || true
+            sleep 2
+            launch_tiktok; sleep 4
+            tap_rewards_tab; sleep 3; close_popups
+            continue
+          fi
+          log WARN "재시작 후에도 광고 미진행 → 대기 전환"
+          return 2
+        fi
+      else
+        stuck_cnt=0
+        if [ -n "$cur_cnt" ] 2>/dev/null; then
+          ADS_TODAY="$cur_cnt"
+        else
+          ADS_TODAY=$((ADS_TODAY + 1))
+        fi
+        save_daily
+        log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
+        fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX"
+      fi
     else
-      back_to_feed
-      log WARN "광고 닫기 실패 → 광고 중단"
-      fb_send "AD_FAIL today=$ADS_TODAY/$DAILY_AD_MAX"
+      log WARN "광고 닫기 실패 → 틱톡 앱 강제 재시작"
+      fb_send "AD_FAIL_RESTART today=$ADS_TODAY/$DAILY_AD_MAX"
+      A shell am force-stop "$PKG" >/dev/null 2>&1 || true
+      sleep 2
+      launch_tiktok; sleep 3
       return 1
     fi
   done
