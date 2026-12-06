@@ -831,6 +831,18 @@ close_popups() {
         tap ${rid_xy% *} ${rid_xy#* } && { dbg "pop=rid_close"; sleep 1; acted=1; ui_refresh || true; }
       fi
     fi
+    # 1c) Google Play 인앱 스토어 오버레이(우상단 X 버튼이 덤프에서 빠지는 경우)
+    if ui_has "Play 스토어 앱에서 보기" sub || ui_has "Google Play 로고" sub; then
+      dbg "pop=play_overlay_x"
+      tap $((W * 92 / 100)) $((H * 74 / 1000))
+      sleep 1.5
+      ui_refresh || true
+      if ui_has "Play 스토어 앱에서 보기" sub || ui_has "Google Play 로고" sub; then
+        back; sleep 1
+        ui_refresh || true
+      fi
+      acted=1
+    fi
     # 2) 리워드 팝업
     if ui_has "축하합니다" sub && ui_has "받은 리워드" sub; then
       tap_text "확인" exact && { dbg "pop=reward_ok"; sleep 1; acted=1; ui_refresh; }
@@ -1360,12 +1372,25 @@ reward_flow() {
       return 1
     fi
     DUMP_FAIL_STREAK=0
-    log WARN "리워드 화면 아님 → $(ui_texts)"
-    fb_send "REWARD_SKIP:NOT_ON_REWARDS t=$(ui_texts)"
+    NOT_ON_REWARDS_STREAK=$(( ${NOT_ON_REWARDS_STREAK:-0} + 1 ))
+    log WARN "리워드 화면 아님(streak=$NOT_ON_REWARDS_STREAK) → $(ui_texts)"
+    fb_send "REWARD_SKIP:NOT_ON_REWARDS streak=$NOT_ON_REWARDS_STREAK t=$(ui_texts)"
+    if [ "$NOT_ON_REWARDS_STREAK" -ge 2 ]; then
+      NOT_ON_REWARDS_STREAK=0
+      log WARN "NOT_ON_REWARDS 연속 2회 — 틱톡 재시작"
+      fb_send "FORCE_RESTART reason=NOT_ON_REWARDS"
+      ash "am force-stop $PKG" >/dev/null 2>&1
+      sleep 2
+      ensure_tiktok || true
+      sleep 3
+      set_phase feed
+      return 1
+    fi
     [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ] && back_to_feed
     return 2
   fi
   DUMP_FAIL_STREAK=0
+  NOT_ON_REWARDS_STREAK=0
 
   daily_checkin_flow || true
   daily_reserve_flow || true
