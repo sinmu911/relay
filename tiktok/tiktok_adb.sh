@@ -50,11 +50,12 @@ DAILY_AD_MAX="${DAILY_AD_MAX:-40}"         # 하루 매일 광고 최대 횟수
 DAILY_DONE_STOP="${DAILY_DONE_STOP:-0}"    # 일일 목표 완료 후 1=종료, 0=다음 날까지 대기
 REWARD_RETRY="${REWARD_RETRY:-180}"        # 아직 안 열렸을 때 재시도 간격
 REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 시
-AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-300}" # 광고 버튼 없음/쿨다운 시 재시도 간격
+AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-180}" # 광고 버튼 없음/쿨다운 시 재시도 간격
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
 AD_MODE="${AD_MODE:-on}"                   # on | once | off (매일 광고 시청)
-AD_PER_CYCLE="${AD_PER_CYCLE:-2}"          # 영상 사이클당 광고 시도 횟수 (영상 완료 후엔 남은 전체)
+AD_PRIORITY="${AD_PRIORITY:-1}"            # 1=매일 광고(40회) 우선 집중 시청, 0=영상 사이클당 일부
+AD_PER_CYCLE="${AD_PER_CYCLE:-2}"          # AD_PRIORITY=0일 때 사이클당 광고 시도 횟수
 AD_WATCH="${AD_WATCH:-42}"                 # 광고 시청 대기(초) — 30초 광고 + 로딩/보상확정 여유
 WAKE="${WAKE:-1}"                          # 화면 꺼져 있으면 깨우기
 STAY_AWAKE="${STAY_AWAKE:-1}"              # 실행 중 충전 중 화면 유지(종료 시 원복)
@@ -1207,18 +1208,26 @@ daily_ads() {
       fi
     done
 
-    # 광고 닫기 및 리워드 화면 복귀 확인 (최대 4회, 3번째 이후에만 back)
+    # 광고 닫기 및 리워드 화면 복귀 확인 (최대 6회: X좌표 폴백 + back 조합)
     local retry=0
-    while [ "$retry" -lt 4 ]; do
+    while [ "$retry" -lt 6 ]; do
       close_popups
       ui_refresh || true
       on_rewards && break
       retry=$((retry + 1))
-      if [ "$retry" -ge 3 ]; then
-        back; sleep 1
-      else
-        sleep 2
-      fi
+      case "$retry" in
+        1)
+          tap $((W * 92 / 100)) $((H * 74 / 1000))
+          sleep 1.5
+          ;;
+        2)
+          tap $((W * 93 / 100)) $((H * 55 / 1000))
+          sleep 1.5
+          ;;
+        *)
+          back; sleep 1.5
+          ;;
+      esac
     done
 
     if on_rewards; then
@@ -1419,6 +1428,9 @@ reward_flow() {
     return 0
   fi
 
+  local ad_target="$AD_PER_CYCLE"
+  [ "$AD_PRIORITY" = "1" ] && ad_target=$((DAILY_AD_MAX - ADS_TODAY))
+
   local rc
   find_tap_reward_button; rc=$?
   if [ "$rc" -eq 0 ]; then
@@ -1430,7 +1442,13 @@ reward_flow() {
     log INFO "포인트 받기 완료 (누적 $REWARDS회 · 오늘 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회)"
     fb_send "REWARD_OK n=$REWARDS today=$REWARDS_TODAY/$DAILY_REWARD_MAX t=$(ui_sig)"
     if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
-      daily_ads "$AD_PER_CYCLE" || true
+      local ad_rc=0
+      daily_ads "$ad_target"; ad_rc=$?
+      if [ "$AD_PRIORITY" = "1" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+        back_to_feed; set_phase feed
+        [ "$ad_rc" -eq 2 ] && return 3
+        return 1
+      fi
     fi
     back_to_feed
     set_phase feed
@@ -1440,7 +1458,13 @@ reward_flow() {
     log INFO "포인트 받기 버튼이 아직 없음(쿨다운) — ${REWARD_RETRY}초 뒤 다시"
     fb_send "REWARD_WAIT t=$(ui_sig)"
     if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
-      daily_ads "$AD_PER_CYCLE" || true
+      local ad_rc=0
+      daily_ads "$ad_target"; ad_rc=$?
+      if [ "$AD_PRIORITY" = "1" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+        back_to_feed; set_phase feed
+        [ "$ad_rc" -eq 2 ] && return 3
+        return 1
+      fi
     fi
     back_to_feed
     set_phase feed
@@ -1448,6 +1472,13 @@ reward_flow() {
   fi
   log WARN "포인트 받기 버튼을 못 찾음 → $(ui_texts)"
   fb_send "REWARD_MISS btn=none t=$(ui_texts)"
+  if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] && [ "$AD_PRIORITY" = "1" ]; then
+    local ad_rc=0
+    daily_ads "$ad_target"; ad_rc=$?
+    back_to_feed; set_phase feed
+    [ "$ad_rc" -eq 2 ] && return 3
+    return 1
+  fi
   back_to_feed
   set_phase feed
   return 1
