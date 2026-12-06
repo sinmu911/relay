@@ -45,13 +45,16 @@ SWIPE_WAIT="${SWIPE_WAIT:-20}"            # 영상 1편당 대기(초) — 20초
 REWARD_INTERVAL="${REWARD_INTERVAL:-1200}" # 20분마다 포인트 받기
 DAILY_REWARD_MAX="${DAILY_REWARD_MAX:-6}"  # 하루 20분 리워드 최대 횟수 (120분 = 6회)
 DAILY_CHECKIN="${DAILY_CHECKIN:-1}"        # 하루 1회 출석체크 (1=사용, 0=끔)
+DAILY_RESERVE="${DAILY_RESERVE:-1}"        # 하루 1회 내일 리워드 미리 예약 (1=사용, 0=끔)
+DAILY_AD_MAX="${DAILY_AD_MAX:-40}"         # 하루 매일 광고 최대 횟수
 DAILY_DONE_STOP="${DAILY_DONE_STOP:-0}"    # 일일 목표 완료 후 1=종료, 0=다음 날까지 대기
 REWARD_RETRY="${REWARD_RETRY:-180}"        # 아직 안 열렸을 때 재시도 간격
 REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 시
+AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-300}" # 광고 버튼 없음/쿨다운 시 재시도 간격
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
-AD_MODE="${AD_MODE:-off}"                  # off | once  (매일 광고 시청)
-AD_MAX="${AD_MAX:-1}"                      # 사이클당 광고 시도 횟수 (안전하게 1회)
+AD_MODE="${AD_MODE:-on}"                   # on | once | off (매일 광고 시청)
+AD_PER_CYCLE="${AD_PER_CYCLE:-2}"          # 영상 사이클당 광고 시도 횟수 (영상 완료 후엔 남은 전체)
 AD_WATCH="${AD_WATCH:-36}"                 # 광고 시청 대기(초)
 WAKE="${WAKE:-1}"                          # 화면 꺼져 있으면 깨우기
 STAY_AWAKE="${STAY_AWAKE:-1}"              # 실행 중 충전 중 화면 유지(종료 시 원복)
@@ -159,7 +162,9 @@ set_phase() { PHASE="$1"; save_state; }
 
 DAILY_DATE=""
 CHECKIN_DONE=0
+RESERVE_DONE=0
 REWARDS_TODAY=0
+ADS_TODAY=0
 
 load_daily() {
   local today f
@@ -168,14 +173,20 @@ load_daily() {
   if [ "$DAILY_DATE" != "$today" ]; then
     DAILY_DATE="$today"
     CHECKIN_DONE=0
+    RESERVE_DONE=0
     REWARDS_TODAY=0
+    ADS_TODAY=0
   fi
   if [ -r "$f" ]; then
-    local c r
+    local c rv r a
     c=$(sed -n 's/^CHECKIN_DONE=//p' "$f" | tail -1)
+    rv=$(sed -n 's/^RESERVE_DONE=//p' "$f" | tail -1)
     r=$(sed -n 's/^REWARDS_TODAY=//p' "$f" | tail -1)
+    a=$(sed -n 's/^ADS_TODAY=//p' "$f" | tail -1)
     case "$c" in 0|1) CHECKIN_DONE="$c" ;; esac
+    case "$rv" in 0|1) RESERVE_DONE="$rv" ;; esac
     case "$r" in ''|*[!0-9]*) : ;; *) REWARDS_TODAY="$r" ;; esac
+    case "$a" in ''|*[!0-9]*) : ;; *) ADS_TODAY="$a" ;; esac
   fi
   return 0
 }
@@ -189,7 +200,9 @@ save_daily() {
   {
     printf 'DATE=%s\n' "$today"
     printf 'CHECKIN_DONE=%s\n' "$CHECKIN_DONE"
+    printf 'RESERVE_DONE=%s\n' "$RESERVE_DONE"
     printf 'REWARDS_TODAY=%s\n' "$REWARDS_TODAY"
+    printf 'ADS_TODAY=%s\n' "$ADS_TODAY"
     printf 'UPDATED=%s\n' "$(now_s)"
   } >"$f.tmp" 2>/dev/null && mv -f "$f.tmp" "$f" 2>/dev/null
   return 0
@@ -1038,20 +1051,117 @@ back_to_feed() {
   return 0
 }
 
-daily_ads() { # AD_MODE=once 일 때만. 성공 0
-  local line watched n=0
-  while [ "$n" -lt "$AD_MAX" ]; do
-    n=$((n + 1))
+# 하루 1회 내일 리워드 미리 예약하기 (리워드 화면에서 호출)
+daily_reserve_flow() {
+  [ "$DAILY_RESERVE" = "1" ] || return 0
+  load_daily
+  [ "$RESERVE_DONE" = "1" ] && return 0
+  ui_refresh || return 0
+  on_rewards || return 0
+
+  local line y_pct y_min y_max
+  line=$(ui_match "내일 리워드 미리 예약" sub 0 100 | head -1)
+  [ -z "$line" ] && return 0
+  y_pct=$(( $(printf '%s' "$line" | cut -f3) * 100 / H ))
+  y_min=$((y_pct - 5)); [ "$y_min" -lt 0 ] && y_min=0
+  y_max=$((y_pct + 18)); [ "$y_max" -gt 100 ] && y_max=100
+
+  if ui_match "예약 완료" sub "$y_min" "$y_max" | head -1 | grep -q . || \
+     ui_match "예약완료" sub "$y_min" "$y_max" | head -1 | grep -q .; then
+    RESERVE_DONE=1; save_daily
+    log INFO "내일 리워드 이미 예약됨"
+    return 0
+  fi
+
+  line=$(ui_match "지금 예약하기" exact "$y_min" "$y_max" | head -1)
+  if [ -n "$line" ]; then
+    tap_line "$line"
+    sleep 2
+    close_popups
+    RESERVE_DONE=1; save_daily
+    log INFO "내일 리워드 미리 예약 완료"
+    fb_send "RESERVE_OK"
+  fi
+  return 0
+}
+
+# 매일 광고 시청: 인자 [이번_최대_횟수] (기본 AD_PER_CYCLE)
+# 반환: 0=성공/완료  1=사용자 이탈/중단/닫기 실패  2=버튼 없음(쿨다운)
+daily_ads() {
+  [ "$AD_MODE" = "off" ] && return 0
+  load_daily
+  [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ] && return 0
+
+  local batch_max="${1:-$AD_PER_CYCLE}"
+  [ "$batch_max" -le 0 ] && return 0
+  local n=0 line watched sc y_pct y_min y_max cur_cnt
+
+  while [ "$n" -lt "$batch_max" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; do
+    [ -f "$STOP_FILE" ] && return 1
     ui_refresh || return 1
     on_rewards || return 1
+
+    # '매일 광고' 카드 찾기 (없으면 아래로 최대 4회 스크롤)
     line=$(ui_match "매일 광고" sub 0 100 | head -1)
-    [ -z "$line" ] && { dbg "매일 광고 없음"; return 1; }
-    line=$(ui_match "시청" exact 0 100 | head -1)
-    [ -z "$line" ] && return 1
+    sc=0
+    while [ -z "$line" ] && [ "$sc" -lt 4 ]; do
+      sc=$((sc + 1))
+      ensure_tiktok || return 1
+      scroll_content_up; sleep 1
+      ui_refresh || break
+      line=$(ui_match "매일 광고" sub 0 100 | head -1)
+    done
+    if [ -z "$line" ]; then
+      dbg "매일 광고 섹션 없음"
+      return 2
+    fi
+
+    # 카드 내 현재 0/40 수치 동기화
+    cur_cnt=$(printf '%s' "${UI_RAW:-}" | sed -n 's/.*광고 \([0-9][0-9]*\)\/40.*/\1/p' | head -1)
+    if [ -n "$cur_cnt" ] && [ "$cur_cnt" -gt "$ADS_TODAY" ] 2>/dev/null; then
+      ADS_TODAY="$cur_cnt"; save_daily
+    fi
+
+    y_pct=$(( $(printf '%s' "$line" | cut -f3) * 100 / H ))
+    y_min=$((y_pct - 5)); [ "$y_min" -lt 0 ] && y_min=0
+    y_max=$((y_pct + 24)); [ "$y_max" -gt 100 ] && y_max=100
+
+    # 카드 내 완료 여부 확인
+    if ui_match "40/40" sub "$y_min" "$y_max" | head -1 | grep -q . || \
+       ui_match "미션 완료" sub "$y_min" "$y_max" | head -1 | grep -q .; then
+      ADS_TODAY="$DAILY_AD_MAX"; save_daily
+      log INFO "오늘 매일 광고 ${DAILY_AD_MAX}/${DAILY_AD_MAX} 완료"
+      fb_send "AD_DAILY_FULL today=$ADS_TODAY/$DAILY_AD_MAX"
+      return 0
+    fi
+
+    # 같은 카드 안의 '시청' 버튼 찾기 (하단에 걸쳐 잘렸으면 1회 더 스크롤)
+    line=$(ui_match "시청" exact "$y_min" "$y_max" | head -1)
+    if [ -z "$line" ]; then
+      scroll_content_up; sleep 1
+      ui_refresh || return 1
+      line=$(ui_match "매일 광고" sub 0 100 | head -1)
+      if [ -n "$line" ]; then
+        y_pct=$(( $(printf '%s' "$line" | cut -f3) * 100 / H ))
+        y_min=$((y_pct - 5)); [ "$y_min" -lt 0 ] && y_min=0
+        y_max=$((y_pct + 24)); [ "$y_max" -gt 100 ] && y_max=100
+        line=$(ui_match "시청" exact "$y_min" "$y_max" | head -1)
+      fi
+    fi
+    if [ -z "$line" ]; then
+      log INFO "매일 광고 시청 버튼 없음(쿨다운 가능) — 현재 ${ADS_TODAY}/${DAILY_AD_MAX}"
+      fb_send "AD_NO_BTN today=$ADS_TODAY/$DAILY_AD_MAX"
+      return 2
+    fi
+
+    n=$((n + 1))
     tap_line "$line"
-    log INFO "광고 $n 시청 대기 ${AD_WATCH}초"
+    log INFO "매일 광고 시청 시작 (${ADS_TODAY}→$((ADS_TODAY + 1))/${DAILY_AD_MAX}, ${AD_WATCH}초 대기)"
+    fb_send "AD_START n=$((ADS_TODAY + 1))/$DAILY_AD_MAX"
+
     watched=0
     while [ "$watched" -lt "$AD_WATCH" ]; do
+      [ -f "$STOP_FILE" ] && return 1
       sleep 3; watched=$((watched + 3))
       local fg; fg=$(fg_pkg)
       if [ "$fg" != "$PKG" ]; then
@@ -1066,17 +1176,34 @@ daily_ads() { # AD_MODE=once 일 때만. 성공 0
         log WARN "광고 중 다른 앱($fg) → 광고 중단"
         return 1
       fi
-      ui_refresh && on_rewards && break
+      # 9초 이후 리워드 화면으로 이미 돌아왔으면 조기 종료
+      if [ "$watched" -ge 9 ] && ui_refresh && on_rewards; then
+        break
+      fi
     done
-    close_popups
-    ui_refresh || true
+
+    # 광고 닫기 및 리워드 화면 복귀 확인 (최대 3회)
+    local retry=0
+    while [ "$retry" -lt 3 ]; do
+      close_popups
+      ui_refresh || true
+      on_rewards && break
+      retry=$((retry + 1))
+      if [ "$retry" -eq 2 ]; then
+        back; sleep 1
+      else
+        sleep 2
+      fi
+    done
+
     if on_rewards; then
-      log INFO "광고 $n 완료"
-      fb_send "AD${n}_DONE"
+      ADS_TODAY=$((ADS_TODAY + 1)); save_daily
+      log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
+      fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX"
     else
       back_to_feed
-      log WARN "광고 $n 닫기 실패 → 광고 중단"
-      fb_send "AD${n}_FAIL"
+      log WARN "광고 닫기 실패 → 광고 중단"
+      fb_send "AD_FAIL today=$ADS_TODAY/$DAILY_AD_MAX"
       return 1
     fi
   done
@@ -1178,8 +1305,26 @@ reward_flow() {
   fi
 
   daily_checkin_flow || true
+  daily_reserve_flow || true
+  if ui_has "120/120분" sub || ui_has "6/6" sub || ui_has "10/10" sub || ui_has_any "오늘 리워드 완료" "오늘의 리워드 완료"; then
+    if [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ]; then
+      REWARDS_TODAY="$DAILY_REWARD_MAX"
+      save_daily
+      log INFO "오늘 20분 리워드 ${DAILY_REWARD_MAX}회 완료 감지"
+      fb_send "REWARD_DAILY_FULL today=$REWARDS_TODAY/$DAILY_REWARD_MAX"
+    fi
+  fi
+
   if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ]; then
     log INFO "오늘 20분 리워드 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회 이미 완료"
+    if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+      local ad_rc=0
+      daily_ads $((DAILY_AD_MAX - ADS_TODAY)); ad_rc=$?
+      back_to_feed
+      set_phase feed
+      [ "$ad_rc" -eq 2 ] && return 3
+      return 0
+    fi
     back_to_feed
     set_phase feed
     return 0
@@ -1195,18 +1340,9 @@ reward_flow() {
     save_daily
     log INFO "포인트 받기 완료 (누적 $REWARDS회 · 오늘 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회)"
     fb_send "REWARD_OK n=$REWARDS today=$REWARDS_TODAY/$DAILY_REWARD_MAX t=$(ui_sig)"
-    if [ "$AD_MODE" = "once" ]; then
-      daily_ads || true
+    if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+      daily_ads "$AD_PER_CYCLE" || true
     fi
-    back_to_feed
-    set_phase feed
-    return 0
-  fi
-  if ui_has "6/6" sub || ui_has "10/10" sub || ui_has_any "오늘 리워드 완료" "오늘의 리워드 완료"; then
-    REWARDS_TODAY="$DAILY_REWARD_MAX"
-    save_daily
-    log INFO "오늘 20분 리워드 ${DAILY_REWARD_MAX}회 완료 감지"
-    fb_send "REWARD_DAILY_FULL today=$REWARDS_TODAY/$DAILY_REWARD_MAX"
     back_to_feed
     set_phase feed
     return 0
@@ -1214,6 +1350,9 @@ reward_flow() {
   if [ "$rc" -eq 1 ]; then
     log INFO "포인트 받기 버튼이 아직 없음(쿨다운) — ${REWARD_RETRY}초 뒤 다시"
     fb_send "REWARD_WAIT t=$(ui_sig)"
+    if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+      daily_ads "$AD_PER_CYCLE" || true
+    fi
     back_to_feed
     set_phase feed
     return 1
@@ -1395,9 +1534,10 @@ run_loop() {
 
     load_daily
     if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ] \
-       && { [ "$DAILY_CHECKIN" != "1" ] || [ "$CHECKIN_DONE" = "1" ]; }; then
-      log INFO "오늘 목표 완료 (리워드 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회, 출석=${CHECKIN_DONE})"
-      fb_send "DAILY_DONE rewards=$REWARDS_TODAY/$DAILY_REWARD_MAX checkin=$CHECKIN_DONE"
+       && { [ "$DAILY_CHECKIN" != "1" ] || [ "$CHECKIN_DONE" = "1" ]; } \
+       && { [ "$AD_MODE" = "off" ] || [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; }; then
+      log INFO "오늘 목표 완료 (리워드 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회, 광고 ${ADS_TODAY}/${DAILY_AD_MAX}회, 출석=${CHECKIN_DONE})"
+      fb_send "DAILY_DONE rewards=$REWARDS_TODAY/$DAILY_REWARD_MAX ads=$ADS_TODAY/$DAILY_AD_MAX checkin=$CHECKIN_DONE"
       if [ "$DAILY_DONE_STOP" = "1" ]; then
         return 0
       fi
@@ -1432,10 +1572,21 @@ run_loop() {
       case $? in
         0) next_reward=$(now_s); next_reward=$((next_reward + REWARD_INTERVAL)) ;;
         1) next_reward=$(( $(now_s) + REWARD_RETRY )) ;;
+        3) next_reward=$(( $(now_s) + AD_COOLDOWN_RETRY )) ;;
         *) next_reward=$(( $(now_s) + REWARD_PAGE_RETRY )) ;;
       esac
       guard_counter=0
       continue
+    fi
+
+    # 영상·출석은 끝났고 매일 광고만 남았으면 피드 스와이프 대신 바로 광고/쿨다운 대기
+    if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ] \
+       && { [ "$DAILY_CHECKIN" != "1" ] || [ "$CHECKIN_DONE" = "1" ]; } \
+       && [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+      if [ "$now" -lt "$next_reward" ]; then
+        nap 5
+        continue
+      fi
     fi
 
     if [ "$guard_counter" -ge "$GUARD_EVERY" ]; then
@@ -1859,9 +2010,9 @@ d	e')
 
   # 8b) 일일 상태 저장/복원
   ( STATE_DIR=$(mktemp -d)
-    CHECKIN_DONE=1; REWARDS_TODAY=7; save_daily
-    CHECKIN_DONE=0; REWARDS_TODAY=0; DAILY_DATE=""; load_daily
-    [ "$CHECKIN_DONE" = "1" ] && [ "$REWARDS_TODAY" = "7" ] && echo "✔ 일일 상태 저장/복원" || { echo "✘ 일일 상태 저장/복원"; exit 1; }
+    CHECKIN_DONE=1; RESERVE_DONE=1; REWARDS_TODAY=6; ADS_TODAY=15; save_daily
+    CHECKIN_DONE=0; RESERVE_DONE=0; REWARDS_TODAY=0; ADS_TODAY=0; DAILY_DATE=""; load_daily
+    [ "$CHECKIN_DONE" = "1" ] && [ "$RESERVE_DONE" = "1" ] && [ "$REWARDS_TODAY" = "6" ] && [ "$ADS_TODAY" = "15" ] && echo "✔ 일일 상태 저장/복원" || { echo "✘ 일일 상태 저장/복원"; exit 1; }
     rm -rf "$STATE_DIR" )
   [ $? -ne 0 ] && fail=1
 
