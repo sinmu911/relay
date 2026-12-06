@@ -55,7 +55,7 @@ GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
 AD_MODE="${AD_MODE:-on}"                   # on | once | off (매일 광고 시청)
 AD_PER_CYCLE="${AD_PER_CYCLE:-2}"          # 영상 사이클당 광고 시도 횟수 (영상 완료 후엔 남은 전체)
-AD_WATCH="${AD_WATCH:-36}"                 # 광고 시청 대기(초)
+AD_WATCH="${AD_WATCH:-42}"                 # 광고 시청 대기(초) — 30초 광고 + 로딩/보상확정 여유
 WAKE="${WAKE:-1}"                          # 화면 꺼져 있으면 깨우기
 STAY_AWAKE="${STAY_AWAKE:-1}"              # 실행 중 충전 중 화면 유지(종료 시 원복)
 HEARTBEAT="${HEARTBEAT:-300}"              # 원격 하트비트 간격(초)
@@ -1199,14 +1199,14 @@ daily_ads() {
       fi
     done
 
-    # 광고 닫기 및 리워드 화면 복귀 확인 (최대 3회)
+    # 광고 닫기 및 리워드 화면 복귀 확인 (최대 4회, 3번째 이후에만 back)
     local retry=0
-    while [ "$retry" -lt 3 ]; do
+    while [ "$retry" -lt 4 ]; do
       close_popups
       ui_refresh || true
       on_rewards && break
       retry=$((retry + 1))
-      if [ "$retry" -eq 2 ]; then
+      if [ "$retry" -ge 3 ]; then
         back; sleep 1
       else
         sleep 2
@@ -1310,8 +1310,13 @@ daily_checkin_flow() {
     fi
     return 0
   fi
-  dbg "출석 버튼 미발견"
-  return 1
+  dbg "출석 버튼 미발견 — 오늘 출석 카드 없음으로 완료 처리"
+  CHECKIN_DONE=1; save_daily
+  if [ "$i" -gt 0 ]; then
+    local j=0
+    while [ "$j" -lt "$i" ]; do scroll_content_down; sleep 1; j=$((j + 1)); done
+  fi
+  return 0
 }
 
 # 리워드 수령: 0=처리함 1=아직(재시도) 2=화면 진입 실패
@@ -1370,6 +1375,7 @@ reward_flow() {
       back_to_feed
       set_phase feed
       [ "$ad_rc" -eq 2 ] && return 3
+      [ "$ad_rc" -ne 0 ] && return 1
       return 0
     fi
     back_to_feed
