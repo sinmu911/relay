@@ -669,11 +669,7 @@ dump_ui() {
   local f=/data/local/tmp/tiktok_ui.xml xml="" i=0
   ash "rm -f $f" >/dev/null 2>&1          # 옛 파일을 읽지 않도록 먼저 지운다
   while [ "$i" -lt 3 ]; do
-    if [ "$i" -eq 0 ]; then
-      ash "uiautomator dump $f >/dev/null 2>&1" >/dev/null 2>&1
-    else
-      ash "uiautomator dump --compressed $f >/dev/null 2>&1" >/dev/null 2>&1
-    fi
+    ash "uiautomator dump --compressed $f >/dev/null 2>&1" >/dev/null 2>&1
     xml=$(ash "cat $f" 2>/dev/null)
     case "$xml" in
       *"<hierarchy"*) printf '%s' "$xml"; return 0 ;;
@@ -1346,17 +1342,30 @@ reward_flow() {
   fi
   if ! on_rewards; then
     if [ "$UI_OK" != "1" ]; then
-      log WARN "화면을 읽지 못함(uiautomator dump 실패) — ${REWARD_RETRY}초 뒤 다시"
-      fb_send "REWARD_SKIP:DUMP_FAIL"
-      back_to_feed
+      DUMP_FAIL_STREAK=$(( ${DUMP_FAIL_STREAK:-0} + 1 ))
+      log WARN "화면을 읽지 못함(uiautomator dump 실패 streak=$DUMP_FAIL_STREAK) — ${REWARD_RETRY}초 뒤 다시"
+      fb_send "REWARD_SKIP:DUMP_FAIL streak=$DUMP_FAIL_STREAK"
+      if [ "$DUMP_FAIL_STREAK" -ge 2 ]; then
+        DUMP_FAIL_STREAK=0
+        log WARN "DUMP_FAIL 연속 2회 — 틱톡 재시작"
+        fb_send "FORCE_RESTART reason=DUMP_FAIL"
+        ash "am force-stop $PKG" >/dev/null 2>&1
+        sleep 2
+        ensure_tiktok || true
+        sleep 3
+      elif [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ]; then
+        back_to_feed
+      fi
       set_phase feed
       return 1
     fi
+    DUMP_FAIL_STREAK=0
     log WARN "리워드 화면 아님 → $(ui_texts)"
     fb_send "REWARD_SKIP:NOT_ON_REWARDS t=$(ui_texts)"
-    back_to_feed
+    [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ] && back_to_feed
     return 2
   fi
+  DUMP_FAIL_STREAK=0
 
   daily_checkin_flow || true
   daily_reserve_flow || true
