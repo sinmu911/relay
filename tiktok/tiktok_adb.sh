@@ -88,9 +88,10 @@ AD_PKGS="${AD_PKGS:-com.android.vending com.android.chrome com.sec.android.app.s
 
 # 리워드 화면 판정 키워드 (V10.13~V10.15에서 검증된 것)
 REWARD_KEYS=(
-  "20분마다 리워드" "영상 시청시" "매일 광고" "정규 리워드" "보유 포인트"
+  "20분마다 리워드" "20분마다 찾아오는" "타임 혜택" "영상 시청시" "영상 시청하고"
+  "매일 광고" "정규 리워드" "보유 포인트" "내일 리워드" "연속 출석"
   "보는 재미를" "데일리 게시물" "초대 코드" "60회 입력" "좋아요 누르고"
-  "캔디 선택하기" "5분 동안 시청" "매일 6회 검색"
+  "캔디 선택하기" "5분 동안 시청" "매일 6회 검색" "숏폼 드라마" "달밤의 야시장"
 )
 
 # ---------------------------------------------------------------- 공통 유틸
@@ -1006,12 +1007,29 @@ tap_rewards_tab() {
   return 0
 }
 
+# 현재 화면에서 20분 리워드/타임 혜택 수령 버튼 찾기
+find_reward_btn_on_screen() {
+  local line y_pct y_min y_max
+  line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+  [ -n "$line" ] && { printf '%s\n' "$line"; return 0; }
+  line=$(ui_match "타임 혜택" sub 0 100 | head -1)
+  [ -z "$line" ] && line=$(ui_match "20분마다 찾아오는" sub 0 100 | head -1)
+  if [ -n "$line" ]; then
+    y_pct=$(( $(printf '%s' "$line" | cut -f3) * 100 / H ))
+    y_min=$((y_pct - 3)); [ "$y_min" -lt 0 ] && y_min=0
+    y_max=$((y_pct + 18)); [ "$y_max" -gt 100 ] && y_max=100
+    line=$(ui_match "받기" exact "$y_min" "$y_max" | head -1)
+    [ -n "$line" ] && { printf '%s\n' "$line"; return 0; }
+  fi
+  return 1
+}
+
 # 0=탭함 1=라벨은 있는데 버튼 없음(아직) 2=못 찾음
 find_tap_reward_button() {
   local line saw=0 down i
-  line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+  line=$(find_reward_btn_on_screen)
   [ -n "$line" ] && { tap_line "$line"; return 0; }
-  ui_has "20분마다 리워드" sub && saw=1
+  if ui_has "20분마다 리워드" sub || ui_has "타임 혜택" sub || ui_has "20분마다 찾아오는" sub; then saw=1; fi
   down=$([ "$saw" = "1" ] && echo 2 || echo 4)
   i=0
   while [ "$i" -lt "$down" ]; do
@@ -1020,9 +1038,9 @@ find_tap_reward_button() {
     close_popups
     scroll_content_up; sleep 1
     ui_refresh || continue
-    line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+    line=$(find_reward_btn_on_screen)
     [ -n "$line" ] && { tap_line "$line"; return 0; }
-    ui_has "20분마다 리워드" sub && saw=1
+    if ui_has "20분마다 리워드" sub || ui_has "타임 혜택" sub || ui_has "20분마다 찾아오는" sub; then saw=1; fi
   done
   [ "$saw" = "1" ] && return 1
   i=0
@@ -1031,12 +1049,12 @@ find_tap_reward_button() {
     ensure_tiktok || return 2
     scroll_content_down; sleep 1
     ui_refresh || continue
-    line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+    line=$(find_reward_btn_on_screen)
     [ -n "$line" ] && { tap_line "$line"; return 0; }
-    if ui_has "20분마다 리워드" sub; then
+    if ui_has "20분마다 리워드" sub || ui_has "타임 혜택" sub || ui_has "20분마다 찾아오는" sub; then
       swipe $((W * 50 / 100)) $((H * 72 / 100)) $((W * 50 / 100)) $((H * 45 / 100)) 300
       sleep 1; ui_refresh || continue
-      line=$(ui_match "포인트 받기" sub 0 100 | head -1)
+      line=$(find_reward_btn_on_screen)
       [ -n "$line" ] && { tap_line "$line"; return 0; }
       return 1
     fi
@@ -1095,6 +1113,7 @@ daily_reserve_flow() {
   fi
 
   line=$(ui_match "지금 예약하기" exact "$y_min" "$y_max" | head -1)
+  [ -z "$line" ] && line=$(ui_match "예약하기" exact "$y_min" "$y_max" | head -1)
   if [ -n "$line" ]; then
     tap_line "$line"
     sleep 2
@@ -1137,8 +1156,9 @@ daily_ads() {
       return 2
     fi
 
-    # 카드 내 현재 0/40 수치 동기화
+    # 카드 내 현재 0/40 수치 동기화 (구 UI: '광고 0/40', 신 UI: '(0/40회)')
     cur_cnt=$(printf '%s' "${UI_RAW:-}" | sed -n 's/.*광고 \([0-9][0-9]*\)\/40.*/\1/p' | head -1)
+    [ -z "$cur_cnt" ] && cur_cnt=$(printf '%s' "${UI_RAW:-}" | sed -n 's/.*매일 광고 시청하기(\([0-9][0-9]*\)\/40회).*/\1/p' | head -1)
     if [ -n "$cur_cnt" ] 2>/dev/null; then
       ADS_TODAY="$cur_cnt"; save_daily
     fi
@@ -1156,8 +1176,9 @@ daily_ads() {
       return 0
     fi
 
-    # 같은 카드 안의 '시청' 버튼 찾기 (하단에 걸쳐 잘렸으면 1회 더 스크롤)
+    # 같은 카드 안의 '시청' 또는 '시작' 버튼 찾기 (하단에 걸쳐 잘렸으면 1회 더 스크롤)
     line=$(ui_match "시청" exact "$y_min" "$y_max" | head -1)
+    [ -z "$line" ] && line=$(ui_match "시작" exact "$y_min" "$y_max" | head -1)
     if [ -z "$line" ]; then
       scroll_content_up; sleep 1
       ui_refresh || return 1
@@ -1167,6 +1188,7 @@ daily_ads() {
         y_min=$((y_pct - 5)); [ "$y_min" -lt 0 ] && y_min=0
         y_max=$((y_pct + 24)); [ "$y_max" -gt 100 ] && y_max=100
         line=$(ui_match "시청" exact "$y_min" "$y_max" | head -1)
+        [ -z "$line" ] && line=$(ui_match "시작" exact "$y_min" "$y_max" | head -1)
       fi
     fi
     if [ -z "$line" ]; then
@@ -1294,11 +1316,20 @@ daily_checkin_flow() {
     return 0
   fi
 
-  local line="" i=0 k
+  local line="" i=0 k c_line c_y c_min c_max
   for k in "출석하기" "출석 체크" "출석체크" "출석 받기"; do
     line=$(ui_match "$k" exact 0 100 | head -1)
     [ -n "$line" ] && break
   done
+  if [ -z "$line" ]; then
+    c_line=$(ui_match "연속 출석" sub 0 100 | head -1)
+    if [ -n "$c_line" ]; then
+      c_y=$(( $(printf '%s' "$c_line" | cut -f3) * 100 / H ))
+      c_min=$((c_y - 3)); [ "$c_min" -lt 0 ] && c_min=0
+      c_max=$((c_y + 18)); [ "$c_max" -gt 100 ] && c_max=100
+      line=$(ui_match "받기" exact "$c_min" "$c_max" | head -1)
+    fi
+  fi
   if [ -z "$line" ]; then
     while [ "$i" -lt 3 ]; do
       i=$((i + 1))
