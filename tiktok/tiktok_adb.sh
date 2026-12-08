@@ -54,7 +54,7 @@ AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-180}" # 광고 버튼 없음/쿨다운 �
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
 AD_MODE="${AD_MODE:-on}"                   # on | once | off (매일 광고 시청)
-AD_PRIORITY="${AD_PRIORITY:-1}"            # 1=매일 광고(40회) 우선 집중 시청, 0=영상 사이클당 일부
+AD_PRIORITY="${AD_PRIORITY:-0}"            # 0=영상 120분 완료 후 매일 광고 40회, 1=매일 광고 우선
 AD_PER_CYCLE="${AD_PER_CYCLE:-2}"          # AD_PRIORITY=0일 때 사이클당 광고 시도 횟수
 AD_WATCH="${AD_WATCH:-42}"                 # 광고 시청 대기(초) — 30초 광고 + 로딩/보상확정 여유
 WAKE="${WAKE:-1}"                          # 화면 꺼져 있으면 깨우기
@@ -1439,7 +1439,7 @@ reward_flow() {
 
   daily_checkin_flow || true
   daily_reserve_flow || true
-  if ui_has "120/120분" sub || ui_has "6/6" sub || ui_has "10/10" sub || ui_has_any "오늘 리워드 완료" "오늘의 리워드 완료"; then
+  if ui_has "120/120분" sub || ui_has "6/6" sub || ui_has "10/10" sub || ui_has_any "오늘 리워드 완료" "오늘의 리워드 완료" || { ui_has "120분 시청" sub && ui_has "750 받" sub; }; then
     if [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ]; then
       REWARDS_TODAY="$DAILY_REWARD_MAX"
       save_daily
@@ -1450,6 +1450,15 @@ reward_flow() {
 
   if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ]; then
     log INFO "오늘 20분 리워드 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회 이미 완료"
+    # 영상 120분 완료 뒤에도 타임 혜택 '받기' 버튼이 남아 있으면 먼저 챙김
+    local bonus_btn
+    bonus_btn=$(find_reward_btn_on_screen)
+    if [ -n "$bonus_btn" ]; then
+      tap_line "$bonus_btn"; sleep 2; close_popups
+      REWARDS=$((REWARDS + 1))
+      log INFO "타임 혜택 추가 수령 (누적 $REWARDS회)"
+      fb_send "REWARD_BONUS_OK n=$REWARDS"
+    fi
     if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
       local ad_rc=0
       daily_ads $((DAILY_AD_MAX - ADS_TODAY)); ad_rc=$?
@@ -1477,10 +1486,10 @@ reward_flow() {
     save_daily
     log INFO "포인트 받기 완료 (누적 $REWARDS회 · 오늘 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회)"
     fb_send "REWARD_OK n=$REWARDS today=$REWARDS_TODAY/$DAILY_REWARD_MAX t=$(ui_sig)"
-    if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+    if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] && [ "$AD_PRIORITY" = "1" ]; then
       local ad_rc=0
       daily_ads "$ad_target"; ad_rc=$?
-      if [ "$AD_PRIORITY" = "1" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+      if [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
         back_to_feed; set_phase feed
         [ "$ad_rc" -eq 2 ] && return 3
         return 1
@@ -1493,10 +1502,10 @@ reward_flow() {
   if [ "$rc" -eq 1 ]; then
     log INFO "포인트 받기 버튼이 아직 없음(쿨다운) — ${REWARD_RETRY}초 뒤 다시"
     fb_send "REWARD_WAIT t=$(ui_sig)"
-    if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+    if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] && [ "$AD_PRIORITY" = "1" ]; then
       local ad_rc=0
       daily_ads "$ad_target"; ad_rc=$?
-      if [ "$AD_PRIORITY" = "1" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+      if [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
         back_to_feed; set_phase feed
         [ "$ad_rc" -eq 2 ] && return 3
         return 1
