@@ -864,14 +864,19 @@ close_popups() {
       if tap_text "나중에 하기" sub || tap_text "건너뛰기" sub || tap_text "닫기" sub; then
         sleep 1; acted=1
       else
-        tap $((W * 50 / 100)) $((H * 618 / 1000))
+        tap $((W * 50 / 100)) $((H * 676 / 1000))
         sleep 1; acted=1
       fi
       ui_refresh && {
         if ui_has "추가 리워드" sub || ui_has "광고 시청" sub || ui_has "획득하기" sub; then
-          tap $((W * 50 / 100)) $((H * 725 / 1000)); sleep 1
+          tap $((W * 50 / 100)) $((H * 618 / 1000)); sleep 1
           ui_refresh && {
-            if ui_has "광고 시청" sub || ui_has "획득하기" sub; then back; sleep 1; fi
+            if ui_has "추가 리워드" sub || ui_has "광고 시청" sub || ui_has "획득하기" sub; then
+              tap $((W * 50 / 100)) $((H * 725 / 1000)); sleep 1
+              ui_refresh && {
+                if ui_has "광고 시청" sub || ui_has "획득하기" sub; then back; sleep 1; fi
+              }
+            fi
           }
         fi
       }
