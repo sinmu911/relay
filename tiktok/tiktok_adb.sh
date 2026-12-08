@@ -264,19 +264,116 @@ release_lock() {
   return 0
 }
 
+# ---------------------------------------------------------------- Firebase 토큰 캐시
+#  signInWithPassword 는 프로젝트 계정 쿼터(일일/시간당)를 잡아먹는다.
+#  그래서 한 번 받은 idToken(1시간)을 파일에 캐시해 50~55분 그대로 쓰고,
+#  만료가 가까워지면 refresh_token 으로 securetoken 에서 갱신한다.
+#  (비밀번호 로그인은 캐시도 refresh_token 도 없을 때만 1회)
+FB_TOKEN_FILE="${FB_TOKEN_FILE:-$HOME/.tiktok_fb_token.json}"
+FB_TOKEN_MARGIN="${FB_TOKEN_MARGIN:-300}"   # 만료 몇 초 전부터 갱신할지(55분 재사용)
+FB_C_ID=""; FB_C_REFRESH=""; FB_C_EXP=0
+
+fb_json_get() { # fb_json_get <json> <key>
+  printf '%s' "$1" | sed -n "s/.*\"$2\" *: *\"\([^\"]*\)\".*/\1/p" | head -n1
+}
+
+fb_cache_read() { # 캐시 파일 → FB_C_ID / FB_C_REFRESH / FB_C_EXP
+  FB_C_ID=""; FB_C_REFRESH=""; FB_C_EXP=0
+  [ -r "$FB_TOKEN_FILE" ] || return 1
+  local raw
+  raw=$(cat "$FB_TOKEN_FILE" 2>/dev/null) || return 1
+  [ -n "$raw" ] || return 1
+  FB_C_ID=$(fb_json_get "$raw" idToken)
+  FB_C_REFRESH=$(fb_json_get "$raw" refreshToken)
+  FB_C_EXP=$(printf '%s' "$raw" | sed -n 's/.*"expires_at" *: *\([0-9][0-9]*\).*/\1/p' | head -n1)
+  case "$FB_C_EXP" in ''|*[!0-9]*) FB_C_EXP=0 ;; esac
+  return 0
+}
+
+fb_cache_write() { # fb_cache_write <idToken> <refreshToken> <expires_at>
+  local dir
+  dir=$(dirname "$FB_TOKEN_FILE" 2>/dev/null)
+  [ -n "$dir" ] && mkdir -p "$dir" 2>/dev/null
+  ( umask 077; printf '{"idToken":"%s","refreshToken":"%s","expires_at":%s}\n' \
+      "$1" "$2" "$3" >"$FB_TOKEN_FILE.tmp.$$" 2>/dev/null && \
+    mv -f "$FB_TOKEN_FILE.tmp.$$" "$FB_TOKEN_FILE" 2>/dev/null )
+  rm -f "$FB_TOKEN_FILE.tmp.$$" 2>/dev/null
+  return 0
+}
+
+fb_token_use() { # 캐시 토큰을 FB_TOKEN 에 물린다 (만료 마진 전까지 유효)
+  local now
+  now=$(now_s)
+  [ -n "$1" ] && [ "$FB_C_EXP" -gt $(( now + FB_TOKEN_MARGIN )) ] || return 1
+  FB_TOKEN="$1"
+  FB_TOKEN_TS=$now
+  return 0
+}
+
+fb_refresh() { # refresh_token → securetoken (signInWithPassword 쿼터 안 씀)
+  [ -n "$FB_C_REFRESH" ] || return 1
+  local now resp id rtk exp
+  now=$(now_s)
+  resp=$(curl -s --max-time 8 -X POST \
+    "https://securetoken.googleapis.com/v1/token?key=$FB_KEY" \
+    -H 'Content-Type: application/x-www-form-urlencoded' \
+    --data-urlencode "grant_type=refresh_token" \
+    --data-urlencode "refresh_token=$FB_C_REFRESH" 2>/dev/null) || return 1
+  id=$(fb_json_get "$resp" id_token)
+  [ -n "$id" ] || return 1
+  rtk=$(fb_json_get "$resp" refresh_token)
+  [ -n "$rtk" ] || rtk="$FB_C_REFRESH"
+  exp=$(fb_json_get "$resp" expires_in)
+  case "$exp" in ''|*[!0-9]*) exp=3600 ;; esac
+  FB_C_ID="$id"; FB_C_REFRESH="$rtk"; FB_C_EXP=$(( now + exp ))
+  fb_cache_write "$id" "$rtk" "$FB_C_EXP"
+  fb_token_use "$id" || return 1
+  dbg "fb 토큰 refresh_token 갱신 (exp ${exp}s)"
+  return 0
+}
+
+fb_cache_drop_id() { # idToken 만 버리고 refreshToken 은 남긴다 (401 대응)
+  FB_TOKEN=""; FB_TOKEN_TS=0
+  [ -n "$FB_C_REFRESH" ] || fb_cache_read
+  [ -n "$FB_C_REFRESH" ] && fb_cache_write "" "$FB_C_REFRESH" 0
+  FB_C_ID=""; FB_C_EXP=0
+  return 0
+}
+
 # ---------------------------------------------------------------- Firebase 로그
 fb_login() {
   [ "$FB_ON" = "1" ] || return 1
   command -v curl >/dev/null 2>&1 || return 1
-  local resp
+  local now resp id rtk exp
+  now=$(now_s)
+
+  # 1) 메모리 토큰 재사용
+  if [ -n "$FB_TOKEN" ] && [ $(( now - FB_TOKEN_TS )) -lt 3000 ]; then
+    return 0
+  fi
+
+  # 2) 파일 캐시 재사용 (다른 프로세스/재시작도 그대로)
+  fb_cache_read
+  fb_token_use "$FB_C_ID" && return 0
+
+  # 3) refresh_token 갱신
+  fb_refresh && return 0
+
+  # 4) 캐시·refresh 둘 다 없을 때만 비밀번호 로그인
   resp=$(curl -s --max-time 8 \
     "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$FB_KEY" \
     -H 'Content-Type: application/json' \
     -d "{\"email\":\"$FB_EMAIL\",\"password\":\"$FB_PASS\",\"returnSecureToken\":true}" 2>/dev/null)
-  FB_TOKEN=$(printf '%s' "$resp" | sed -n 's/.*"idToken" *: *"\([^"]*\)".*/\1/p')
-  if [ -n "$FB_TOKEN" ]; then
-    FB_TOKEN_TS=$(now_s)
-    return 0
+  id=$(fb_json_get "$resp" idToken)
+  if [ -n "$id" ]; then
+    rtk=$(fb_json_get "$resp" refreshToken)
+    exp=$(fb_json_get "$resp" expiresIn)
+    case "$exp" in ''|*[!0-9]*) exp=3600 ;; esac
+    FB_C_ID="$id"; FB_C_REFRESH="$rtk"; FB_C_EXP=$(( now + exp ))
+    fb_cache_write "$id" "$rtk" "$FB_C_EXP"
+    fb_token_use "$id" && return 0
+  else
+    dbg "fb 로그인 실패: $(printf '%s' "$resp" | head -c 160)"
   fi
   FB_TOKEN=""
   return 1
@@ -284,21 +381,33 @@ fb_login() {
 
 fb_send() { # fb_send "로그문장"
   [ "$FB_ON" = "1" ] || return 0
-  local now body
+  local now body code
   now=$(now_s)
   [ "$FB_BACKOFF" -gt "$now" ] && return 0
   if [ -z "$FB_TOKEN" ] || [ $(( now - FB_TOKEN_TS )) -gt 3000 ]; then
     fb_login || { FB_BACKOFF=$(( now + 300 )); dbg "fb login 실패 → 5분 쉼"; return 1; }
   fi
   body="{\"version\":\"$APP_VER\",\"ts\":\"$(now_ms)\",\"log\":\"$(json_escape "$1")\",\"sid\":\"$SID\"}"
-  if ! curl -s --max-time 6 -o /dev/null -X POST \
+  code=$(curl -s --max-time 6 -o /dev/null -w '%{http_code}' -X POST \
       "$FB_DB/$FB_NODE.json?auth=$FB_TOKEN" \
-      -H 'Content-Type: application/json' -d "$body" 2>/dev/null; then
-    dbg "fb 전송 실패"
-    FB_BACKOFF=$(( now + 120 ))
-    return 1
-  fi
-  return 0
+      -H 'Content-Type: application/json' -d "$body" 2>/dev/null) || code=""
+  case "$code" in
+    200|201|204) return 0 ;;
+    401|403)
+      dbg "fb 전송 401/403 → 토큰 갱신 후 1회 재시도"
+      fb_cache_drop_id
+      fb_login || { FB_BACKOFF=$(( now + 300 )); return 1; }
+      code=$(curl -s --max-time 6 -o /dev/null -w '%{http_code}' -X POST \
+          "$FB_DB/$FB_NODE.json?auth=$FB_TOKEN" \
+          -H 'Content-Type: application/json' -d "$body" 2>/dev/null) || code=""
+      case "$code" in
+        200|201|204) return 0 ;;
+      esac
+      ;;
+  esac
+  dbg "fb 전송 실패 (code=${code:-none})"
+  FB_BACKOFF=$(( now + 120 ))
+  return 1
 }
 
 fb_send_bg() { fb_send "$@" >/dev/null 2>&1 & return 0; }
@@ -2163,6 +2272,16 @@ d	e')
   if command -v curl >/dev/null 2>&1; then
     if FB_ON=1 fb_login; then
       echo "✔ 비서실 로그인"
+      if [ -r "$FB_TOKEN_FILE" ] && [ -n "$FB_C_REFRESH" ]; then
+        fb_cache_drop_id
+        if FB_ON=1 fb_login; then
+          echo "✔ refresh_token 갱신 (비밀번호 로그인 없이)"
+        else
+          echo "✘ refresh_token 갱신"; fail=1
+        fi
+      else
+        echo "△ refresh_token 없음 — 캐시 파일 확인"
+      fi
       if FB_ON=1 fb_send "SELFTEST $APP_VER $(date '+%H:%M:%S')"; then
         echo "✔ 로그 전송"
       else
@@ -2172,6 +2291,20 @@ d	e')
       echo "△ 로그인 실패(네트워크?)"
     fi
   fi
+
+  # 7b) 토큰 캐시 판독 (오프라인)
+  ( tmpd=$(mktemp -d) || exit 1
+    FB_TOKEN_FILE="$tmpd/fb_token.json"
+    tn=$(now_s)
+    fb_cache_write "TESTTOKEN" "REFRESHTOK" $(( tn + 3600 ))
+    FB_TOKEN=""; FB_TOKEN_TS=0; FB_C_ID=""; FB_C_REFRESH=""; FB_C_EXP=0
+    fb_cache_read && fb_token_use "$FB_C_ID" || { rm -rf "$tmpd"; exit 1; }
+    [ "$FB_TOKEN" = "TESTTOKEN" ] && [ "$FB_C_REFRESH" = "REFRESHTOK" ] || { rm -rf "$tmpd"; exit 1; }
+    FB_TOKEN=""; FB_C_ID=""; FB_C_EXP=0
+    fb_cache_write "TESTTOKEN" "REFRESHTOK" $(( tn - 10 ))
+    fb_cache_read && fb_token_use "$FB_C_ID" && { rm -rf "$tmpd"; exit 1; }
+    rm -rf "$tmpd"; exit 0 )
+  [ $? -eq 0 ] && echo "✔ 토큰 캐시 재사용/만료 판정" || { echo "✘ 토큰 캐시 재사용/만료 판정"; fail=1; }
 
   # 8) 무선 ADB 주소 처리 (127.0.0.1 고정 문제)
   valid_ipv4 192.168.0.12 && echo "✔ Wi-Fi IPv4 인식" || { echo "✘ Wi-Fi IPv4 인식"; fail=1; }

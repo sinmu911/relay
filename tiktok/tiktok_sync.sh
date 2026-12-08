@@ -25,23 +25,190 @@ ENV_FILE="${HOME}/.tiktok_env"
 FB_TOKEN=""
 FB_TOKEN_AT=0
 
+# ---- Firebase 토큰 캐시 -------------------------------------------------------
+#  signInWithPassword 는 계정 쿼터(시간당/일일)를 잡아먹어서 30초 워처에서는 쓰지 않는다.
+#  받아 둔 idToken 을 파일에 캐시해 50~55분 재사용하고,
+#  만료가 가까우면 refresh_token 으로 securetoken 에서 갱신한다.
+#  (비밀번호 로그인은 캐시도 refresh_token 도 없을 때만 1회)
+FB_TOKEN_FILE="${FB_TOKEN_FILE:-${HOME}/.tiktok_fb_token.json}"
+FB_TOKEN_MARGIN="${FB_TOKEN_MARGIN:-300}"
+FB_GET_BODY=""
+
+fb_json_field() { # fb_json_field <json> <key> — 응답 JSON 한 필드
+  python3 - "$1" "$2" <<'PY' 2>/dev/null
+import json, sys
+try:
+    d = json.loads(sys.argv[1])
+except Exception:
+    sys.exit(1)
+v = d.get(sys.argv[2])
+print("" if v is None else v)
+PY
+}
+
+fb_cache_field() { # fb_cache_field <key> — 캐시 파일의 문자열 필드
+  [ -r "${FB_TOKEN_FILE}" ] || return 1
+  python3 - "$FB_TOKEN_FILE" "$1" <<'PY' 2>/dev/null
+import json, sys
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+except Exception:
+    sys.exit(1)
+v = d.get(sys.argv[2])
+print("" if v is None else v)
+PY
+}
+
+fb_cache_use() { # fb_cache_use — 아직 살아 있는 idToken 만 출력
+  [ -r "${FB_TOKEN_FILE}" ] || return 1
+  python3 - "$FB_TOKEN_FILE" "$FB_TOKEN_MARGIN" <<'PY' 2>/dev/null
+import json, sys, time
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+except Exception:
+    sys.exit(1)
+tok = (d.get("idToken") or "").strip()
+try:
+    exp = float(d.get("expires_at") or 0)
+except (TypeError, ValueError):
+    exp = 0
+if tok and exp - float(sys.argv[2]) > time.time():
+    print(tok)
+    sys.exit(0)
+sys.exit(1)
+PY
+}
+
+fb_cache_save() { # fb_cache_save <json> <idkey> <refreshkey> <expkey> [fallback_refresh]
+  python3 - "${1}" "${2}" "${3}" "${4}" "$FB_TOKEN_FILE" "${5:-}" <<'PY' 2>/dev/null
+import json, os, sys, time
+raw, idk, rtk, expk, path, fallback = sys.argv[1:7]
+try:
+    d = json.loads(raw)
+except Exception:
+    sys.exit(1)
+tok = d.get(idk) or ""
+if not tok:
+    sys.exit(1)
+try:
+    exp = int(d.get(expk) or 3600)
+except (TypeError, ValueError):
+    exp = 3600
+cache = {"idToken": tok, "refreshToken": d.get(rtk) or fallback, "expires_at": time.time() + exp}
+tmp = path + ".tmp"
+try:
+    d0 = os.path.dirname(path)
+    if d0 and not os.path.isdir(d0):
+        os.makedirs(d0)
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cache, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+except OSError:
+    sys.exit(1)
+PY
+}
+
+fb_token_invalidate() { # idToken 만 버리고 refreshToken 은 남긴다 (401 대응)
+  FB_TOKEN=""; FB_TOKEN_AT=0
+  local rtk
+  rtk=$(fb_cache_field refreshToken 2>/dev/null || true)
+  [ -n "${rtk}" ] || return 0
+  python3 - "$rtk" "$FB_TOKEN_FILE" <<'PY' 2>/dev/null
+import json, os, sys
+rtk, path = sys.argv[1], sys.argv[2]
+tmp = path + ".tmp"
+try:
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"idToken": "", "refreshToken": rtk, "expires_at": 0}, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+except OSError:
+    sys.exit(1)
+PY
+  return 0
+}
+
 refresh_fb_token() {
   [ -n "${FB_KEY:-}" ] && [ -n "${FB_EMAIL:-}" ] && [ -n "${FB_PASS:-}" ] || return 1
-  local now
+  local now tok resp cached rtk
   now=$(date +%s)
-  if [ -n "${FB_TOKEN}" ] && [ $((now - FB_TOKEN_AT)) -lt 2700 ]; then
+
+  # 1) 메모리 토큰 재사용
+  if [ -n "${FB_TOKEN}" ] && [ $((now - FB_TOKEN_AT)) -lt 3000 ]; then
     return 0
   fi
-  local resp tok
-  resp=$(curl -fsSL -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_KEY}" \
+
+  # 2) 파일 캐시 재사용 (워처 재시작도 그대로)
+  cached=$(fb_cache_use 2>/dev/null || true)
+  if [ -n "${cached}" ]; then
+    FB_TOKEN="${cached}"; FB_TOKEN_AT="${now}"; return 0
+  fi
+
+  # 3) refresh_token 갱신 — signInWithPassword 쿼터를 쓰지 않는다
+  rtk=$(fb_cache_field refreshToken 2>/dev/null || true)
+  if [ -n "${rtk}" ]; then
+    resp=$(curl -s -X POST "https://securetoken.googleapis.com/v1/token?key=${FB_KEY}" \
+      -H "Content-Type: application/x-www-form-urlencoded" \
+      --data-urlencode "grant_type=refresh_token" \
+      --data-urlencode "refresh_token=${rtk}" 2>/dev/null || true)
+    tok=$(fb_json_field "${resp}" id_token || true)
+    if [ -n "${tok}" ]; then
+      fb_cache_save "${resp}" id_token refresh_token expires_in "${rtk}" || true
+      FB_TOKEN="${tok}"; FB_TOKEN_AT="${now}"; return 0
+    fi
+  fi
+
+  # 4) 캐시·refresh 둘 다 없을 때만 비밀번호 로그인
+  resp=$(curl -s -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_KEY}" \
     -H "Content-Type: application/json" \
     -d "{\"email\":\"${FB_EMAIL}\",\"password\":\"${FB_PASS}\",\"returnSecureToken\":true}" 2>/dev/null || true)
-  tok=$(printf '%s' "${resp}" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("idToken",""))' 2>/dev/null || true)
+  tok=$(fb_json_field "${resp}" idToken || true)
   if [ -n "${tok}" ]; then
-    FB_TOKEN="${tok}"
-    FB_TOKEN_AT="${now}"
-    return 0
+    fb_cache_save "${resp}" idToken refreshToken expiresIn || true
+    FB_TOKEN="${tok}"; FB_TOKEN_AT="${now}"; return 0
   fi
+  return 1
+}
+
+fb_rtdb_get() { # fb_rtdb_get <path> → FB_GET_BODY (401/403 이면 갱신 후 1회 재시도)
+  local path out code body try
+  path="$1"
+  FB_GET_BODY=""
+  for try in 1 2; do
+    out=$(curl -sSL -w '\n%{http_code}' "${FB_DB}/${path}.json?auth=${FB_TOKEN}" 2>/dev/null || true)
+    code=$(printf '%s' "${out}" | tail -n1)
+    body=$(printf '%s' "${out}" | sed '$d')
+    case "${code}" in
+      200) FB_GET_BODY="${body}"; return 0 ;;
+      401|403)
+        [ "${try}" = "1" ] || return 1
+        fb_token_invalidate
+        refresh_fb_token || return 1
+        ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+
+fb_rtdb_patch() { # fb_rtdb_patch <path> <json>
+  local path payload code try
+  path="$1"; payload="$2"
+  for try in 1 2; do
+    code=$(curl -sS -o /dev/null -w '%{http_code}' -X PATCH \
+      "${FB_DB}/${path}.json?auth=${FB_TOKEN}" \
+      -H "Content-Type: application/json" -d "${payload}" 2>/dev/null || true)
+    case "${code}" in
+      200) return 0 ;;
+      401|403)
+        [ "${try}" = "1" ] || return 1
+        fb_token_invalidate
+        refresh_fb_token || return 1
+        ;;
+      *) return 1 ;;
+    esac
+  done
   return 1
 }
 
@@ -49,7 +216,8 @@ poll_rtdb_command() {
   [ -n "${FB_DB:-}" ] || return 0
   refresh_fb_token || return 0
   local cmd_json parsed cid caction cstatus last_id out
-  cmd_json=$(curl -fsSL "${FB_DB}/commands/tiktok.json?auth=${FB_TOKEN}" 2>/dev/null || true)
+  fb_rtdb_get "commands/tiktok" || return 0
+  cmd_json="${FB_GET_BODY}"
   [ -n "${cmd_json}" ] && [ "${cmd_json}" != "null" ] || return 0
   parsed=$(printf '%s' "${cmd_json}" | python3 -c 'import sys,json
 d=json.load(sys.stdin) or {}
@@ -96,8 +264,7 @@ print(d.get("id",""), d.get("action",""), d.get("status",""), sep="\t")' 2>/dev/
   local payload
   payload=$(python3 -c 'import sys,json,time
 print(json.dumps({"status":"done","handled_at":int(time.time()*1000),"output":sys.argv[1]}, ensure_ascii=False))' "${out}" 2>/dev/null || echo '{"status":"done"}')
-  curl -fsSL -X PATCH "${FB_DB}/commands/tiktok.json?auth=${FB_TOKEN}" \
-    -H "Content-Type: application/json" -d "${payload}" >/dev/null 2>&1 || true
+  fb_rtdb_patch "commands/tiktok" "${payload}" || true
 }
 
 echo "[tiktok-sync] 자동 동기화 + 원격 명령 워처 시작 (30초 간격)"
