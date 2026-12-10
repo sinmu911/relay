@@ -845,6 +845,7 @@ const feedEl = $("#feed"), feedCnt = $("#feedCnt"), jumpEl = $("#jump");
 const feedEls = new Map();   // 메시지 key → DOM(스트리밍 청크 시 그 항목만 갈아 끼우기)
 const feedSigs = new Map();  // 메시지 key → 내용 지문
 let feedKeys = "";           // 목록 구조(순서·구성) 지문
+let feedFilterKey = null;    // 마지막 전체 렌더 때의 필터(빈 화면 문구가 필터 따라 바뀌게)
 const liveEl = $("#live"), liveTxt = $("#liveTxt"), live2 = $("#live2");
 const officePanel = $("#officePanel"), collapseBtn = $("#collapse"), toastEl = $("#toast");
 const sumPickle = $("#sumPickle"), sumAi = $("#sumAi"), sumMuse = $("#sumMuse");
@@ -1304,7 +1305,8 @@ function renderFeed(val, opts) {
 
   // 목록 구조가 그대로면 내용이 바뀐 항목만 제자리에서 갈아 끼운다.
   // (맥모닝이 codex app-server 청크를 같은 메시지의 text에 PATCH로 덮어쓸 때 화면 전체를 다시 그리지 않게)
-  if (keysNow === feedKeys && list.length === feedEls.size) {
+  // 필터가 바뀌면 빈 화면 문구도 바뀌어야 해서, 필터까지 같을 때만 이 빠른 경로를 탄다.
+  if (keysNow === feedKeys && list.length === feedEls.size && filterKey === feedFilterKey) {
     let touched = 0;
     list.forEach((m) => {
       const sig = msgSig(m);
@@ -1350,6 +1352,7 @@ function renderFeed(val, opts) {
     });
   }
   feedKeys = keysNow;
+  feedFilterKey = filterKey;
   feedCnt.textContent = list.length + "건";
   applyScroll();
 }
@@ -2130,6 +2133,7 @@ function leave() {
   feedEls.clear();
   feedSigs.clear();
   feedKeys = "";
+  feedFilterKey = null;
   feedCnt.textContent = "0건";
   maxTs = 0;
   feedPosRestored = false;
