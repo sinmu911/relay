@@ -6,7 +6,7 @@
 <title>피클 합동 비서실</title>
 <meta name="theme-color" content="#f4efe7">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 비서실장 · 클로드 블로그 · 제미나이 · 코덱스 · GPT가 함께 일하는 서준님의 8인 합동 비서실 현황판">
+<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 비서실장 · 클로드 블로그 · 제미나이 · 코덱스 · GPT · 가을이 · 여름이가 함께 일하는 서준님의 10인 합동 비서실 현황판">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8a4e3'/%3E%3Ccircle cx='24' cy='30' r='4.2' fill='%233b3552'/%3E%3Ccircle cx='40' cy='30' r='4.2' fill='%233b3552'/%3E%3Cpath d='M26 42q6 6 12 0' stroke='%233b3552' stroke-width='3.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -193,6 +193,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .zone-head .zt{font-size:10px;font-weight:800;letter-spacing:.01em;border-radius:999px;padding:1px 9px;white-space:nowrap}
 .zone[data-team="pickle"] .zt{background:var(--lilac-l);color:#6a53a8;border:1px solid var(--lilac-b)}
 .zone[data-team="ai"] .zt{background:var(--mint-l);color:#1f7a62;border:1px solid var(--mint-b)}
+.zone[data-team="muse"] .zt{background:#fbe9f2;color:#8a3a68;border:1px solid #f2c9dd}
 .zone-head .zs{font-size:9.5px;color:#8a7660;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 .seats{display:flex;align-items:flex-end;gap:0;min-width:0}
@@ -203,6 +204,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat:active{transform:scale(.99)}
 .seat[aria-pressed="true"]{background:rgba(255,255,255,.86);box-shadow:0 0 0 2px var(--lilac) inset,0 4px 10px rgba(120,90,60,.1)}
 .seat[data-team="ai"][aria-pressed="true"]{box-shadow:0 0 0 2px var(--mint) inset,0 4px 10px rgba(120,90,60,.1)}
+.seat[data-team="muse"][aria-pressed="true"]{box-shadow:0 0 0 2px #d977a8 inset,0 4px 10px rgba(120,90,60,.1)}
 .seat .meta{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden}
 .seat .meta b{font-weight:800;letter-spacing:-.01em;white-space:nowrap;flex:0 0 auto}
 .dot{width:6.5px;height:6.5px;border-radius:50%;background:var(--off);flex:0 0 auto;transition:background .2s}
@@ -245,6 +247,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-key="gemini"] .mug{background:#eef0fd;border-color:#d3d8f6}
 .seat[data-key="codex"] .mug{background:#eef0f3;border-color:#d7dbe2}
 .seat[data-key="gpt"] .mug{background:#e8f7f2;border-color:#c3e9dd}
+.seat[data-key="gaeuli"] .mug{background:#fbe9f2;border-color:#e8c0d4}
+.seat[data-key="yeoreumi"] .mug{background:#fdf3d6;border-color:#eed9a0}
 .seat .plate{display:block;margin-top:3px;font-size:9px;color:var(--muted);letter-spacing:.01em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .seat[data-key="yeolmaedal"] .meta b{color:#6a53a8}
@@ -258,6 +262,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-key="gemini"] .meta b{color:#5a68c9}
 .seat[data-key="codex"] .meta b{color:#5b6472}
 .seat[data-key="gpt"] .meta b{color:#1f7a62}
+.seat[data-key="gaeuli"] .meta b{color:#8a3a68}
+.seat[data-key="yeoreumi"] .meta b{color:#8a6d00}
 
 /* ---------- activity feed ---------- */
 .feed{position:relative;min-height:0;flex:1 1 auto}
@@ -283,6 +289,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .f-who .tag{font-size:9px;font-weight:800;border-radius:999px;padding:0 5px;line-height:1.5;
   background:#f4efe6;color:#8a7a62;border:1px solid #ece2d4}
 .f-who .tag.ai{background:var(--mint-l);color:#1f7a62;border-color:var(--mint-b)}
+.f-who .tag.muse{background:#fbe9f2;color:#8a3a68;border-color:#f2c9dd}
 .f-who .tag.user{background:#efece9;color:#6c6473;border-color:#e2ddd7}
 .f-who time{font-variant-numeric:tabular-nums}
 .f-who .f-live{font-size:9px;font-weight:800;color:#8a7660;background:#f6f1e9;border:1px solid var(--line);
@@ -316,6 +323,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .chip[data-name="제미나이"]{background:var(--indigo-l);border-color:var(--indigo-b);color:#5a68c9}
 .chip[data-name="코덱스"]{background:var(--slate-l);border-color:var(--slate-b);color:#5b6472}
 .chip[data-name="GPT"]{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
+.chip[data-name="가을이"]{background:#fbe9f2;border-color:#f2c9dd;color:#8a3a68}
+.chip[data-name="여름이"]{background:#fdf6dd;border-color:#f0dfa0;color:#8a6d00}
 .composer{flex:0 0 auto;border-top:1px solid var(--line2);background:var(--card);
   padding:9px 10px calc(10px + env(safe-area-inset-bottom))}
 .row{display:flex;gap:8px;align-items:flex-end}
@@ -340,6 +349,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .ugroup-head .zt{font-size:10px;font-weight:800;border-radius:999px;padding:1px 8px}
 .ugroup-head .zt.pickle{background:var(--lilac-l);color:#6a53a8;border:1px solid var(--lilac-b)}
 .ugroup-head .zt.ai{background:var(--mint-l);color:#1f7a62;border:1px solid var(--mint-b)}
+.ugroup-head .zt.muse{background:#fbe9f2;color:#8a3a68;border:1px solid #f2c9dd}
 .ugroup-head .zt.free{background:#fdf1e4;color:#9a6a12;border:1px solid #f2dcbb}
 .ugroup-head .ugsub{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ugrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));align-items:start}
@@ -366,6 +376,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .umb{flex:1 1 34px;min-width:30px;height:5px;border-radius:999px;background:#efe8dd;overflow:hidden}
 .umb i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#a99be0,#7f68bb);transition:width .4s}
 .ucard[data-team="ai"] .umb i{background:linear-gradient(90deg,#79d3b8,#2f9c7f)}
+.ucard[data-team="muse"] .umb i{background:linear-gradient(90deg,#e8a0c2,#b85c8a)}
 .ucard[data-team="free"] .umb i{background:linear-gradient(90deg,#f0c288,#d7913f)}
 .umb i.low{background:linear-gradient(90deg,#f2a08c,#d0553f)!important}
 .um.empty .umb{background:repeating-linear-gradient(90deg,#efe8dd 0 5px,#f8f4ec 5px 10px)}
@@ -505,7 +516,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true">🏢</span>
-      <div><b>피클 합동 비서실</b><small>서준님 전용 · 8인 현황판</small></div>
+      <div><b>피클 합동 비서실</b><small>서준님 전용 · 10인 현황판</small></div>
     </div>
     <span class="grow"></span>
     <span class="live" id="live" data-on=""><i></i><span id="liveTxt">연결 중</span></span>
@@ -523,8 +534,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
     <section class="tab-panel panel-office" id="panel-office" role="tabpanel" aria-labelledby="tab-office">
       <section class="card office" id="officePanel" aria-label="비서실 현황">
         <div class="office-head">
-          <span class="t">🏢 8인 비서실</span>
-          <span class="s" id="officeSub">피클 3석 · AI 5석 · 책상을 누르면 그 사람 활동만 모아 봐요</span>
+          <span class="t">🏢 10인 비서실</span>
+          <span class="s" id="officeSub">피클 3석 · AI 5석 · 뮤즈 2석 · 책상을 누르면 그 사람 활동만 모아 봐요</span>
           <span class="grow"></span>
           <button class="mini" id="collapse" type="button" aria-expanded="true">접기</button>
         </div>
@@ -546,6 +557,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
               <section class="zone" data-team="ai" aria-label="AI 팀">
                 <div class="zone-head"><span class="zt">AI 팀</span><span class="zs" id="sumAi">—</span></div>
                 <div class="seats" data-team="ai"></div>
+              </section>
+              <section class="zone" data-team="muse" aria-label="뮤즈 팀">
+                <div class="zone-head"><span class="zt">뮤즈 팀</span><span class="zs" id="sumMuse">—</span></div>
+                <div class="seats" data-team="muse"></div>
               </section>
             </div>
           </div>
@@ -572,6 +587,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
           <button class="chip" type="button" data-name="제미나이">@제미나이</button>
           <button class="chip" type="button" data-name="코덱스">@코덱스</button>
           <button class="chip" type="button" data-name="GPT">@GPT</button>
+          <button class="chip" type="button" data-name="가을이">@가을이</button>
+          <button class="chip" type="button" data-name="여름이">@여름이</button>
         </div>
         <form class="composer" id="form">
           <div class="attach-previews" id="attachPreviews" hidden></div>
@@ -588,7 +605,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
     <section class="tab-panel panel-usage" id="panel-usage" role="tabpanel" aria-labelledby="tab-usage" hidden>
       <div class="uhead">
         <h2>📊 남은 사용량</h2>
-        <p>피클 3인=일일 크레딧 · GPT·코덱스=주간 · 클로드·제미나이=5시간·주간 · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요.</p>
+        <p>피클 3인=일일 크레딧 · GPT·코덱스=주간 · 클로드·제미나이=5시간·주간 · 뮤즈 2인=잔여(매일 오전 9시 KST 초기화) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 단, 뮤즈 2인은 아직 보고 전이면 100%로 보여요.</p>
       </div>
 
       <div class="ugroup">
@@ -601,6 +618,11 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
         <div class="ugrid" id="usageAi"></div>
       </div>
 
+      <div class="ugroup">
+        <div class="ugroup-head"><span class="zt muse">뮤즈 팀</span><span class="ugsub" id="usageMuseSub">잔여 · 초기화 매일 오전 9시(KST)</span></div>
+        <div class="ugrid" id="usageMuse"></div>
+      </div>
+
       <div class="ugroup" id="usageFreeGroup">
         <div class="ugroup-head"><span class="zt free">무료 사용권</span><span class="ugsub" id="usageFreeSub">Groq 무료 티어</span></div>
         <div class="ugrid" id="usageFree"></div>
@@ -611,7 +633,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
         GPT·코덱스 <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>),
         클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)도 같은 계정이라 같은 값을 함께 보여 줘요(중복 합산 없음),
         제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
-        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요.
+        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>) <code>remaining_pct</code>·<code>session_pct</code>·<code>weekly_pct</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요. 뮤즈 2인은 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화).
       </p>
     </section>
   </main>
@@ -657,7 +679,9 @@ const TEAM = [
   { key: "claude_blog", team: "ai", name: "클로드 블로그", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "블로그 · SEO · 콘텐츠" },
   { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "리서치 · 이미지 · 초안" },
   { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "코드 · 자동화 · 테스트" },
-  { key: "gpt", team: "ai", name: "GPT", alias: [], plate: "gpt-4o-mini", color: "#1f7a62", role: "기획 · 아이디어 · 검수" }
+  { key: "gpt", team: "ai", name: "GPT", alias: [], plate: "gpt-4o-mini", color: "#1f7a62", role: "기획 · 아이디어 · 검수" },
+  { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "개인 비서 · 일정 · 메일 · 정리" },
+  { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "개인 비서 · 리서치 · 초안 · 검수" }
 ];
 const KEYS = TEAM.map((t) => t.key);
 const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
@@ -666,8 +690,10 @@ const NAME_TO_KEY = {
   "클로드": "claude", "클로드 비서실장": "claude", "비서실장": "claude",
   "클로드 블로그": "claude_blog", "블로그": "claude_blog", "claude_blog": "claude_blog", "클로드블로그": "claude_blog",
   "제미나이": "gemini", "코덱스": "codex", "지피티": "gpt", "GPT": "gpt", "gpt": "gpt",
+  "가을이": "gaeuli", "가을": "gaeuli", "gaeuli": "gaeuli", "gaeul": "gaeuli",
+  "여름이": "yeoreumi", "여름": "yeoreumi", "yeoreumi": "yeoreumi", "yeoreum": "yeoreumi",
   "yeolmaedal": "yeolmaedal", "gyeouri": "gyeouri", "gyeoul": "gyeouri",
-  "macmorning": "macmorning", "mcmorning": "macmorning", "codex": "codex", "서준": "user"
+  "macmorning": "macmorning", "mcmorning": "macmorning", "codex": "codex", "gaeuli": "gaeuli", "yeoreumi": "yeoreumi", "서준": "user"
 };
 /* 비서실 현황판 상태(지시서 7번) — 검증된 실제 상태만 표시한다.
    online  실제 응답 검증 완료 / working 실제 작업 수행 중 / idle 연결 정상·작업 대기
@@ -846,6 +872,47 @@ const ART = {
       <ellipse cx="82" cy="75" rx="5.6" ry="3.6" fill="#e88a6a" opacity=".4"/>
       <path d="M55 77q5 5 10 0" stroke="#173c33" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     </g>
+  </svg>`,
+  gaeuli: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
+    <ellipse cx="60" cy="111" rx="26" ry="4" fill="#6a2a4e" opacity=".10"/>
+    <g class="bob">
+      <path d="M60 34c0-9 1-14 3-18" stroke="#7fb069" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <path d="M63 18c6-7 15-4 15 3-8 4-13 2-15-3z" fill="#7fb069"/>
+      <circle cx="60" cy="66" r="34" fill="#b85c8a"/>
+      <circle cx="60" cy="66" r="34" fill="none" stroke="#a84e7e" stroke-width="2.4"/>
+      <ellipse cx="47" cy="50" rx="11" ry="7" fill="#fff" opacity=".28"/>
+      <g class="eyes">
+        <ellipse cx="49" cy="66" rx="4.2" ry="5.4" fill="#3b2333"/>
+        <ellipse cx="71" cy="66" rx="4.2" ry="5.4" fill="#3b2333"/>
+        <circle cx="50.4" cy="64.2" r="1.5" fill="#fff"/>
+        <circle cx="72.4" cy="64.2" r="1.5" fill="#fff"/>
+      </g>
+      <ellipse cx="37" cy="78" rx="6" ry="3.8" fill="#f0a0b8" opacity=".55"/>
+      <ellipse cx="83" cy="78" rx="6" ry="3.8" fill="#f0a0b8" opacity=".55"/>
+      <path d="M55 79q5 5 10 0" stroke="#3b2333" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    </g>
+  </svg>`,
+  yeoreumi: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
+    <ellipse cx="60" cy="111" rx="26" ry="4" fill="#7a5a00" opacity=".10"/>
+    <g class="bob">
+      <circle cx="60" cy="15" r="8" fill="none" stroke="#e8b13c" stroke-width="3.4"/>
+      <circle cx="60" cy="15" r="2.6" fill="#e8b13c"/>
+      <rect x="33" y="26" width="54" height="85" rx="24" fill="#e8b13c"/>
+      <rect x="33" y="26" width="54" height="85" rx="24" fill="none" stroke="#c98a12" stroke-width="2.4"/>
+      <ellipse cx="45" cy="50" rx="8" ry="13" fill="#fff" opacity=".3"/>
+      <circle cx="44" cy="90" r="2.1" fill="#a67c00" opacity=".4"/>
+      <circle cx="78" cy="78" r="2.1" fill="#a67c00" opacity=".4"/>
+      <path d="M39 93h42" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".6"/>
+      <g class="eyes">
+        <ellipse cx="49" cy="63" rx="4" ry="5.2" fill="#4a3500"/>
+        <ellipse cx="71" cy="63" rx="4" ry="5.2" fill="#4a3500"/>
+        <circle cx="50.4" cy="61.3" r="1.4" fill="#fff"/>
+        <circle cx="72.4" cy="61.3" r="1.4" fill="#fff"/>
+      </g>
+      <ellipse cx="38" cy="75" rx="5.6" ry="3.6" fill="#e88a6a" opacity=".4"/>
+      <ellipse cx="82" cy="75" rx="5.6" ry="3.6" fill="#e88a6a" opacity=".4"/>
+      <path d="M55 77q5 5 10 0" stroke="#4a3500" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    </g>
   </svg>`
 };
 /* 클로드 블로그(claude_blog) 좌석의 캐릭터는 클로드 비서실장과 같은 그림을 쓴다 */
@@ -861,9 +928,9 @@ const feedSigs = new Map();  // 메시지 key → 내용 지문
 let feedKeys = "";           // 목록 구조(순서·구성) 지문
 const liveEl = $("#live"), liveTxt = $("#liveTxt"), live2 = $("#live2");
 const officePanel = $("#officePanel"), collapseBtn = $("#collapse"), toastEl = $("#toast");
-const sumPickle = $("#sumPickle"), sumAi = $("#sumAi");
+const sumPickle = $("#sumPickle"), sumAi = $("#sumAi"), sumMuse = $("#sumMuse");
 const filtEl = $("#filt"), filtName = $("#filtName"), filtClear = $("#filtClear");
-const usageEls = { pickle: $("#usagePickle"), ai: $("#usageAi"), free: $("#usageFree") };
+const usageEls = { pickle: $("#usagePickle"), ai: $("#usageAi"), muse: $("#usageMuse"), free: $("#usageFree") };
 const formEl = $("#form"), inputEl = $("#input"), sendBtn = $("#send"), chipsEl = $("#chips");
 
 /* ---------- state ---------- */
@@ -988,7 +1055,7 @@ function stateFromNode(st) {
 function renderStatus(val) {
   val = val || {};
   lastStatusVal = val;
-  const counts = { pickle: { on: 0, n: 0 }, ai: { on: 0, n: 0 } };
+  const counts = { pickle: { on: 0, n: 0 }, ai: { on: 0, n: 0 }, muse: { on: 0, n: 0 } };
   TEAM.forEach((t) => {
     const st = pickNode(val, [t.key].concat(t.alias), "updatedAt");
     const seat = document.querySelector('.seat[data-key="' + t.key + '"]');
@@ -1014,7 +1081,8 @@ function renderStatus(val) {
   });
   sumPickle.textContent = counts.pickle.on + "/" + counts.pickle.n + " 온라인";
   sumAi.textContent = counts.ai.on + "/" + counts.ai.n + " 온라인";
-  sumPickle.title = sumAi.title = "온라인 = 응답 검증 완료 · 작업 중 · 대기 중(연결 정상). 한도 소진·차단·확인 전은 빠집니다.";
+  sumMuse.textContent = counts.muse.on + "/" + counts.muse.n + " 온라인";
+  sumPickle.title = sumAi.title = sumMuse.title = "온라인 = 응답 검증 완료 · 작업 중 · 대기 중(연결 정상). 한도 소진·차단·확인 전은 빠집니다.";
   if (lastUsageVal) renderUsage(lastUsageVal);
 }
 
@@ -1047,13 +1115,14 @@ function senderTag(m) {
   const k = senderKey(m);
   if (k === "user") return { cls: "user", txt: "서준" };
   if (M[k] && M[k].team === "ai") return { cls: "ai", txt: "AI" };
+  if (M[k] && M[k].team === "muse") return { cls: "muse", txt: "뮤즈" };
   if (M[k]) return { cls: "", txt: "피클" };
   return { cls: "", txt: "기타" };
 }
 
 /* 멘션 이름 — 긴 별칭을 앞에 둔다('클로드'가 '클로드 블로그'를 먼저 잡아먹지 않게).
    맥모닝 브리지 명세(2026-12-01) 목록에 '클로드 비서실장' 띄어쓰기형만 보태 쓴다. */
-const MENTION_RE = /@(클로드\s?비서실장|클로드\s?블로그|claude_blog|열매달|겨울이|맥모닝|클로드|비서실장|블로그|제미나이|코덱스|지피티|GPT|전체)/g;
+const MENTION_RE = /@(클로드\s?비서실장|클로드\s?블로그|claude_blog|열매달|겨울이|맥모닝|클로드|비서실장|블로그|제미나이|코덱스|지피티|GPT|가을이|여름이|전체)/g;
 /* 짧은 별칭이나 붙여 쓴 이름도 두 이름으로 모아 준다 */
 const MENTION_CANON = {
   "클로드비서실장": "클로드 비서실장", "비서실장": "클로드 비서실장",
@@ -1264,7 +1333,7 @@ function toggleFilter(key) {
     s.setAttribute("aria-pressed", s.dataset.key === key ? "true" : "false");
   });
   if (key && M[key]) {
-    filtName.textContent = (M[key].team === "ai" ? "AI · " : "") + M[key].name;
+    filtName.textContent = (M[key].team === "ai" ? "AI · " : M[key].team === "muse" ? "뮤즈 · " : "") + M[key].name;
     filtEl.hidden = false;
   } else {
     filtEl.hidden = true;
@@ -1762,6 +1831,24 @@ function genericUsage(u, meta) {
   });
 }
 
+/* 뮤즈 2인: 잔여 % 한 줄. 아직 /usage 보고 전이면 100%로 보여 주고, 매일 오전 9시(KST)에 초기화돼요. */
+function museUsage(u, meta) {
+  const pct = pctOf(firstVal(u.remaining_pct, u.session_pct, u.weekly_pct));
+  const shown = pct === null ? 100 : pct;
+  const metrics = [{ value: shown + "%", pct: shown, label: pct === null ? "잔여(보고 전 100%)" : "잔여" }];
+  const session = pctOf(u.session_pct);
+  const weekly = pctOf(u.weekly_pct);
+  if (session !== null) metrics.push({ value: session + "%", pct: session, label: "5시간" });
+  if (weekly !== null) metrics.push({ value: weekly + "%", pct: weekly, label: "주간" });
+  return Object.assign({}, meta, {
+    kind: "muse",
+    metrics,
+    chips: u.example ? [{ label: "예시", cls: "ev" }] : [],
+    note: "⏳ 매일 오전 9시(KST) 초기화",
+    tip: ["뮤즈 잔여 · 초기화 매일 오전 9시(KST)", strOf(u.session_label), strOf(u.weekly_label), meta.source].filter(Boolean).join(" · ")
+  });
+}
+
 function mergeNode(a, b) {
   const out = Object.assign({}, b && typeof b === "object" ? b : {}, a && typeof a === "object" ? a : {});
   return out;
@@ -1787,7 +1874,7 @@ function fillUsage() {
   const statusVal = lastStatusVal || {};
   const freeTier = val.free_tier && typeof val.free_tier === "object" ? val.free_tier : {};
 
-  ["pickle", "ai"].forEach((team) => {
+  ["pickle", "ai", "muse"].forEach((team) => {
     const box = usageEls[team];
     if (!box) return;
     box.textContent = "";
@@ -1818,6 +1905,7 @@ function fillUsage() {
       }
       else if (t.key === "gemini") spec = sessionWeeklyUsage(u, meta, true);
       else if (t.key === "gpt" || t.key === "codex") spec = weeklyUsage(u, meta);
+      else if (t.team === "muse") spec = museUsage(u, meta);
       else spec = pickleUsage(u, meta);
       box.append(buildUsageCard(spec));
     });
