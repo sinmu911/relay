@@ -6,7 +6,7 @@
 <title>피클 합동 비서실</title>
 <meta name="theme-color" content="#f4efe7">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 비서실장 · 클로드 블로그 · 제미나이 · 코덱스 · GPT · 가을이 · 여름이가 함께 일하는 서준님의 10인 합동 비서실 현황판">
+<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 비서실장 · 클로드 블로그 · 제미나이 · 코덱스 · GPT · 가을이 · 여름이 · 열하루가 함께 일하는 서준님의 11인 합동 비서실 현황판">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8a4e3'/%3E%3Ccircle cx='24' cy='30' r='4.2' fill='%233b3552'/%3E%3Ccircle cx='40' cy='30' r='4.2' fill='%233b3552'/%3E%3Cpath d='M26 42q6 6 12 0' stroke='%233b3552' stroke-width='3.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -249,6 +249,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-key="gpt"] .mug{background:#e8f7f2;border-color:#c3e9dd}
 .seat[data-key="gaeuli"] .mug{background:#fbe9f2;border-color:#e8c0d4}
 .seat[data-key="yeoreumi"] .mug{background:#fdf3d6;border-color:#eed9a0}
+.seat[data-key="yeolharu"] .mug{background:#e8f6e9;border-color:#c2e5c5}
 .seat .plate{display:block;margin-top:3px;font-size:9px;color:var(--muted);letter-spacing:.01em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .seat[data-key="yeolmaedal"] .meta b{color:#6a53a8}
@@ -264,6 +265,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-key="gpt"] .meta b{color:#1f7a62}
 .seat[data-key="gaeuli"] .meta b{color:#8a3a68}
 .seat[data-key="yeoreumi"] .meta b{color:#8a6d00}
+.seat[data-key="yeolharu"] .meta b{color:#247a30}
 
 /* ---------- activity feed ---------- */
 .feed{position:relative;min-height:0;flex:1 1 auto}
@@ -325,6 +327,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .chip[data-name="GPT"]{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
 .chip[data-name="가을이"]{background:#fbe9f2;border-color:#f2c9dd;color:#8a3a68}
 .chip[data-name="여름이"]{background:#fdf6dd;border-color:#f0dfa0;color:#8a6d00}
+.chip[data-name="열하루"]{background:#e8f6e9;border-color:#c2e5c5;color:#247a30}
 .composer{flex:0 0 auto;border-top:1px solid var(--line2);background:var(--card);
   padding:9px 10px calc(10px + env(safe-area-inset-bottom))}
 .row{display:flex;gap:8px;align-items:flex-end}
@@ -516,7 +519,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true">🏢</span>
-      <div><b>피클 합동 비서실</b><small>서준님 전용 · 10인 현황판</small></div>
+      <div><b>피클 합동 비서실</b><small>서준님 전용 · 11인 현황판</small></div>
     </div>
     <span class="grow"></span>
     <span class="live" id="live" data-on=""><i></i><span id="liveTxt">연결 중</span></span>
@@ -534,8 +537,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
     <section class="tab-panel panel-office" id="panel-office" role="tabpanel" aria-labelledby="tab-office">
       <section class="card office" id="officePanel" aria-label="비서실 현황">
         <div class="office-head">
-          <span class="t">🏢 10인 비서실</span>
-          <span class="s" id="officeSub">피클 3석 · AI 5석 · 뮤즈 2석 · 책상을 누르면 그 사람 활동만 모아 봐요</span>
+          <span class="t">🏢 11인 비서실</span>
+          <span class="s" id="officeSub">피클 3석 · AI 5석 · 뮤즈 3석 · 책상을 누르면 그 사람 활동만 모아 봐요</span>
           <span class="grow"></span>
           <button class="mini" id="collapse" type="button" aria-expanded="true">접기</button>
         </div>
@@ -589,6 +592,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
           <button class="chip" type="button" data-name="GPT">@GPT</button>
           <button class="chip" type="button" data-name="가을이">@가을이</button>
           <button class="chip" type="button" data-name="여름이">@여름이</button>
+          <button class="chip" type="button" data-name="열하루">@열하루</button>
         </div>
         <form class="composer" id="form">
           <div class="attach-previews" id="attachPreviews" hidden></div>
@@ -605,7 +609,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
     <section class="tab-panel panel-usage" id="panel-usage" role="tabpanel" aria-labelledby="tab-usage" hidden>
       <div class="uhead">
         <h2>📊 남은 사용량</h2>
-        <p>피클 3인=일일 크레딧 · GPT·코덱스=주간 · 클로드·제미나이=5시간·주간 · 뮤즈 2인=잔여(매일 오전 9시 KST 초기화) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 단, 뮤즈 2인은 아직 보고 전이면 100%로 보여요.</p>
+        <p>피클 3인=일일 크레딧 · GPT·코덱스=주간 · 클로드·제미나이=5시간·주간 · 뮤즈 3인=잔여(매일 오전 9시 KST 초기화) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 단, 뮤즈 3인은 아직 보고 전이면 100%로 보여요.</p>
       </div>
 
       <div class="ugroup">
@@ -633,7 +637,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
         GPT·코덱스 <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>),
         클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)도 같은 계정이라 같은 값을 함께 보여 줘요(중복 합산 없음),
         제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
-        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>) <code>remaining_pct</code>·<code>session_pct</code>·<code>weekly_pct</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요. 뮤즈 2인은 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화).
+        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>) <code>remaining_pct</code>·<code>session_pct</code>·<code>weekly_pct</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요. 뮤즈 3인은 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화).
       </p>
     </section>
   </main>
@@ -681,7 +685,8 @@ const TEAM = [
   { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "코드 · 자동화 · 테스트" },
   { key: "gpt", team: "ai", name: "GPT", alias: [], plate: "gpt-4o-mini", color: "#1f7a62", role: "기획 · 아이디어 · 검수" },
   { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "개인 비서 · 일정 · 메일 · 정리" },
-  { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "개인 비서 · 리서치 · 초안 · 검수" }
+  { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "개인 비서 · 리서치 · 초안 · 검수" },
+  { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "개인 비서 · 알림 · 메모 · 일정" }
 ];
 const KEYS = TEAM.map((t) => t.key);
 const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
@@ -692,8 +697,9 @@ const NAME_TO_KEY = {
   "제미나이": "gemini", "코덱스": "codex", "지피티": "gpt", "GPT": "gpt", "gpt": "gpt",
   "가을이": "gaeuli", "가을": "gaeuli", "gaeuli": "gaeuli", "gaeul": "gaeuli",
   "여름이": "yeoreumi", "여름": "yeoreumi", "yeoreumi": "yeoreumi", "yeoreum": "yeoreumi",
+  "열하루": "yeolharu", "yeolharu": "yeolharu", "haru": "yeolharu",
   "yeolmaedal": "yeolmaedal", "gyeouri": "gyeouri", "gyeoul": "gyeouri",
-  "macmorning": "macmorning", "mcmorning": "macmorning", "codex": "codex", "gaeuli": "gaeuli", "yeoreumi": "yeoreumi", "서준": "user"
+  "macmorning": "macmorning", "mcmorning": "macmorning", "codex": "codex", "gaeuli": "gaeuli", "yeoreumi": "yeoreumi", "yeolharu": "yeolharu", "서준": "user"
 };
 /* 비서실 현황판 상태(지시서 7번) — 검증된 실제 상태만 표시한다.
    online  실제 응답 검증 완료 / working 실제 작업 수행 중 / idle 연결 정상·작업 대기
@@ -913,6 +919,26 @@ const ART = {
       <ellipse cx="82" cy="75" rx="5.6" ry="3.6" fill="#e88a6a" opacity=".4"/>
       <path d="M55 77q5 5 10 0" stroke="#4a3500" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     </g>
+  </svg>`,
+  yeolharu: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
+    <ellipse cx="60" cy="111" rx="26" ry="4" fill="#1e5a26" opacity=".10"/>
+    <g class="bob">
+      <path d="M60 34c0-9 1-14 3-18" stroke="#7fbf6a" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <path d="M63 18c6-7 15-4 15 3-8 4-13 2-15-3z" fill="#7fbf6a"/>
+      <circle cx="60" cy="66" r="34" fill="#3a9e4a"/>
+      <circle cx="60" cy="66" r="34" fill="none" stroke="#2e8b3d" stroke-width="2.4"/>
+      <ellipse cx="47" cy="50" rx="11" ry="7" fill="#fff" opacity=".28"/>
+      <path d="M60 44l5 8h-10z" fill="#fff" opacity=".35"/>
+      <g class="eyes">
+        <ellipse cx="49" cy="66" rx="4.2" ry="5.4" fill="#17351c"/>
+        <ellipse cx="71" cy="66" rx="4.2" ry="5.4" fill="#17351c"/>
+        <circle cx="50.4" cy="64.2" r="1.5" fill="#fff"/>
+        <circle cx="72.4" cy="64.2" r="1.5" fill="#fff"/>
+      </g>
+      <ellipse cx="37" cy="78" rx="6" ry="3.8" fill="#f0a0b8" opacity=".55"/>
+      <ellipse cx="83" cy="78" rx="6" ry="3.8" fill="#f0a0b8" opacity=".55"/>
+      <path d="M55 79q5 5 10 0" stroke="#17351c" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    </g>
   </svg>`
 };
 /* 클로드 블로그(claude_blog) 좌석의 캐릭터는 클로드 비서실장과 같은 그림을 쓴다 */
@@ -1122,7 +1148,7 @@ function senderTag(m) {
 
 /* 멘션 이름 — 긴 별칭을 앞에 둔다('클로드'가 '클로드 블로그'를 먼저 잡아먹지 않게).
    맥모닝 브리지 명세(2026-12-01) 목록에 '클로드 비서실장' 띄어쓰기형만 보태 쓴다. */
-const MENTION_RE = /@(클로드\s?비서실장|클로드\s?블로그|claude_blog|열매달|겨울이|맥모닝|클로드|비서실장|블로그|제미나이|코덱스|지피티|GPT|가을이|여름이|전체)/g;
+const MENTION_RE = /@(클로드\s?비서실장|클로드\s?블로그|claude_blog|열매달|겨울이|맥모닝|클로드|비서실장|블로그|제미나이|코덱스|지피티|GPT|가을이|여름이|열하루|전체)/g;
 /* 짧은 별칭이나 붙여 쓴 이름도 두 이름으로 모아 준다 */
 const MENTION_CANON = {
   "클로드비서실장": "클로드 비서실장", "비서실장": "클로드 비서실장",
@@ -1831,7 +1857,7 @@ function genericUsage(u, meta) {
   });
 }
 
-/* 뮤즈 2인: 잔여 % 한 줄. 아직 /usage 보고 전이면 100%로 보여 주고, 매일 오전 9시(KST)에 초기화돼요. */
+/* 뮤즈 3인: 잔여 % 한 줄. 아직 /usage 보고 전이면 100%로 보여 주고, 매일 오전 9시(KST)에 초기화돼요. */
 function museUsage(u, meta) {
   const pct = pctOf(firstVal(u.remaining_pct, u.session_pct, u.weekly_pct));
   const shown = pct === null ? 100 : pct;
