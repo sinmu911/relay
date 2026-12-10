@@ -6,7 +6,7 @@
 <title>피클 합동 비서실</title>
 <meta name="theme-color" content="#f4efe7">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 비서실장 · 클로드 블로그 · 제미나이 · 코덱스 · GPT · 가을이 · 여름이 · 열하루가 함께 일하는 서준님의 11인 합동 비서실 현황판">
+<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 · 제미나이 · 코덱스 · 가을이 · 여름이 · 열하루가 함께 일하는 서준님의 9인 합동 비서실 현황판">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8a4e3'/%3E%3Ccircle cx='24' cy='30' r='4.2' fill='%233b3552'/%3E%3Ccircle cx='40' cy='30' r='4.2' fill='%233b3552'/%3E%3Cpath d='M26 42q6 6 12 0' stroke='%233b3552' stroke-width='3.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -59,8 +59,9 @@ button{font:inherit;color:inherit}
 .lock-card.shake{animation:shake .32s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .lock-art{display:grid;justify-items:center;margin:-6px 0 12px}
-.la-row{display:flex;align-items:flex-end;justify-content:center;gap:0;max-width:250px}
-.la-row .c{width:clamp(26px,7vw,34px);height:auto;display:block}
+/* 잠금 화면 아트: 9인(피클 3 · AI 3 · 뮤즈 3)이 한 줄에 들어오게 폭을 맞춘다 */
+.la-row{display:flex;align-items:flex-end;justify-content:center;gap:0;max-width:280px}
+.la-row .c{width:clamp(24px,7vw,31px);height:auto;display:block}
 .la-row .c svg{width:100%;height:100%;display:block}
 .la-desk{display:block;width:78%;height:13px;margin-top:-4px;border-radius:5px;
   background:linear-gradient(var(--wood1),var(--wood2));box-shadow:0 3px 0 var(--wood3),0 8px 14px rgba(120,90,60,.14)}
@@ -131,14 +132,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .office.collapsed .room{display:none}
 .office.collapsed{align-self:start;flex:0 0 auto}
 
-.room{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+.room{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;
   background:linear-gradient(#fdf8f0,#f7ecdd)}
 .wall{position:relative;flex:0 0 auto;height:clamp(96px,15vh,150px);background:
   repeating-linear-gradient(90deg,rgba(120,90,60,.035) 0 1px,transparent 1px 26px),
   radial-gradient(70% 60% at 78% 0%,rgba(244,178,122,.16),transparent 70%),
   linear-gradient(#fdf9f3,#f6ecdf)}
 .wall::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:#efdfc9;box-shadow:inset 0 1px 0 #fff}
-.floor{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;
+.floor{position:relative;flex:1 0 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;
   padding:12px 10px;background:linear-gradient(#e9d3b6,#dcc0a0);
   box-shadow:inset 0 6px 10px -6px rgba(120,90,60,.35)}
 .floor::after{content:"";position:absolute;inset:0;z-index:0;opacity:.4;pointer-events:none;
@@ -187,7 +188,13 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .plant .p3{transform:translateX(-50%) rotate(26deg);background:#7fb283}
 
 /* ---------- zones ---------- */
-.zones{position:relative;z-index:2;display:flex;flex-direction:column;gap:14px;align-items:stretch;min-height:0;width:100%}
+/* 9인 3·3·3 구조: 넓은 화면은 피클·AI·뮤즈를 3열로 나란히(대칭),
+   좁은 화면(@media 900px)은 피클 → AI → 뮤즈 순으로 한 줄씩 다시 쌓는다. */
+.zones{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px 12px;align-items:end;min-height:0;width:100%}
+.zone[data-team="pickle"]{grid-column:1;grid-row:1}
+.zone[data-team="ai"]{grid-column:2;grid-row:1}
+.zone[data-team="muse"]{grid-column:3;grid-row:1}
 .zone{min-width:0;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:0 2px}
 .zone-head{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 0 4px}
 .zone-head .zt{font-size:10px;font-weight:800;letter-spacing:.01em;border-radius:999px;padding:1px 9px;white-space:nowrap}
@@ -196,10 +203,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .zone[data-team="muse"] .zt{background:#fbe9f2;color:#8a3a68;border:1px solid #f2c9dd}
 .zone-head .zs{font-size:9.5px;color:#8a7660;white-space:nowrap;font-variant-numeric:tabular-nums}
 
-.seats{display:flex;align-items:flex-end;gap:0;min-width:0}
+.seats{display:flex;align-items:flex-end;justify-content:center;gap:0;min-width:0}
 .seat{flex:1 1 0;max-width:234px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;
   background:transparent;border:0;border-radius:13px;padding:4px 0 3px;cursor:pointer;
-  transition:background .18s,box-shadow .18s,transform .18s;text-align:center}
+  transition:background .18s,box-shadow .18s,transform .18s,opacity .18s;text-align:center}
 .seat:hover{background:rgba(255,255,255,.58)}
 .seat:active{transform:scale(.99)}
 .seat[aria-pressed="true"]{background:rgba(255,255,255,.86);box-shadow:0 0 0 2px var(--lilac) inset,0 4px 10px rgba(120,90,60,.1)}
@@ -214,6 +221,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-state="standby"] .dot,.seat[data-state="offline"] .dot,.seat[data-state="unknown"] .dot{background:#c8c3cf;box-shadow:0 0 0 2px rgba(140,132,150,.10)}
 .seat[data-state="limit"] .dot{background:#d9822b;box-shadow:0 0 0 2px rgba(217,130,43,.18)}
 .seat[data-state="blocked"] .dot{background:#cc5a5a;box-shadow:0 0 0 2px rgba(204,90,90,.18)}
+/* 상태 시인성: 일하는 자리는 은은하게 들뜨고, 연결이 끊긴(미연동) 자리는 살짝 흐려진다 */
+.seat[data-state="working"]:not([aria-pressed="true"]){
+  background:radial-gradient(120% 96% at 50% 100%,rgba(224,172,28,.20),rgba(255,255,255,.70) 74%);
+  box-shadow:inset 0 0 0 1.5px rgba(224,172,28,.36),0 6px 16px rgba(224,172,28,.13)}
+.seat[data-state="working"]:not([aria-pressed="true"]):hover{
+  background:radial-gradient(120% 96% at 50% 100%,rgba(224,172,28,.24),rgba(255,255,255,.88) 74%)}
+.seat:not([aria-pressed="true"]):is([data-state="offline"],[data-state="standby"],[data-state="unknown"]){opacity:.58}
+.seat:not([aria-pressed="true"]):is([data-state="offline"],[data-state="standby"],[data-state="unknown"]):hover{opacity:.9}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .seat .state{font-size:10px;line-height:1.2;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .seat .task{margin:2px 0 0;font-size:10.5px;line-height:1.32;color:var(--ink2);max-width:100%;
@@ -243,10 +258,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-key="gyeouri"] .mug{background:#e9f6fb;border-color:#c6e6f2}
 .seat[data-key="macmorning"] .mug{background:#fdf1e4;border-color:#e8c9a6}
 .seat[data-key="claude"] .mug{background:#fbeee7;border-color:#eecbb9}
-.seat[data-key="claude_blog"] .mug{background:#fbeee7;border-color:#eecbb9}
 .seat[data-key="gemini"] .mug{background:#eef0fd;border-color:#d3d8f6}
 .seat[data-key="codex"] .mug{background:#eef0f3;border-color:#d7dbe2}
-.seat[data-key="gpt"] .mug{background:#e8f7f2;border-color:#c3e9dd}
 .seat[data-key="gaeuli"] .mug{background:#fbe9f2;border-color:#e8c0d4}
 .seat[data-key="yeoreumi"] .mug{background:#fdf3d6;border-color:#eed9a0}
 .seat[data-key="yeolharu"] .mug{background:#e8f6e9;border-color:#c2e5c5}
@@ -256,13 +269,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .seat[data-key="gyeouri"] .meta b{color:#2f86a6}
 .seat[data-key="macmorning"] .meta b{color:#b06f2e}
 .seat[data-key="claude"] .meta b{color:#b9623f}
-.seat[data-key="claude_blog"] .meta b{color:#b9623f}
-/* 이름이 두 단어(클로드 비서실장 / 클로드 블로그)라 좁은 화면에서 잘리지 않게 단어 단위로 줄바꿈 */
-.seat[data-key="claude"] .meta,.seat[data-key="claude_blog"] .meta{white-space:normal}
-.seat[data-key="claude"] .meta b,.seat[data-key="claude_blog"] .meta b{flex:1 1 auto;min-width:0;white-space:normal;word-break:keep-all;line-height:1.15;text-align:center}
 .seat[data-key="gemini"] .meta b{color:#5a68c9}
 .seat[data-key="codex"] .meta b{color:#5b6472}
-.seat[data-key="gpt"] .meta b{color:#1f7a62}
 .seat[data-key="gaeuli"] .meta b{color:#8a3a68}
 .seat[data-key="yeoreumi"] .meta b{color:#8a6d00}
 .seat[data-key="yeolharu"] .meta b{color:#247a30}
@@ -293,6 +301,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .f-who .tag.ai{background:var(--mint-l);color:#1f7a62;border-color:var(--mint-b)}
 .f-who .tag.muse{background:#fbe9f2;color:#8a3a68;border-color:#f2c9dd}
 .f-who .tag.user{background:#efece9;color:#6c6473;border-color:#e2ddd7}
+/* 클로드·코덱스 한 자리 안의 두 세션(블로그·GPT) 구분용 작은 꼬리표 */
+.f-who .tag.sess{background:var(--coral-l);color:#b9623f;border-color:var(--coral-b)}
 .f-who time{font-variant-numeric:tabular-nums}
 .f-who .f-live{font-size:9px;font-weight:800;color:#8a7660;background:#f6f1e9;border:1px solid var(--line);
   border-radius:999px;padding:0 6px;line-height:1.5;animation:pulse 1.4s infinite}
@@ -320,11 +330,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .chip[data-name="열매달"]{background:var(--lilac-l);border-color:var(--lilac-b);color:#6a53a8}
 .chip[data-name="겨울이"]{background:var(--sky-l);border-color:var(--sky-b);color:#2f86a6}
 .chip[data-name="맥모닝"]{background:var(--apricot-l);border-color:var(--apricot-b);color:#b06f2e}
-.chip[data-name="클로드 비서실장"]{background:var(--coral-l);border-color:var(--coral-b);color:#b9623f}
-.chip[data-name="클로드 블로그"]{background:var(--coral-l);border-color:var(--coral-b);color:#b9623f}
+.chip[data-name="클로드"]{background:var(--coral-l);border-color:var(--coral-b);color:#b9623f}
 .chip[data-name="제미나이"]{background:var(--indigo-l);border-color:var(--indigo-b);color:#5a68c9}
 .chip[data-name="코덱스"]{background:var(--slate-l);border-color:var(--slate-b);color:#5b6472}
-.chip[data-name="GPT"]{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
 .chip[data-name="가을이"]{background:#fbe9f2;border-color:#f2c9dd;color:#8a3a68}
 .chip[data-name="여름이"]{background:#fdf6dd;border-color:#f0dfa0;color:#8a6d00}
 .chip[data-name="열하루"]{background:#e8f6e9;border-color:#c2e5c5;color:#247a30}
@@ -347,8 +355,29 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
 .uhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;padding:0 2px}
 .uhead h2{margin:0;font-size:15px;letter-spacing:-.01em}
 .uhead p{margin:0;font-size:11px;color:var(--muted);line-height:1.55}
+/* 상단 요약 바: 소진 임박·작업 중·미보고를 한 줄로 */
+.usum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--line);
+  border-radius:13px;background:linear-gradient(180deg,#fffdfa,#faf5ec);box-shadow:0 4px 12px rgba(84,64,44,.05)}
+.usum .sp{font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.04em;margin-right:2px}
+.usum .pill{display:inline-flex;align-items:baseline;gap:4px;max-width:100%;overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis;font-size:10.5px;line-height:1.9;border-radius:999px;padding:0 9px;
+  border:1px solid var(--line);background:#fff;color:var(--ink2)}
+.usum .pill b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.usum .pill.warn{background:#fdeceb;border-color:#f6cfcb;color:#a8392f}
+.usum .pill.warn b{color:#8f2a22}
+.usum .pill.ok{background:#e9f7f1;border-color:#c9e8dc;color:#1f7a62}
+.usum .pill.ok b{color:#17624e}
+.usum .pill.info{background:#f3f0fb;border-color:#e2d9f6;color:#5f4f92}
+.usum .pill.info b{color:#4a3b7e}
+.usum .pill.list{background:#fbf6ee;border-color:var(--line);color:#7a6a52;font-weight:600}
+.usum .pill.mute{background:#f6f3ee;border-color:#ece6dc;color:#8b8494}
 .ugroup{display:flex;flex-direction:column;gap:5px}
-.ugroup-head{display:flex;align-items:center;gap:7px;padding:0 2px}
+.ugroup-head{display:flex;align-items:center;gap:7px;padding:2px 2px;width:100%;background:none;border:0;
+  cursor:pointer;text-align:left;border-radius:9px;font:inherit;color:inherit}
+.ugroup-head:hover{background:rgba(255,255,255,.6)}
+.ugroup-head .chev{margin-left:auto;font-size:10px;color:var(--muted);transition:transform .16s;line-height:1}
+.ugroup.collapsed .chev{transform:rotate(-90deg)}
+.ugroup.collapsed .ugrid{display:none}
 .ugroup-head .zt{font-size:10px;font-weight:800;border-radius:999px;padding:1px 8px}
 .ugroup-head .zt.pickle{background:var(--lilac-l);color:#6a53a8;border:1px solid var(--lilac-b)}
 .ugroup-head .zt.ai{background:var(--mint-l);color:#1f7a62;border:1px solid var(--mint-b)}
@@ -418,7 +447,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
   .f-list{min-height:0}
   .panel-usage{overflow-y:auto;min-height:0;padding-bottom:14px}
   .seats{gap:4px}
-  .chips{padding:7px 10px 0}
+  /* 폰 폭에서는 3열이 너무 좁아 다시 한 줄씩(피클 → AI → 뮤즈) 쌓는다 */
+  .zones{grid-template-columns:minmax(0,1fr);gap:8px;align-items:stretch}
+  .zone[data-team="pickle"],.zone[data-team="ai"],.zone[data-team="muse"]{grid-column:1;grid-row:auto}
+  /* 멘션 칩은 가로 한 줄로 밀어 두고(스크롤) 채팅창을 가리지 않게 한다 */
+  .chips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:7px 10px 2px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto}
   .chip{padding:3px 9px;font-size:11px}
   .room{flex:0 0 auto}
   .floor{min-height:0;padding:10px 8px}
@@ -500,7 +536,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
   <form class="lock-card" id="lockForm" method="post" action="#" autocomplete="on">
     <div class="lock-art"><div class="la-row" id="lockArt"></div><i class="la-desk"></i></div>
     <h1>피클 합동 비서실</h1>
-    <p class="sub">피클 팀 셋 + AI 팀 다섯이 함께 있는 방</p>
+    <p class="sub">피클 팀 셋 + AI 팀 셋 + 뮤즈 팀 셋이 함께 있는 방</p>
     <!-- 화면에는 비밀번호 칸만 보이지만, 브라우저 비밀번호 관리자가 계정을 알아볼 수 있도록
          username 필드를 폼 안에 둔다. display:none/hidden이면 Chrome이 무시하므로
          화면 밖으로 밀어 두는 방식(position:-9999px + opacity:0)을 쓴다. -->
@@ -519,7 +555,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true">🏢</span>
-      <div><b>피클 합동 비서실</b><small>서준님 전용 · 11인 현황판</small></div>
+      <div><b>피클 합동 비서실</b><small>서준님 전용 · 9인 현황판</small></div>
     </div>
     <span class="grow"></span>
     <span class="live" id="live" data-on=""><i></i><span id="liveTxt">연결 중</span></span>
@@ -537,8 +573,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
     <section class="tab-panel panel-office" id="panel-office" role="tabpanel" aria-labelledby="tab-office">
       <section class="card office" id="officePanel" aria-label="비서실 현황">
         <div class="office-head">
-          <span class="t">🏢 11인 비서실</span>
-          <span class="s" id="officeSub">피클 3석 · AI 5석 · 뮤즈 3석 · 책상을 누르면 그 사람 활동만 모아 봐요</span>
+          <span class="t">🏢 9인 비서실</span>
+          <span class="s" id="officeSub">피클 3석 · AI 3석 · 뮤즈 3석 · 책상을 누르면 그 사람 활동만 모아 봐요</span>
           <span class="grow"></span>
           <button class="mini" id="collapse" type="button" aria-expanded="true">접기</button>
         </div>
@@ -585,11 +621,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
           <button class="chip" type="button" data-name="열매달">@열매달</button>
           <button class="chip" type="button" data-name="겨울이">@겨울이</button>
           <button class="chip" type="button" data-name="맥모닝">@맥모닝</button>
-          <button class="chip" type="button" data-name="클로드 비서실장">@클로드 비서실장</button>
-          <button class="chip" type="button" data-name="클로드 블로그">@클로드 블로그</button>
+          <button class="chip" type="button" data-name="클로드">@클로드</button>
           <button class="chip" type="button" data-name="제미나이">@제미나이</button>
           <button class="chip" type="button" data-name="코덱스">@코덱스</button>
-          <button class="chip" type="button" data-name="GPT">@GPT</button>
           <button class="chip" type="button" data-name="가을이">@가을이</button>
           <button class="chip" type="button" data-name="여름이">@여름이</button>
           <button class="chip" type="button" data-name="열하루">@열하루</button>
@@ -609,32 +643,42 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;width:100%;
     <section class="tab-panel panel-usage" id="panel-usage" role="tabpanel" aria-labelledby="tab-usage" hidden>
       <div class="uhead">
         <h2>📊 남은 사용량</h2>
-        <p>피클 3인=일일 크레딧 · GPT·코덱스=주간 · 클로드·제미나이=5시간·주간 · 뮤즈 3인=잔여(매일 오전 9시 KST 초기화) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 단, 뮤즈 3인은 아직 보고 전이면 100%로 보여요.</p>
+        <p>피클 3인=일일 크레딧 · 코덱스=주간(코덱스+GPT 공용) · 클로드·제미나이=5시간·주간(클로드는 비서실장+블로그 공용) · 뮤즈 3인=잔여(매일 오전 9시 KST 초기화) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 단, 뮤즈 3인은 아직 보고 전이면 100%로 보여요.</p>
       </div>
 
-      <div class="ugroup">
-        <div class="ugroup-head"><span class="zt pickle">피클 팀</span><span class="ugsub" id="usagePickleSub">일일 크레딧 · 초기화 매일 04:00</span></div>
+      <div class="usum" id="usageSummary" aria-live="polite"></div>
+
+      <div class="ugroup" data-group="pickle">
+        <button class="ugroup-head" type="button" aria-expanded="true" aria-controls="usagePickle">
+          <span class="zt pickle">피클 팀</span><span class="ugsub" id="usagePickleSub">일일 크레딧 · 초기화 매일 04:00</span><span class="chev" aria-hidden="true">▾</span>
+        </button>
         <div class="ugrid" id="usagePickle"></div>
       </div>
 
-      <div class="ugroup">
-        <div class="ugroup-head"><span class="zt ai">AI 팀</span><span class="ugsub" id="usageAiSub">5시간·주간 한도 · 클로드 둘은 같은 구독(공용)</span></div>
+      <div class="ugroup" data-group="ai">
+        <button class="ugroup-head" type="button" aria-expanded="true" aria-controls="usageAi">
+          <span class="zt ai">AI 팀</span><span class="ugsub" id="usageAiSub">5시간·주간 한도 · 클로드·코덱스는 두 세션이 한 자리(같은 한도)</span><span class="chev" aria-hidden="true">▾</span>
+        </button>
         <div class="ugrid" id="usageAi"></div>
       </div>
 
-      <div class="ugroup">
-        <div class="ugroup-head"><span class="zt muse">뮤즈 팀</span><span class="ugsub" id="usageMuseSub">잔여 · 초기화 매일 오전 9시(KST)</span></div>
+      <div class="ugroup" data-group="muse">
+        <button class="ugroup-head" type="button" aria-expanded="true" aria-controls="usageMuse">
+          <span class="zt muse">뮤즈 팀</span><span class="ugsub" id="usageMuseSub">잔여 · 초기화 매일 오전 9시(KST)</span><span class="chev" aria-hidden="true">▾</span>
+        </button>
         <div class="ugrid" id="usageMuse"></div>
       </div>
 
-      <div class="ugroup" id="usageFreeGroup">
-        <div class="ugroup-head"><span class="zt free">무료 사용권</span><span class="ugsub" id="usageFreeSub">Groq 무료 티어</span></div>
+      <div class="ugroup" id="usageFreeGroup" data-group="free">
+        <button class="ugroup-head" type="button" aria-expanded="true" aria-controls="usageFree">
+          <span class="zt free">무료 사용권</span><span class="ugsub" id="usageFreeSub">Groq 무료 티어</span><span class="chev" aria-hidden="true">▾</span>
+        </button>
         <div class="ugrid" id="usageFree"></div>
       </div>
 
       <p class="ufoot">
         필드 규약 — 피클 3인 <code>session_pct</code>(또는 <code>daily_remaining_pct</code>)·<code>daily_reset_at</code>·<code>full_tickets</code>·<code>half_tickets</code>·<code>event_badge</code>,
-        GPT·코덱스 <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>),
+        코덱스(<code>codex</code>)·GPT(<code>gpt</code>) <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>) — 두 세션은 같은 한도를 쓰므로 카드는 코덱스 한 장이고, 빈 칸은 서로 채워 줘요(중복 합산 없음),
         클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)도 같은 계정이라 같은 값을 함께 보여 줘요(중복 합산 없음),
         제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
         Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>) <code>remaining_pct</code>·<code>session_pct</code>·<code>weekly_pct</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요. 뮤즈 3인은 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화).
@@ -679,11 +723,9 @@ const TEAM = [
   { key: "yeolmaedal", team: "pickle", name: "열매달", alias: [], plate: "@leeseojun79", color: "#7f68bb", role: "총괄 · SNS · 인증 · 금융" },
   { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "트렌드 · 공고 · 야놀자" },
   { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning"], plate: "@leeseojun55", color: "#b06f2e", role: "맥미니 · ERP · 블로그" },
-  { key: "claude", team: "ai", name: "클로드 비서실장", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "비서실장 · 코드 · 분석 · 문서" },
-  { key: "claude_blog", team: "ai", name: "클로드 블로그", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "블로그 · SEO · 콘텐츠" },
+  { key: "claude", team: "ai", name: "클로드", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "비서실장 · 블로그 · 코드 · 문서" },
   { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "리서치 · 이미지 · 초안" },
-  { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "코드 · 자동화 · 테스트" },
-  { key: "gpt", team: "ai", name: "GPT", alias: [], plate: "gpt-4o-mini", color: "#1f7a62", role: "기획 · 아이디어 · 검수" },
+  { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "코드 · 자동화 · 기획 · 검수" },
   { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "개인 비서 · 일정 · 메일 · 정리" },
   { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "개인 비서 · 리서치 · 초안 · 검수" },
   { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "개인 비서 · 알림 · 메모 · 일정" }
@@ -692,14 +734,17 @@ const KEYS = TEAM.map((t) => t.key);
 const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
 const NAME_TO_KEY = {
   "열매달": "yeolmaedal", "겨울이": "gyeouri", "맥모닝": "macmorning",
+  /* 클로드 1석 — 비서실장(claude)과 블로그(claude_blog)는 한 자리로 묶는다(과거 메시지 발신자 표기 호환) */
   "클로드": "claude", "클로드 비서실장": "claude", "비서실장": "claude",
-  "클로드 블로그": "claude_blog", "블로그": "claude_blog", "claude_blog": "claude_blog", "클로드블로그": "claude_blog",
-  "제미나이": "gemini", "코덱스": "codex", "지피티": "gpt", "GPT": "gpt", "gpt": "gpt",
+  "클로드 블로그": "claude", "블로그": "claude", "claude_blog": "claude", "클로드블로그": "claude",
+  /* 코덱스 1석 — 코덱스(codex)와 GPT(gpt)는 한 자리로 묶는다(과거 메시지 발신자 표기 호환) */
+  "제미나이": "gemini", "코덱스": "codex", "지피티": "codex", "GPT": "codex", "gpt": "codex",
+  "codex": "codex", "gpt-4o": "codex", "gpt-4o-mini": "codex",
   "가을이": "gaeuli", "가을": "gaeuli", "gaeuli": "gaeuli", "gaeul": "gaeuli",
   "여름이": "yeoreumi", "여름": "yeoreumi", "yeoreumi": "yeoreumi", "yeoreum": "yeoreumi",
   "열하루": "yeolharu", "yeolharu": "yeolharu", "haru": "yeolharu",
   "yeolmaedal": "yeolmaedal", "gyeouri": "gyeouri", "gyeoul": "gyeouri",
-  "macmorning": "macmorning", "mcmorning": "macmorning", "codex": "codex", "gaeuli": "gaeuli", "yeoreumi": "yeoreumi", "yeolharu": "yeolharu", "서준": "user"
+  "macmorning": "macmorning", "mcmorning": "macmorning", "서준": "user"
 };
 /* 비서실 현황판 상태(지시서 7번) — 검증된 실제 상태만 표시한다.
    online  실제 응답 검증 완료 / working 실제 작업 수행 중 / idle 연결 정상·작업 대기
@@ -857,28 +902,6 @@ const ART = {
       <path d="M56 76q4 4.2 8 0" stroke="#2f3844" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     </g>
   </svg>`,
-  gpt: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
-    <ellipse cx="60" cy="111" rx="26" ry="4" fill="#186a55" opacity=".10"/>
-    <g class="bob">
-      <circle cx="60" cy="15" r="8" fill="none" stroke="#35b59a" stroke-width="3.4"/>
-      <circle cx="60" cy="15" r="2.6" fill="#35b59a"/>
-      <rect x="33" y="26" width="54" height="85" rx="24" fill="#4fbfa0"/>
-      <rect x="33" y="26" width="54" height="85" rx="24" fill="none" stroke="#35a889" stroke-width="2.4"/>
-      <ellipse cx="45" cy="50" rx="8" ry="13" fill="#fff" opacity=".26"/>
-      <circle cx="44" cy="90" r="2.1" fill="#2b9077" opacity=".4"/>
-      <circle cx="78" cy="78" r="2.1" fill="#2b9077" opacity=".4"/>
-      <path d="M39 93h42" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".6"/>
-      <g class="eyes">
-        <ellipse cx="49" cy="63" rx="4" ry="5.2" fill="#173c33"/>
-        <ellipse cx="71" cy="63" rx="4" ry="5.2" fill="#173c33"/>
-        <circle cx="50.4" cy="61.3" r="1.4" fill="#fff"/>
-        <circle cx="72.4" cy="61.3" r="1.4" fill="#fff"/>
-      </g>
-      <ellipse cx="38" cy="75" rx="5.6" ry="3.6" fill="#e88a6a" opacity=".4"/>
-      <ellipse cx="82" cy="75" rx="5.6" ry="3.6" fill="#e88a6a" opacity=".4"/>
-      <path d="M55 77q5 5 10 0" stroke="#173c33" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    </g>
-  </svg>`,
   gaeuli: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
     <ellipse cx="60" cy="111" rx="26" ry="4" fill="#6a2a4e" opacity=".10"/>
     <g class="bob">
@@ -941,9 +964,6 @@ const ART = {
     </g>
   </svg>`
 };
-/* 클로드 블로그(claude_blog) 좌석의 캐릭터는 클로드 비서실장과 같은 그림을 쓴다 */
-ART.claude_blog = ART.claude;
-
 /* ---------- dom ---------- */
 const $ = (s) => document.querySelector(s);
 const lockEl = $("#lock"), appEl = $("#app"), bootEl = $("#boot");
@@ -1078,28 +1098,71 @@ function stateFromNode(st) {
   return s;
 }
 
+/* ---------- 한 자리 두 세션 (클로드 · 코덱스) ---------- */
+/* RTDB는 세션별로 /status/{id}를 따로 남기지만 화면은 한 자리다.
+   1순위(비서실장·코덱스)를 앞세우고, 1순위가 비활성일 때만 보조 세션이 이어받는다. */
+const DUAL_SEATS = {
+  claude: { primary: "claude", secondary: "claude_blog", label: "블로그" },
+  codex: { primary: "codex", secondary: "gpt", label: "GPT" }
+};
+const RECENT_MS = 15 * 60 * 1000; /* 이 안에 갱신됐으면 '최근 활성' */
+
+function sessionNode(val, key) {
+  const node = pickNode(val, [key], "updatedAt");
+  return { key, node, state: stateFromNode(node), ts: nodeTs(node, "updatedAt") };
+}
+/* 1순위가 일하는 중이거나 최근 살아 있으면 그대로,
+   아니고 보조 세션만 working이면 보조가 이어받는다(상태·작업·말풍선 모두 그 세션 값). */
+function mergedSession(val, seatKey) {
+  const d = DUAL_SEATS[seatKey];
+  const p = sessionNode(val, d.primary);
+  const s = sessionNode(val, d.secondary);
+  const pFresh = !!p.ts && Date.now() - p.ts < RECENT_MS;
+  let lead = p, other = s;
+  if (p.state === "working") { lead = p; other = s; }
+  else if (s.state === "working" && !pFresh && p.state !== "online") { lead = s; other = p; }
+  else if (!p.ts && s.ts) { lead = s; other = p; }
+  else if (s.ts > p.ts && !pFresh && !STATE_CONNECTED[p.state]) { lead = s; other = p; }
+  /* 1순위에 없는 칸(말풍선·모델 등)은 보조 세션 값으로 채운다 */
+  const node = Object.assign({}, other.node);
+  Object.keys(lead.node).forEach((k) => {
+    const v = lead.node[k];
+    if (v !== null && v !== undefined && v !== "") node[k] = v;
+  });
+  const state = lead.state === "unknown" && other.state !== "unknown" ? other.state : lead.state;
+  return { node, state, ts: lead.ts, from: lead.key, label: d.label };
+}
+function statusOf(t, val) {
+  if (DUAL_SEATS[t.key]) return mergedSession(val, t.key);
+  const node = pickNode(val, [t.key].concat(t.alias || []), "updatedAt");
+  return { node, state: stateFromNode(node), ts: nodeTs(node, "updatedAt"), from: t.key, label: "" };
+}
+
 function renderStatus(val) {
   val = val || {};
   lastStatusVal = val;
   const counts = { pickle: { on: 0, n: 0 }, ai: { on: 0, n: 0 }, muse: { on: 0, n: 0 } };
   TEAM.forEach((t) => {
-    const st = pickNode(val, [t.key].concat(t.alias), "updatedAt");
+    const g = statusOf(t, val);
+    const st = g.node || {};
     const seat = document.querySelector('.seat[data-key="' + t.key + '"]');
     if (!seat) return;
-    const state = stateFromNode(st);
-    const ts = nodeTs(st, "updatedAt");
-    /* 좌석 이름은 화면(TEAM)이 정한다 — 노드가 예전 이름('클로드')을 남겨 두어도
+    const state = g.state;
+    const ts = g.ts;
+    /* 좌석 이름은 화면(TEAM)이 정한다 — 노드가 예전 이름('클로드 비서실장')을 남겨 두어도
        좌석 표기가 흔들리지 않게 한다(상태·작업·모델·말풍선만 노드 값을 쓴다). */
     const nm = t.name;
+    const sess = g.from && g.from !== t.key ? g.label + " 세션" : "";
     seat.dataset.state = state;
+    if (sess) seat.dataset.session = g.from; else delete seat.dataset.session;
     seat.querySelector(".meta b").textContent = nm;
-    seat.querySelector(".state").textContent = STATE_TXT[state] + (ts ? " · " + rel(ts) : "");
+    seat.querySelector(".state").textContent = STATE_TXT[state] + (ts ? " · " + rel(ts) : "") + (sess ? " · " + sess : "");
     seat.querySelector(".task").textContent = st.task || (state === "unknown" ? "검증 전" : t.role);
-    seat.querySelector(".plate").textContent = st.model || st.handle || t.plate;
+    seat.querySelector(".plate").textContent = (st.model || st.handle || t.plate) + (sess ? " · " + g.label : "");
     const b = seat.querySelector('[data-role="bubble"]');
     const txt = (st.bubble || "").toString().trim();
     if (txt) { b.textContent = txt; b.hidden = false; } else { b.textContent = ""; b.hidden = true; }
-    const label = `${nm} · ${STATE_TXT[state]}${st.task ? " · " + st.task : ""}`;
+    const label = `${nm} · ${STATE_TXT[state]}${st.task ? " · " + st.task : ""}${sess ? " · " + sess : ""}`;
     seat.setAttribute("aria-label", label);
     seat.title = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음");
     counts[t.team].n++;
@@ -1121,10 +1184,25 @@ function senderKey(m) {
     if (k) return k;
     if (M[raw.toLowerCase()]) return raw.toLowerCase();
   }
-  /* 브리지는 메시지에 agent("claude" | "claude_blog")도 함께 남긴다 — sender로 못 풀면 이걸 쓴다 */
+  /* 브리지는 메시지에 agent("claude" | "claude_blog" | "gpt" …)도 함께 남긴다 — sender로 못 풀면 이걸 쓴다.
+     한 자리 두 세션(claude_blog → 클로드, gpt → 코덱스)도 여기서 한 좌석으로 묶인다. */
   const agent = String(m.agent || "").trim().toLowerCase();
-  if (agent && M[agent]) return agent;
+  if (agent) {
+    const ak = NAME_TO_KEY[agent] || (M[agent] ? agent : "");
+    if (ak) return ak;
+  }
   return "unknown";
+}
+/* 클로드·코덱스 한 자리 안에서 보조 세션(블로그 / GPT)이 보낸 메시지에만 다는 작은 꼬리표 */
+const SESSION_LABELS = {
+  claude_blog: "블로그", "클로드 블로그": "블로그", "클로드블로그": "블로그", "블로그": "블로그",
+  gpt: "GPT", "GPT": "GPT", "지피티": "GPT"
+};
+function sessionTagOf(m) {
+  const raw = String(m.sender || "").trim();
+  const agent = String(m.agent || "").trim().toLowerCase();
+  const lab = SESSION_LABELS[raw] || SESSION_LABELS[agent] || SESSION_LABELS[raw.toLowerCase()] || "";
+  return lab && DUAL_SEATS[senderKey(m)] ? lab : "";
 }
 function senderName(m) {
   const k = senderKey(m);
@@ -1148,11 +1226,12 @@ function senderTag(m) {
 
 /* 멘션 이름 — 긴 별칭을 앞에 둔다('클로드'가 '클로드 블로그'를 먼저 잡아먹지 않게).
    맥모닝 브리지 명세(2026-12-01) 목록에 '클로드 비서실장' 띄어쓰기형만 보태 쓴다. */
-const MENTION_RE = /@(클로드\s?비서실장|클로드\s?블로그|claude_blog|열매달|겨울이|맥모닝|클로드|비서실장|블로그|제미나이|코덱스|지피티|GPT|가을이|여름이|열하루|전체)/g;
-/* 짧은 별칭이나 붙여 쓴 이름도 두 이름으로 모아 준다 */
+const MENTION_RE = /@(클로드\s?비서실장|클로드\s?블로그|claude_blog|열매달|겨울이|맥모닝|클로드|비서실장|블로그|제미나이|코덱스|지피티|GPT|gpt|가을이|여름이|열하루|전체)/g;
+/* 한 자리 두 세션은 멘션도 한 이름으로 모은다(클로드 비서실장·블로그 → 클로드, GPT → 코덱스) */
 const MENTION_CANON = {
-  "클로드비서실장": "클로드 비서실장", "비서실장": "클로드 비서실장",
-  "클로드블로그": "클로드 블로그", "블로그": "클로드 블로그", "claude_blog": "클로드 블로그"
+  "클로드 비서실장": "클로드", "클로드비서실장": "클로드", "비서실장": "클로드",
+  "클로드 블로그": "클로드", "클로드블로그": "클로드", "블로그": "클로드", "claude_blog": "클로드",
+  "GPT": "코덱스", "gpt": "코덱스", "지피티": "코덱스"
 };
 function mentionName(raw) {
   const s = String(raw || "").trim();
@@ -1198,6 +1277,14 @@ function buildItem(m) {
   tg.className = "tag " + tag.cls;
   tg.textContent = tag.txt;
   who.append(nm, tg);
+  const sess = sessionTagOf(m);
+  if (sess) {
+    const st = document.createElement("span");
+    st.className = "tag sess";
+    st.textContent = sess;
+    st.title = "같은 자리의 다른 세션이 보낸 메시지예요 — 화면에서는 " + senderName(m) + " 한 자리로 묶여 보여요";
+    who.append(st);
+  }
   if (m.ts) {
     const t = document.createElement("time");
     t.textContent = hhmm(m.ts);
@@ -1885,55 +1972,90 @@ function usageNode(val, freeTier, t) {
   return mergeNode(direct, alt && typeof alt === "object" ? alt : null);
 }
 
-/* 클로드 비서실장(claude)·클로드 블로그(claude_blog)는 같은 Claude Max 계정을 쓴다.
-   사용량을 두 번 세지 않도록 카드는 한 장만 그리고, 둘 중 더 최근 보고 값을 쓴다. */
-function sharedClaudeUsage(val, freeTier) {
-  const primary = usageNode(val, freeTier, M.claude);
-  const blog = usageNode(val, freeTier, M.claude_blog);
-  const tPrimary = nodeTs(primary, "updated_at");
-  const tBlog = nodeTs(blog, "updated_at");
-  return tBlog > tPrimary ? mergeNode(blog, primary) : mergeNode(primary, blog);
+/* 한 자리에 두 세션이 쓰는 자리(클로드=비서실장+블로그, 코덱스=코덱스+GPT).
+   같은 한도/구독이므로 카드는 한 장만 그리고, 둘 중 더 최근 보고 값을 쓴다(합산 없음). */
+function sharedUsage(val, freeTier, seatKey) {
+  const d = DUAL_SEATS[seatKey];
+  const primary = usageNode(val, freeTier, { key: d.primary, alias: [] });
+  const secondary = usageNode(val, freeTier, { key: d.secondary, alias: [] });
+  const tp = nodeTs(primary, "updated_at");
+  const ts = nodeTs(secondary, "updated_at");
+  return ts > tp ? mergeNode(secondary, primary) : mergeNode(primary, secondary);
+}
+
+/* 상단 요약 바: 소진 임박(20% 미만) · 작업 중 · 미보고를 한 줄로 */
+function renderUsageSummary(rows) {
+  const el = $("#usageSummary");
+  if (!el) return;
+  el.textContent = "";
+  const low = rows.filter((r) => r.pct !== null && r.pct !== undefined && r.pct < 20);
+  const blank = rows.filter((r) => r.pct === null || r.pct === undefined);
+  const working = TEAM.filter((t) => statusOf(t, lastStatusVal || {}).state === "working").length;
+  const sp = document.createElement("span");
+  sp.className = "sp";
+  sp.textContent = "요약";
+  el.append(sp);
+  const pill = (cls, label, val, title) => {
+    const p = document.createElement("span");
+    p.className = "pill " + cls;
+    if (title) p.title = title;
+    p.append(document.createTextNode(label));
+    if (val) {
+      const b = document.createElement("b");
+      b.textContent = val;
+      p.append(b);
+    }
+    el.append(p);
+  };
+  if (low.length) {
+    pill("warn", "⚠️ 소진 임박 ", String(low.length) + "석", "20% 아래: " + low.map((r) => r.name + " " + r.pct + "%").join(" · "));
+    const list = document.createElement("span");
+    list.className = "pill list";
+    list.title = low.map((r) => r.name + " " + r.pct + "%").join(" · ");
+    list.textContent = low.slice(0, 3).map((r) => r.name + " " + r.pct + "%").join(" · ") + (low.length > 3 ? " 외 " + (low.length - 3) : "");
+    el.append(list);
+  } else {
+    pill("ok", "✅ 소진 임박 없음", "", "20% 아래로 떨어진 자리가 없어요");
+  }
+  pill("info", "🛠 작업 중 ", String(working) + "석", "지금 응답 상태가 작업 중인 자리(/status 기준)");
+  if (blank.length) pill("mute", "미보고 ", String(blank.length) + "석", "아직 /usage 보고가 없는 자리: " + blank.map((r) => r.name).join(" · "));
 }
 
 function fillUsage() {
   const val = lastUsageVal || {};
   const statusVal = lastStatusVal || {};
   const freeTier = val.free_tier && typeof val.free_tier === "object" ? val.free_tier : {};
+  const rows = [];
 
   ["pickle", "ai", "muse"].forEach((team) => {
     const box = usageEls[team];
     if (!box) return;
     box.textContent = "";
     TEAM.filter((t) => t.team === team).forEach((t) => {
-      /* 클로드 비서실장·클로드 블로그는 같은 Claude Max 계정이라 같은 수치를 쓰고,
-         둘 중 더 최근 보고 값을 쓴다(카드마다 '공용'으로 표시하고 합산하지 않는다). */
-      const shared = t.key === "claude" || t.key === "claude_blog";
-      const u = shared ? sharedClaudeUsage(val, freeTier) : usageNode(val, freeTier, t);
-      const st = pickNode(statusVal, [t.key].concat(t.alias), "updatedAt");
-      const stateKey = stateFromNode(st);
+      const u = DUAL_SEATS[t.key] ? sharedUsage(val, freeTier, t.key) : usageNode(val, freeTier, t);
+      const g = statusOf(t, statusVal);
+      const stateKey = g.state;
       const meta = {
         key: t.key, team, name: t.name, role: t.role, color: t.color,
         example: !!u.example,
         updatedAt: u.updated_at || u.updatedAt,
-        source: st.model || u.model || t.plate,
-        state: { txt: STATE_TXT[stateKey], dot: stateDot(stateKey) }
+        source: g.node.model || u.model || t.plate,
+        state: { txt: STATE_TXT[stateKey] + (g.from !== t.key ? " · " + g.label : ""), dot: stateDot(stateKey) }
       };
       let spec;
       if (t.key === "claude") {
         spec = sessionWeeklyUsage(u, meta, false);
-        // 클로드 블로그와 같은 구독이라 숫자를 따로 그리지 않고 이 카드에서 함께 알린다
-        spec.chips.push({ label: "🤝", value: "공용", cls: "tk", title: "클로드 블로그와 같은 Claude Max 구독 — 수치를 합산하지 않아요" });
-      }
-      else if (t.key === "claude_blog") {
-        spec = sessionWeeklyUsage(u, meta, false);
-        // 같은 계정을 쓰므로 위 카드와 같은 수치를 보여 준다(중복 합산 없음)
-        spec.chips.push({ label: "🤝", value: "공용", cls: "tk", title: "클로드 비서실장과 같은 Claude Max 구독 — 수치를 합산하지 않아요" });
-      }
-      else if (t.key === "gemini") spec = sessionWeeklyUsage(u, meta, true);
-      else if (t.key === "gpt" || t.key === "codex") spec = weeklyUsage(u, meta);
+        // 비서실장과 블로그 세션이 같은 구독이라 카드는 한 장(숫자를 두 번 세지 않는다)
+        spec.chips.push({ label: "🤝", value: "2세션", cls: "tk", title: "비서실장(claude)·블로그(claude_blog) 두 세션이 같은 Claude Max 구독 — 사용량은 합산하지 않아요" });
+      } else if (t.key === "codex") {
+        spec = weeklyUsage(u, meta);
+        spec.chips.push({ label: "🤝", value: "코덱스+GPT", cls: "tk", title: "코덱스(codex)·GPT(gpt) 두 세션이 같은 한도 — 사용량은 합산하지 않아요" });
+      } else if (t.key === "gemini") spec = sessionWeeklyUsage(u, meta, true);
       else if (t.team === "muse") spec = museUsage(u, meta);
       else spec = pickleUsage(u, meta);
       box.append(buildUsageCard(spec));
+      const hero = (spec.metrics || [])[0] || {};
+      rows.push({ key: t.key, name: spec.name, pct: hero.pct === undefined ? null : hero.pct });
     });
   });
 
@@ -1948,26 +2070,32 @@ function fillUsage() {
     const groq = mergeNode(val.groq, freeTier.groq_free || freeTier.groq);
     if (groq && Object.keys(groq).length) {
       cards.push({ name: groq.name || "Groq 무료 티어" });
-      freeBox.append(buildUsageCard(groqUsage(groq, {
+      const spec = groqUsage(groq, {
         key: "groq", team: "free", name: groq.name || "Groq 무료 티어",
         role: groq.model || "openai/gpt-oss-120b", color: "#d7913f",
         updatedAt: groq.updated_at || groq.updatedAt,
         source: "무료 티어"
-      })));
+      });
+      freeBox.append(buildUsageCard(spec));
+      rows.push({ key: "groq", name: spec.name, pct: (spec.metrics || [{}])[0].pct });
     }
     Object.entries(freeTier).forEach(([key, n]) => {
       if (!n || typeof n !== "object") return;
       if (/^gemini/i.test(key) || /^groq/i.test(key)) return; // 위 카드로 합침
       cards.push({ name: n.name || key });
-      freeBox.append(buildUsageCard(genericUsage(n, {
+      const spec = genericUsage(n, {
         key, team: "free", name: n.name || key, role: n.model || "", color: "#d7913f",
         updatedAt: n.updated_at,
         source: n.note || "무료 티어"
-      })));
+      });
+      freeBox.append(buildUsageCard(spec));
+      rows.push({ key, name: spec.name, pct: (spec.metrics || [{}])[0].pct });
     });
     if (freeGroup) freeGroup.hidden = cards.length === 0;
     if (freeSub) freeSub.textContent = cards.length ? cards.map((c) => c.name).join(" · ") : "";
   }
+
+  renderUsageSummary(rows);
 }
 
 function renderUsage(val) {
@@ -2140,6 +2268,30 @@ collapseBtn.addEventListener("click", () => {
   collapsed = !officePanel.classList.contains("collapsed");
   applyCollapse(collapsed);
   try { localStorage.setItem(COLLAPSE_KEY, collapsed ? "1" : "0"); } catch (e) {}
+});
+
+/* ---------- usage group collapse ---------- */
+const UG_KEY = "pickle-office-ugroups";
+function ugState() {
+  try { return JSON.parse(localStorage.getItem(UG_KEY) || "{}") || {}; } catch (e) { return {}; }
+}
+function applyUgroup(group, collapsed) {
+  group.classList.toggle("collapsed", collapsed);
+  const head = group.querySelector(".ugroup-head");
+  if (head) head.setAttribute("aria-expanded", collapsed ? "false" : "true");
+}
+document.querySelectorAll(".ugroup[data-group]").forEach((group) => {
+  const name = group.dataset.group;
+  applyUgroup(group, !!ugState()[name]);
+  const head = group.querySelector(".ugroup-head");
+  if (!head) return;
+  head.addEventListener("click", () => {
+    const next = !group.classList.contains("collapsed");
+    applyUgroup(group, next);
+    const st = ugState();
+    st[name] = next;
+    try { localStorage.setItem(UG_KEY, JSON.stringify(st)); } catch (e) {}
+  });
 });
 
 /* ---------- wheel: main 바깥(좌우 여백·상단)에서 굴려도 페이지가 스크롤 ---------- */
