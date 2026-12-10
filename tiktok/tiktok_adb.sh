@@ -798,9 +798,8 @@ ui_refresh() {
     dbg "uiautomator dump 실패 (영상 재생 중일 수 있음)"
     return 1
   fi
-  UI_OK=1
   UI_RAW="$xml"
-  [ -n "$AWK" ] || return 1
+  [ -n "$AWK" ] || { UI_OK=0; UI_TABLE=""; return 1; }
   UI_TABLE=$(printf '%s' "$xml" | sed 's/<node /\n<node /g' | $AWK '
     {
       if ($0 !~ /^<node /) next
@@ -816,7 +815,11 @@ ui_refresh() {
   case "$UI_TABLE" in
     *"&amp;"*) UI_TABLE=$(printf '%s\n' "$UI_TABLE" | sed 's/&amp;/\&/g; s/&quot;/"/g; s/&lt;/</g; s/&gt;/>/g') ;;
   esac
-  [ -n "$UI_TABLE" ] && return 0
+  if [ -n "$UI_TABLE" ]; then
+    UI_OK=1
+    return 0
+  fi
+  UI_OK=0
   return 1
 }
 
@@ -1492,15 +1495,15 @@ reward_flow() {
   ensure_tiktok || { log WARN "틱톡을 앞으로 못 가져옴"; fb_send "REWARD_SKIP:NO_TIKTOK"; return 2; }
   close_popups
   if ! on_rewards; then
-    tap_rewards_tab; sleep 3; close_popups
-    ui_refresh || true
+    tap_rewards_tab; sleep 4; close_popups
+    ui_refresh || { sleep 2; ui_refresh || true; }
   fi
   if ! on_rewards; then
     back; sleep 1
     tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 2
     ui_refresh || true
-    tap_rewards_tab; sleep 3; close_popups
-    ui_refresh || true
+    tap_rewards_tab; sleep 4; close_popups
+    ui_refresh || { sleep 2; ui_refresh || true; }
   fi
   if ! on_rewards; then
     recover_wrong_screen
