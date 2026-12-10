@@ -1,0 +1,1 @@
+{"dependencies":{"firebase":"^10.14.1"},"description":"피클 합동 비서실 뮤즈팀(가을이·여름이·열하루) 실시간 답장 브리지","engines":{"node":">=18"},"name":"muse-bridge","private":true,"scripts":{"start":"node muse-bridge.js","test":"node --test replies.test.mjs"},"type":"module","version":"0.1.0"}
