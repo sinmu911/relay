@@ -834,11 +834,12 @@ ui_refresh() {
     return 0
   fi
   UI_OK=0
-  local nt nd
-  nt=$(printf '%s' "$UI_RAW" | grep -o 'text="[^"]\+"' | head -n 5 | tr '\n' '|' | cut -c1-100)
-  nd=$(printf '%s' "$UI_RAW" | grep -o 'content-desc="[^"]\+"' | head -n 5 | tr '\n' '|' | cut -c1-100)
-  pkgs=$(printf '%s' "$UI_RAW" | grep -oE 'package="[^"]+"|resource-id="[^"]+"' | sort -u | tr '\n' ' ' | cut -c1-80)
-  LAST_DUMP_DIAG="empty_table raw_len=${#UI_RAW} nt=${nt:-none} nd=${nd:-none} $pkgs"
+  local nt nd cls rids
+  nt=$(printf '%s' "$UI_RAW" | grep -oE 'text="[^"]+"' | head -n 5 | tr '\n' '|' | cut -c1-80)
+  nd=$(printf '%s' "$UI_RAW" | grep -oE 'content-desc="[^"]+"' | head -n 5 | tr '\n' '|' | cut -c1-80)
+  cls=$(printf '%s' "$UI_RAW" | grep -oE 'class="[^"]+"' | sort -u | sed 's/class="//; s/"$//; s/.*\.//' | tr '\n' ',' | cut -c1-90)
+  rids=$(printf '%s' "$UI_RAW" | grep -oE 'resource-id="[^"]+"' | sort -u | sed 's/resource-id="//; s/"$//; s/.*:id\///' | tr '\n' ',' | cut -c1-100)
+  LAST_DUMP_DIAG="empty_table raw_len=${#UI_RAW} nt=${nt:-none} nd=${nd:-none} cls=${cls:-none} ids=${rids:-none}"
   return 1
 }
 
@@ -1534,9 +1535,10 @@ reward_flow() {
       log WARN "화면을 읽지 못함(uiautomator dump 실패 streak=$DUMP_FAIL_STREAK) — ${REWARD_RETRY}초 뒤 다시"
       fb_send "REWARD_SKIP:DUMP_FAIL streak=$DUMP_FAIL_STREAK"
       if [ "$DUMP_FAIL_STREAK" -eq 1 ]; then
-        local _foc
-        _foc=$(ash "dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 2 | tr '\n\r\t' '   '" 2>/dev/null | cut -c1-120)
-        fb_send "DUMP_DIAG ${LAST_DUMP_DIAG:-none} foc=${_foc:-none}"
+        local _foc _act
+        _foc=$(ash "dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 2 | tr '\n\r\t' '   '" 2>/dev/null | cut -c1-90)
+        _act=$(ash "dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -n 2 | tr '\n\r\t' '   '" 2>/dev/null | cut -c1-120)
+        fb_send "DUMP_DIAG ${LAST_DUMP_DIAG:-none} foc=${_foc:-none} act=${_act:-none}"
       fi
       if [ "$DUMP_FAIL_STREAK" -ge 2 ]; then
         DUMP_FAIL_STREAK=0
