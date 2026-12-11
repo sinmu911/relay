@@ -721,10 +721,11 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 @media (max-width:1100px){
   .ugrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-/* 넓은 화면: 좌석판은 왼쪽 기둥, 대화창은 오른쪽 전체 높이.
-   1440x900 에서 대화창이 304px(화면의 1/3)만 쓰던 것을 600px 이상으로 되돌린다(HIG: 주 화면이 화면의 절반 이상). */
-@media (min-width:1100px){
-  .panel-office{display:grid;grid-template-columns:minmax(300px,334px) minmax(0,1fr);
+/* 데스크톱(901px~): 좌석판은 왼쪽 기둥, 대화창은 오른쪽 전체 높이.
+   1440x900 에서 대화창이 304px(화면의 1/3)만 쓰던 것을 600px 이상으로 되돌린다(HIG: 주 화면이 화면의 절반 이상).
+   1024x768 처럼 좁은 창도 209px → 520px 로 늘어난다. */
+@media (min-width:901px){
+  .panel-office{display:grid;grid-template-columns:minmax(288px,334px) minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr);column-gap:12px;row-gap:12px;height:100%}
   .panel-office>.unread-bar{grid-column:1;grid-row:1}
   .panel-office>#officePanel{grid-column:1;grid-row:2;overflow-y:auto;min-height:0}
