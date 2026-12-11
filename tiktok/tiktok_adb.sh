@@ -191,12 +191,11 @@ load_daily() {
     case "$r" in ''|*[!0-9]*) : ;; *) REWARDS_TODAY="$r" ;; esac
     case "$a" in ''|*[!0-9]*) : ;; *) ADS_TODAY="$a" ;; esac
   fi
-  # 오탐된 ADS_TODAY 리셋 (STATE_DIR/ad_fix_v3 없을 때만)
-  if [ "$ADS_TODAY" -gt 0 ] && [ ! -f "$STATE_DIR/ad_fix_v3" ]; then
-    ADS_TODAY=0
+  # 오탐된 ADS_TODAY 리셋 (STATE_DIR/ad_fix_v3 없을 때만 1회)
+  if [ ! -f "$STATE_DIR/ad_fix_v3" ]; then
+    [ "$ADS_TODAY" -gt 0 ] && { ADS_TODAY=0; save_daily; }
     mkdir -p "$STATE_DIR" 2>/dev/null
     touch "$STATE_DIR/ad_fix_v3" 2>/dev/null || true
-    save_daily
   fi
   return 0
 }
@@ -1594,20 +1593,14 @@ edge_avg = sum(edge_pts) // len(edge_pts)
 center_avg = sum(center_pts) // len(center_pts)
 is_modal = (edge_avg < 105 and center_avg > edge_avg + 65)
 
-# 화면 종류 판정
+# 화면 종류 판정 (실제 하늘색 배너가 보일 때만 REWARD_MAIN — 상단 원판/돼지저금통 오탐 방지)
 kind = "AD_OR_SUB"
 if is_modal:
     kind = "POPUP_MODAL"
 elif ban_y > 0 and len([s for s in dedup_slots if s[0] < ban_y]) >= 2:
     kind = "REWARD_MAIN"
-elif len(dedup_slots) >= 4:
-    # 4개 이상 슬롯 간격 균일성 확인
-    ys = [s[0] for s in dedup_slots[:4]]
-    diffs = [ys[i+1] - ys[i] for i in range(3)]
-    if all(int(h * 0.08) <= d <= int(h * 0.17) for d in diffs):
-        kind = "REWARD_MAIN"
-        if ban_y < 0:
-            ban_y = ys[3] + int(h * 0.05)
+elif len(dedup_slots) >= 1:
+    kind = "REWARD_SCROLL"
 
 # 중앙 다운샘플 해시 (화면 변화 감지용)
 small = im.crop((int(w * 0.15), int(h * 0.15), int(w * 0.85), int(h * 0.85))).resize((16, 16)).convert("L")
@@ -1792,13 +1785,8 @@ with open(sys.argv[1], "rb") as f:
         kind = "POPUP_MODAL"
     elif ban_y > 0 and len([s for s in dedup_slots if s[0] < ban_y]) >= 2:
         kind = "REWARD_MAIN"
-    elif len(dedup_slots) >= 4:
-        ys = [s[0] for s in dedup_slots[:4]]
-        diffs = [ys[i+1] - ys[i] for i in range(3)]
-        if all(int(h * 0.08) <= d <= int(h * 0.17) for d in diffs):
-            kind = "REWARD_MAIN"
-            if ban_y < 0:
-                ban_y = ys[3] + int(h * 0.05)
+    elif len(dedup_slots) >= 1:
+        kind = "REWARD_SCROLL"
 
     # 12x12 그리드 샘플 해시 (seek 기반 초고속)
     hs = bytearray()
@@ -1907,7 +1895,7 @@ reward_blind_flow() {
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
   fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
-  if [ "$kind" != "REWARD_MAIN" ]; then
+  if [ "$kind" != "REWARD_MAIN" ] && [ "$kind" != "REWARD_SCROLL" ]; then
     sleep 2
     scan=$(ensure_reward_main)
     kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
@@ -1916,10 +1904,10 @@ reward_blind_flow() {
     fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
   fi
 
-  # 배너가 화면 아래에 있으면 살짝 스크롤해서 4개 슬롯 + 배너 확보
-  while [ "$_i" -lt 3 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
+  # 실제 하늘색 배너가 화면에 나올 때까지 아래로 최대 8회 스크롤 (맨 위 원판/돼지저금통 회피)
+  while [ "$_i" -lt 8 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
     case "$scan" in ERR=*) break ;; esac
-    swipe $((W * 50 / 100)) $((H * 65 / 100)) $((W * 50 / 100)) $((H * 38 / 100)) 350; sleep 1.5
+    swipe $((W * 50 / 100)) $((H * 68 / 100)) $((W * 50 / 100)) $((H * 32 / 100)) 350; sleep 1.5
     scan=$(analyze_screen) || scan="$scan"
     kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
