@@ -774,20 +774,21 @@ nap() { # nap 초 — 중지 파일을 보며 1초씩
 }
 
 # ---------------------------------------------------------------- 화면 XML
-UI_TABLE=""; UI_OK=0; UI_RAW=""
+UI_TABLE=""; UI_OK=0; UI_RAW=""; LAST_DUMP_DIAG=""
 
 dump_ui() {
-  local f=/data/local/tmp/tiktok_ui.xml xml="" i=0
+  local f=/data/local/tmp/tiktok_ui.xml xml="" i=0 out=""
   ash "rm -f $f" >/dev/null 2>&1          # 옛 파일을 읽지 않도록 먼저 지운다
   while [ "$i" -lt 3 ]; do
-    ash "uiautomator dump --compressed $f >/dev/null 2>&1" >/dev/null 2>&1
-    xml=$(ash "cat $f" 2>/dev/null)
+    out=$(ash "uiautomator dump --compressed $f 2>&1" 2>&1)
+    xml=$(ash "cat $f 2>/dev/null" 2>/dev/null)
     case "$xml" in
-      *"<hierarchy"*) printf '%s' "$xml"; return 0 ;;
+      *"<hierarchy"*) LAST_DUMP_DIAG=""; printf '%s' "$xml"; return 0 ;;
     esac
     sleep 1
     i=$((i + 1))
   done
+  LAST_DUMP_DIAG="err=$(printf '%s' "$out" | tr '\n\r\t' '   ' | cut -c1-100) xml_len=${#xml}"
   return 1
 }
 
@@ -820,6 +821,7 @@ ui_refresh() {
     return 0
   fi
   UI_OK=0
+  LAST_DUMP_DIAG="empty_table xml_len=${#UI_RAW} head=$(printf '%s' "$UI_RAW" | tr '\n\r\t' '   ' | cut -c1-100)"
   return 1
 }
 
@@ -1514,6 +1516,11 @@ reward_flow() {
       DUMP_FAIL_STREAK=$(( ${DUMP_FAIL_STREAK:-0} + 1 ))
       log WARN "화면을 읽지 못함(uiautomator dump 실패 streak=$DUMP_FAIL_STREAK) — ${REWARD_RETRY}초 뒤 다시"
       fb_send "REWARD_SKIP:DUMP_FAIL streak=$DUMP_FAIL_STREAK"
+      if [ "$DUMP_FAIL_STREAK" -eq 1 ]; then
+        local _foc
+        _foc=$(ash "dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 2 | tr '\n\r\t' '   '" 2>/dev/null | cut -c1-120)
+        fb_send "DUMP_DIAG ${LAST_DUMP_DIAG:-none} foc=${_foc:-none}"
+      fi
       if [ "$DUMP_FAIL_STREAK" -ge 2 ]; then
         DUMP_FAIL_STREAK=0
         log WARN "DUMP_FAIL 연속 2회 — 틱톡 재시작"
