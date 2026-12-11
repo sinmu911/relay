@@ -232,6 +232,16 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .dec-chip[data-n="0"]{border-color:var(--line);background:#fff;color:var(--muted)}
 .dec-chip[data-n="0"] .dnum{display:none}
 .dec-chip[aria-expanded="true"]{border-color:#b9a06a;background:#fffdf7;color:#6b4700}
+/* 실패 배지 — 이 방에서 실패로 끝난 응답만 모아 본다(토글) */
+.fail-chip{border-color:var(--line);background:#fff;color:var(--muted);max-width:120px}
+.fail-chip:hover{background:#fdf1ef}
+.fail-chip .dnum{flex:0 0 auto;font-size:9.5px;font-weight:800;line-height:1.6;color:#8f2a22;
+  background:#f7d6d1;border-radius:999px;padding:0 5px;min-width:16px;text-align:center;
+  font-variant-numeric:tabular-nums}
+.fail-chip[data-n="0"]{opacity:.6}
+.fail-chip[data-n="0"] .dnum{display:none}
+.fail-chip[aria-pressed="true"]{border-color:#e9b3ab;background:#fdecea;color:#a8392f}
+.fail-chip[aria-pressed="true"] .dnum{background:#efb8b0;color:#6d1c15}
 
 /* ---------- 하단 시트 탭(모바일 전용) ---------- */
 .sidetabs{display:none}
@@ -396,6 +406,12 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .f-who time{font-variant-numeric:tabular-nums}
 .f-who .f-live{font-size:9px;font-weight:800;color:#8a6a1f;background:#fdf6e0;border:1px solid #f0e0b0;
   border-radius:999px;padding:0 6px;line-height:1.6;animation:pulse 1.4s infinite}
+/* 실패 배지 — 완료 메시지와 색으로 구분하고, 누르면 이 방의 실패만 모아 본다 */
+.f-who .f-fail{display:inline-flex;align-items:center;gap:3px;border:1px solid #f3c9c3;background:#fdecea;
+  color:#a8392f;border-radius:999px;padding:0 6px;font-size:9px;font-weight:800;line-height:1.6;cursor:pointer}
+.f-who .f-fail:hover{background:#fbdcd7}
+.f-who .f-fail code{font:inherit;font-weight:800;opacity:.85}
+.f-who .f-fail.old{background:#f6f3ee;border-color:#e7e0d6;color:#8a8078}
 .f-txt{max-width:100%;background:#fff;border:1px solid #eee7db;border-radius:4px 15px 15px 15px;
   padding:9px 13px;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;
   color:var(--ink);box-shadow:var(--sh)}
@@ -411,6 +427,65 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   background:#fff;color:var(--ink2);font-size:11px;font-weight:700;border-radius:999px;padding:6px 13px;cursor:pointer;
   box-shadow:0 6px 16px rgba(66,54,40,.12);z-index:3}
 .jump:hover{background:var(--sunk)}
+
+/* ---------- 지금 작업 중(라이브 바) ---------- */
+/* /status에 working이 하나라도 있고 그 갱신이 15분 안이면 피드 머리 아래에 한 줄로 뜬다. 없으면 자리를 차지하지 않는다. */
+.livebar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 16px;
+  background:#fffaf0;border-bottom:1px solid #f2e5c4;font-size:11.5px;line-height:1.4;color:#7a5c14;overflow:hidden}
+.livebar .lb-bolt{flex:0 0 auto;font-size:11px;animation:pulse 1.6s infinite}
+.livebar .lb-txt{min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.livebar .lb-txt b{font-weight:800;color:#5c4300}
+.livebar .lb-txt .lb-task{font-weight:600;color:#8a7136}
+.livebar .lb-txt .lb-sep{color:#c9b888;padding:0 1px}
+.livebar .lb-time{flex:0 0 auto;font-size:10.5px;font-variant-numeric:tabular-nums;color:#a08a55}
+@media (prefers-reduced-motion:reduce){.livebar .lb-bolt{animation:none}}
+
+/* ---------- 답장 인용(원문 한 줄) ---------- */
+/* 메시지 위에 원문 발신자 + 한 줄 스니펫을 붙이고, 누르면 원문으로 점프한다(Discord Replies 방식). */
+.f-quote{display:flex;align-items:baseline;gap:5px;max-width:100%;min-width:0;text-align:left;cursor:pointer;
+  border:1px solid #ece3d0;border-left:3px solid #d6c7a8;border-radius:4px 11px 11px 4px;
+  background:#fbf8f1;padding:3px 9px;font-size:11px;line-height:1.5;color:#7a7166;box-shadow:none}
+.f-quote:hover{background:#f6f0e2}
+.f-quote .fq-ar{flex:0 0 auto;color:#b5a481;font-weight:800}
+.f-quote .fq-who{flex:0 0 auto;font-weight:800;color:#5c5348;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f-quote .fq-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f-quote.missing{opacity:.72;cursor:default;border-left-color:#ddd6ca}
+.f-item[data-sender="user"] .f-quote{background:#fdf7e6;border-color:#efe2bf;border-left-color:#dcc584}
+.f-item[data-sender="user"] .f-quote .fq-who{color:#6b5a33}
+/* 원문으로 점프했을 때 잠깐 강조 */
+@keyframes msgFlash{0%,100%{background:transparent}12%,68%{background:#fff2c4;box-shadow:0 0 0 7px #fff2c4}}
+.f-item.flash{border-radius:12px;animation:msgFlash 1.2s ease-out}
+
+/* 답장 작성 바(입력창 위) · 메시지의 답장 버튼 */
+.f-reply{flex:0 0 auto;border:0;background:transparent;color:#b0a898;font-size:10px;font-weight:800;
+  cursor:pointer;padding:0 3px;line-height:1.6;opacity:0;transition:opacity .12s,color .12s}
+.f-item:hover .f-reply,.f-reply:focus-visible{opacity:1}
+.f-reply:hover{color:#7a7166}
+@media (hover:none){.f-reply{opacity:.55;font-size:10.5px}}
+.reply-bar{display:flex;align-items:center;gap:7px;margin:0 2px 7px;padding:4px 7px 4px 10px;
+  border:1px solid #efe6d3;border-radius:11px;background:#fbf7ee;font-size:11px;color:#6f6659;min-width:0}
+.reply-bar .rb-ic{flex:0 0 auto;color:#a08a55;font-weight:800}
+.reply-bar .rb-txt{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reply-bar .rb-txt b{font-weight:800;color:#4f473c}
+.reply-bar button{flex:0 0 auto;border:0;background:transparent;color:#8d867b;font-size:16px;line-height:1;
+  padding:0 4px;cursor:pointer;border-radius:6px}
+.reply-bar button:hover{color:#5c5348;background:#f1ead9}
+
+/* ---------- @ 멘션 자동완성 ---------- */
+.mention-pop{position:absolute;left:10px;right:auto;width:min(360px,calc(100% - 20px));bottom:calc(100% + 6px);z-index:8;
+  max-height:min(38vh,290px);overflow-y:auto;background:#fff;border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 14px 34px rgba(66,54,40,.17);padding:4px}
+.mp-opt{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;border:0;background:transparent;
+  border-radius:10px;padding:4px 8px;font-size:12.5px;color:var(--ink2);cursor:pointer;text-align:left}
+.mp-opt:hover{background:#faf7f0}
+.mp-opt[aria-selected="true"]{background:#fbf3e2;box-shadow:inset 0 0 0 1px #ecdcb8}
+.mp-opt .mp-av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;
+  font-size:10px;font-weight:800;color:#fff;background:#b8a4e3}
+.mp-opt b{font-weight:800;color:var(--ink);white-space:nowrap}
+.mp-opt .mp-role{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--muted)}
+.mp-opt .mp-in{flex:0 0 auto;margin-left:auto;font-size:9px;font-weight:800;color:#6a53a8;
+  background:var(--lilac-l);border:1px solid var(--lilac-b);border-radius:999px;padding:0 6px;line-height:1.7}
+.mp-empty{padding:9px 10px;font-size:11.5px;color:var(--muted)}
 
 /* ---------- composer ---------- */
 .chips{flex:0 0 auto;display:flex;flex-wrap:nowrap;gap:6px;padding:10px 14px 2px;background:#fff;
@@ -433,7 +508,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .chip[data-name="슈봉이"]{background:#fdeceb;border-color:#f3c6c0;color:#9c2b2b}
 .chip[data-name="봄이"]{background:#f1f8e9;border-color:#d9e8c0;color:#557a1e}
 .chip[data-name="치즈"]{background:#e0f2f1;border-color:#bfe3e0;color:#00695c}
-.composer{flex:0 0 auto;border-top:1px solid var(--line2);background:#fff;
+.composer{position:relative;flex:0 0 auto;border-top:1px solid var(--line2);background:#fff;
   padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
 .row{display:flex;gap:8px;align-items:flex-end}
 #input{flex:1 1 auto;min-height:44px;max-height:124px;resize:none;border:1px solid var(--line);border-radius:20px;
@@ -640,6 +715,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .feed-head b{font-size:12px}
   .room-chip{max-width:108px;min-height:34px;padding:4px 9px;font-size:11.5px}
   .dec-chip{max-width:112px;min-height:34px;padding:4px 8px;font-size:11.5px}
+  .fail-chip{max-width:94px;min-height:34px;padding:4px 8px;font-size:11.5px}
+  .livebar{padding:4px 12px;font-size:11px}
+  .mention-pop{left:8px;right:8px;width:auto;max-height:min(34vh,240px)}
   .f-list{padding:12px 12px 10px;gap:11px}
   .f-item{max-width:94%}
   .f-txt{font-size:13px;line-height:1.65;padding:9px 12px}
@@ -781,11 +859,13 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <b>활동 · 대화</b>
           <button class="room-chip" id="roomChip" type="button" aria-haspopup="dialog" aria-expanded="false" title="채팅방 바꾸기"><span class="ri" id="roomChipIcon" aria-hidden="true">💬</span><span id="roomChipTxt">전체</span><span class="cv" aria-hidden="true">▾</span></button>
           <button class="room-chip dec-chip" id="decChip" type="button" aria-haspopup="dialog" aria-expanded="false" data-n="0" title="결정할 것 보기" aria-label="결정할 것 보기"><span aria-hidden="true">☑️</span><span>결정</span><span class="dnum" id="decChipNum">0</span></button>
+          <button class="room-chip fail-chip" id="failChip" type="button" aria-pressed="false" data-n="0" title="이 방에서 실패로 끝난 응답만 보기" aria-label="실패한 응답만 보기"><span aria-hidden="true">⚠️</span><span>실패</span><span class="dnum" id="failChipNum">0</span></button>
           <span class="cnt" id="feedCnt">0</span>
           <span class="filt" id="filt" hidden><span id="filtName"></span><button type="button" id="filtClear" aria-label="필터 해제">×</button></span>
           <span class="grow"></span>
           <span class="live" id="live2" data-on=""><i></i></span>
         </div>
+        <div class="livebar" id="liveBar" role="status" aria-live="polite" hidden><span class="lb-bolt" aria-hidden="true">⚡</span><span class="lb-txt" id="liveBarTxt"></span><span class="lb-time" id="liveBarTime"></span></div>
         <div class="f-list" id="feed" aria-live="polite"></div>
         <button class="jump" id="jump" type="button" hidden>새 메시지 ↓</button>
         <div class="chips" id="chips">
@@ -804,7 +884,13 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <button class="chip" type="button" data-name="치즈">@치즈</button>
         </div>
         <form class="composer" id="form">
+          <div class="reply-bar" id="replyBar" hidden>
+            <span class="rb-ic" aria-hidden="true">↩</span>
+            <span class="rb-txt" id="replyBarTxt"></span>
+            <button type="button" id="replyCancel" aria-label="답장 취소">×</button>
+          </div>
           <div class="attach-previews" id="attachPreviews" hidden></div>
+          <div class="mention-pop" id="mentionPop" role="listbox" aria-label="멘션할 사람 고르기" hidden></div>
           <div class="row">
             <input id="fileInput" type="file" accept="image/*" multiple hidden>
             <button id="attachBtn" type="button" title="이미지 첨부 (최대 4장 · 붙여넣기/드래그 가능)" aria-label="이미지 첨부">🖼️</button>
@@ -1251,6 +1337,7 @@ const feedEls = new Map();   // 메시지 key → DOM(스트리밍 청크 시 �
 const feedSigs = new Map();  // 메시지 key → 내용 지문
 let feedKeys = "";           // 목록 구조(순서·구성) 지문
 let feedFilterKey = null;    // 마지막 전체 렌더 때의 필터(빈 화면 문구가 필터 따라 바뀌게)
+let feedFailKey = false;     // 마지막 전체 렌더 때의 '실패만 보기' 상태
 let feedRoomKey = null;      // 마지막 전체 렌더 때의 채팅방(방을 바꾸면 다시 그린다)
 const liveEl = $("#live"), liveTxt = $("#liveTxt"), live2 = $("#live2");
 const officePanel = $("#officePanel"), collapseBtn = $("#collapse"), toastEl = $("#toast");
@@ -1258,6 +1345,10 @@ const sumPickle = $("#sumPickle"), sumAi = $("#sumAi"), sumMuse = $("#sumMuse"),
 const filtEl = $("#filt"), filtName = $("#filtName"), filtClear = $("#filtClear");
 const usageEls = { pickle: $("#usagePickle"), ai: $("#usageAi"), muse: $("#usageMuse"), keyring: $("#usageKeyring"), free: $("#usageFree") };
 const formEl = $("#form"), inputEl = $("#input"), sendBtn = $("#send"), chipsEl = $("#chips");
+const liveBarEl = $("#liveBar"), liveBarTxt = $("#liveBarTxt"), liveBarTime = $("#liveBarTime");
+const failChipEl = $("#failChip"), failChipNum = $("#failChipNum");
+const replyBarEl = $("#replyBar"), replyBarTxt = $("#replyBarTxt"), replyCancelEl = $("#replyCancel");
+const mentionPopEl = $("#mentionPop");
 
 /* ---------- state ---------- */
 let detach = [];
@@ -1272,6 +1363,8 @@ let rawMessages = null;
 let lastStatusVal = null;
 let lastUsageVal = null;
 let filterKey = null;
+let failOnly = false;       // 이 방의 실패한 응답만 보기
+let replyTo = null;         // 답장 대상 { key, sender, text }
 let maxTs = 0;
 let unread = 0;
 let booting = true;
@@ -1923,6 +2016,55 @@ function renderStatus(val) {
   sumPickle.title = sumAi.title = sumMuse.title = sumKeyring.title = "온라인 = 응답 검증 완료 · 작업 중 · 대기 중(연결 정상). 한도 소진·차단·확인 전은 빠집니다.";
   if (lastUsageVal) renderUsage(lastUsageVal);
   if (mcardKey) syncMemberState();
+  renderLiveBar();
+}
+
+/* ---------- 지금 작업 중(라이브 바) ---------- */
+/* /status에 working인 좌석이 있을 때만 피드 머리 아래에 한 줄로 보여 준다.
+   브리지가 죽어 상태가 멈춘 경우를 위해 마지막 갱신이 RECENT_MS(15분)보다 오래된 working은 빼는다. */
+function fmtElapsed(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
+function liveWorkers() {
+  const out = [];
+  const now = Date.now();
+  TEAM.forEach((t) => {
+    const g = statusOf(t, lastStatusVal || {});
+    if (g.state !== "working") return;
+    if (g.ts && now - g.ts > RECENT_MS) return;
+    const st = g.node || {};
+    out.push({ key: t.key, name: t.name, color: t.color, task: String(st.task || st.bubble || "").trim(), since: g.ts || 0 });
+  });
+  return out;
+}
+let liveSig = "";
+function renderLiveBar() {
+  if (!liveBarEl) return;
+  const ws = liveWorkers();
+  if (!ws.length) {
+    liveBarEl.hidden = true;
+    liveBarTxt.textContent = "";
+    liveBarTime.textContent = "";
+    liveSig = "";
+    return;
+  }
+  const sig = ws.map((w) => w.key + "|" + w.task + "|" + w.since).join("~");
+  if (sig !== liveSig) {
+    liveSig = sig;
+    const show = ws.slice(0, 2);
+    const parts = show.map((w) => {
+      const task = w.task.length > 34 ? w.task.slice(0, 34).trim() + "…" : w.task;
+      return "<b>" + esc(w.name) + "</b>" + (task ? " <span class=\"lb-task\">· " + esc(task) + "</span>" : "");
+    });
+    let html = "작업 중: " + parts.join("<span class=\"lb-sep\"> / </span>");
+    if (ws.length > show.length) html += "<span class=\"lb-sep\"> · </span>외 " + (ws.length - show.length) + "명";
+    liveBarTxt.innerHTML = html;
+    liveBarTxt.title = ws.map((w) => w.name + (w.task ? " — " + w.task : "")).join("\n");
+  }
+  liveBarEl.hidden = false;
+  const oldest = Math.min.apply(null, ws.map((w) => w.since || 0).filter(Boolean));
+  liveBarTime.textContent = isFinite(oldest) ? fmtElapsed(Date.now() - oldest) : "";
 }
 
 /* ---------- activity feed ---------- */
@@ -1976,8 +2118,14 @@ function senderTag(m) {
 }
 
 /* 멘션 이름 — 긴 별칭을 앞에 둔다('클로드'가 '클로드 블로그'를 먼저 잡아먹지 않게).
-   맥모닝 브리지 명세(2026-12-01) 목록에 '클로드 비서실장' 띄어쓰기형만 보태 쓴다. */
-const MENTION_RE = /@(클로드\s?비서실장|클로드\s?블로그|claude_blog|열매달|겨울이|맥모닝|클로드|비서실장|블로그|제미나이|코덱스|지피티|GPT|gpt|가을이|여름이|열하루|슈봉이|봄이|치즈|전체)/g;
+   목록은 TEAM(12석)과 옛 표기에서 만들어, 멤버를 추가하면 이 한 곳만 고치면 된다. */
+const MENTION_LEGACY = [
+  "클로드 비서실장", "클로드 블로그", "claude_blog", "비서실장", "블로그",
+  "지피티", "GPT", "gpt", "전체"
+];
+function reEsc(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+const MENTION_TOKENS = [...new Set(MENTION_LEGACY.concat(TEAM.map((t) => t.name)))].sort((a, b) => b.length - a.length);
+const MENTION_RE = new RegExp("@(" + MENTION_TOKENS.map((t) => reEsc(t).replace(/ /g, "\\s?")).join("|") + ")", "g");
 /* 한 자리 두 세션은 멘션도 한 이름으로 모은다(클로드 비서실장·블로그 → 클로드, GPT → 코덱스) */
 const MENTION_CANON = {
   "클로드 비서실장": "클로드", "클로드비서실장": "클로드", "비서실장": "클로드",
@@ -2001,6 +2149,101 @@ function fillText(node, text) {
   }
   if (i < text.length) node.append(text.slice(i));
 }
+
+/* ---------- 실패 표시 · 답장 인용 ---------- */
+/* 브리지는 status로 pending → working → done|failed를 남긴다. failed만 '실패'로 본다. */
+function isFailed(m) {
+  return String((m && m.status) || "").toLowerCase() === "failed";
+}
+/* 오류 코드 — errorCode(권장) → 메시지 본문 순으로 찾는다. */
+function failCodeOf(m) {
+  if (!m) return "";
+  const raw = String(m.errorCode || m.error_code || m.code || "").trim();
+  const hay = raw + " " + String(m.text || "");
+  if (/CLI_EXIT_1/i.test(hay)) return "CLI_EXIT_1";
+  if (/\b429\b|rate.?limit/i.test(hay)) return "429";
+  if (/QUOTA/i.test(hay)) return "QUOTA";
+  return raw ? raw.slice(0, 20) : "";
+}
+const FAIL_RECENT_MS = 24 * 60 * 60 * 1000;
+/* 24시간 안의 실패만 붉게 — 오래된 실패는 옅은 배지로 남긴다 */
+function failIsRecent(m) {
+  return !!m && Date.now() - (m.ts || 0) <= FAIL_RECENT_MS;
+}
+/* 이 방에서 실패로 끝난 응답 수(헤더 칩 숫자·필터 기준) */
+function roomFailedCount(room) {
+  return msgs.filter((m) => messageRoom(m, msgIndex, 0) === room && isFailed(m)).length;
+}
+/* 답장 표기는 inReplyTo(브라우저·뮤즈 브리지)와 replyTo(클로드·코덱스·GPT 브리지) 둘 다 받는다. */
+function replyParentKey(m) {
+  return String((m && (m.inReplyTo || m.replyTo)) || "").trim();
+}
+/* 답장 인용 줄 — 원문 발신자 + 한 줄 스니펫. 원문이 로드되지 않았으면 replyPreview 스냅샷을 쓴다. */
+function replyQuoteEl(m) {
+  const key = replyParentKey(m);
+  const snap = m.replyPreview && typeof m.replyPreview === "object" ? m.replyPreview : null;
+  const parent = msgIndex.get(key);
+  const whoName = snap && snap.sender ? String(snap.sender) : parent ? senderName(parent) : "";
+  const body = snap && snap.text != null ? String(snap.text) : parent ? String(parent.text || "") : "";
+  const missing = !parent && !snap;
+  const q = document.createElement("button");
+  q.type = "button";
+  q.className = "f-quote" + (missing ? " missing" : "");
+  q.dataset.jump = key;
+  const ar = document.createElement("span");
+  ar.className = "fq-ar";
+  ar.textContent = "↩";
+  const w = document.createElement("span");
+  w.className = "fq-who";
+  w.textContent = missing ? "원문을 찾을 수 없어요" : whoName || "원문";
+  q.append(ar, w);
+  const oneLine = body.replace(/\s+/g, " ").trim();
+  if (!missing) {
+    const tx = document.createElement("span");
+    tx.className = "fq-txt";
+    tx.textContent = oneLine ? (oneLine.length > 70 ? oneLine.slice(0, 70) + "…" : oneLine) : "첨부 이미지";
+    q.append(tx);
+  }
+  q.title = missing
+    ? "이전 기록이라 원문이 화면에 없어요"
+    : (whoName || "원문") + " 메시지로 이동" + (oneLine ? ": " + oneLine.slice(0, 100) : "");
+  return q;
+}
+/* 원문 메시지로 스크롤 점프 + 잠깐 강조. 다른 방·필터에 가려져 있으면 먼저 풀고 다시 찾는다. */
+function jumpToMessage(key) {
+  key = String(key || "");
+  if (!key) return false;
+  const sel = '[data-msg-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]';
+  const findEl = () => feedEl.querySelector(sel);
+  let el = findEl();
+  if (!el) {
+    const target = msgIndex.get(key);
+    if (target) {
+      const room = messageRoom(target, msgIndex, 0);
+      if (filterKey) toggleFilter(null, true);
+      if (failOnly) { failOnly = false; syncFailChip(); }
+      if (room !== currentRoom) selectRoom(room);
+      else renderFeed(rawMessages, { keep: true });
+      /* 방 전환이 예약한 '저장된 자리 복원'이 점프를 덮지 않게 취소한다 */
+      pendingRestoreRoom = null;
+      restoreTarget = null;
+      el = findEl();
+    }
+  }
+  if (!el) { toast("이전 기록이라 화면에 없어요."); return false; }
+  feedPinned = false;
+  feedPosLocked = false;
+  feedStickOnce = false;
+  scrollQuietUntil = performance.now() + 700;
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  document.querySelectorAll(".f-item.flash").forEach((n) => n.classList.remove("flash"));
+  void el.offsetWidth;
+  el.classList.add("flash");
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => el.classList.remove("flash"), 1300);
+  return true;
+}
+let flashTimer = 0;
 
 function buildItem(m) {
   const wrap = document.createElement("div");
@@ -2042,14 +2285,43 @@ function buildItem(m) {
     t.title = new Date(m.ts).toLocaleString("ko-KR");
     who.append(t);
   }
-  // 스트리밍 중인 답변(맥모닝이 같은 메시지 text를 PATCH로 덮어쓰는 동안)
-  if (k !== "user" && String(m.status || "").toLowerCase() === "streaming") {
+  /* 실패로 끝난 응답은 완료 메시지와 다르게 보이게 한다 — 24시간 안의 실패는 붉게, 오래된 건 옅게.
+     배지를 누르면 이 방의 실패만 모아 본다. */
+  if (isFailed(m)) {
+    const code = failCodeOf(m);
+    const fb = document.createElement("button");
+    fb.type = "button";
+    fb.className = "f-fail" + (failIsRecent(m) ? "" : " old");
+    fb.append("실패");
+    if (code) {
+      const cd = document.createElement("code");
+      cd.textContent = code;
+      fb.append(cd);
+    }
+    fb.title = "이 응답은 실패로 끝났어요" + (code ? " (" + code + ")" : "") + (failIsRecent(m) ? "" : " · " + rel(m.ts)) + " — 눌러서 이 방의 실패만 보기";
+    who.append(fb);
+  }
+  // 스트리밍·작업 중인 답변(브리지가 같은 메시지 text를 PATCH로 덮어쓰는 동안)
+  const liveStatus = String(m.status || "").toLowerCase();
+  if (k !== "user" && (liveStatus === "streaming" || liveStatus === "working")) {
     const sb = document.createElement("span");
     sb.className = "f-live";
-    sb.textContent = "작성 중…";
+    sb.textContent = liveStatus === "working" ? "작업 중…" : "작성 중…";
     who.append(sb);
   }
+  /* 답장 달기 — 데스크톱은 메시지에 마우스를 올리거나, 터치에서는 옅게 항상 보인다. */
+  const rb = document.createElement("button");
+  rb.type = "button";
+  rb.className = "f-reply";
+  rb.dataset.reply = m.key || "";
+  rb.textContent = "↩ 답장";
+  rb.title = senderName(m) + "님 메시지에 답장";
+  rb.setAttribute("aria-label", senderName(m) + " 메시지에 답장");
+  who.append(rb);
   body.append(who);
+
+  /* 답장 인용 — 원문 발신자 + 한 줄 스니펫. 누르면 원문으로 점프하고 잠깐 강조한다. */
+  if (replyParentKey(m)) body.append(replyQuoteEl(m));
 
   if (String(m.text || "").trim()) {
     const txt = document.createElement("div");
@@ -2360,8 +2632,13 @@ if (unreadChipsEl) {
 if (unreadAllBtn) unreadAllBtn.addEventListener("click", markAllRead);
 
 function msgSig(m) {
+  const rk = replyParentKey(m);
+  const rp = rk ? msgIndex.get(rk) : null;
   return [
     m.text || "", m.status || "", m.ts || "",
+    m.errorCode || m.error_code || m.code || "",
+    rk, rp ? String(rp.text || "").slice(0, 80) : "",
+    m.replyPreview && m.replyPreview.text ? String(m.replyPreview.text).slice(0, 80) : "",
     Array.isArray(m.imageIds) ? m.imageIds.join("+") : "",
     Array.isArray(m.images) ? m.images.length : 0
   ].join("\u0001");
@@ -2407,8 +2684,16 @@ function renderFeed(val, opts) {
   }
   maxTs = Math.max(maxTs, latest);
 
-  const list = filterKey ? scope.filter((m) => senderKey(m) === filterKey) : scope;
+  let list = filterKey ? scope.filter((m) => senderKey(m) === filterKey) : scope;
+  if (failOnly) list = list.filter(isFailed);
   const keysNow = list.map((m) => m.key).join(",");
+  const failN = scope.filter(isFailed).length;
+  if (failChipEl) {
+    failChipEl.dataset.n = String(failN);
+    failChipEl.setAttribute("aria-pressed", failOnly ? "true" : "false");
+    failChipEl.title = failOnly ? "실패한 응답만 보는 중 — 눌러서 해제" : "이 방에서 실패로 끝난 응답 " + failN + "건만 보기";
+    if (failChipNum) failChipNum.textContent = String(failN);
+  }
 
   /* 스크롤 마무리: 따라 내려가기 → 저장된 위치 복원 → 읽던 위치 유지 */
   const applyScroll = () => {
@@ -2442,7 +2727,7 @@ function renderFeed(val, opts) {
   // 목록 구조가 그대로면 내용이 바뀐 항목만 제자리에서 갈아 끼운다.
   // (맥모닝이 codex app-server 청크를 같은 메시지의 text에 PATCH로 덮어쓸 때 화면 전체를 다시 그리지 않게)
   // 필터가 바뀌면 빈 화면 문구도 바뀌어야 해서, 필터까지 같을 때만 이 빠른 경로를 탄다.
-  if (keysNow === feedKeys && list.length === feedEls.size && filterKey === feedFilterKey && currentRoom === feedRoomKey) {
+  if (keysNow === feedKeys && list.length === feedEls.size && filterKey === feedFilterKey && currentRoom === feedRoomKey && failOnly === feedFailKey) {
     let touched = 0;
     list.forEach((m) => {
       const sig = msgSig(m);
@@ -2469,7 +2754,9 @@ function renderFeed(val, opts) {
     const e = document.createElement("div");
     e.className = "f-empty";
     const roomName = (ROOM_MAP[currentRoom] || ROOM_MAP.main).name;
-    e.innerHTML = filterKey
+    e.innerHTML = failOnly
+      ? "<div><b>실패한 응답이 없어요</b>" + roomName + "에서 실패로 끝난 응답이 없습니다. 헤더의 <b>실패</b>를 다시 누르면 전체 대화로 돌아가요.</div>"
+      : filterKey
       ? "<div><b>아직 기록이 없어요</b>" + (M[filterKey] ? M[filterKey].name : "이 사람") + "의 활동이 올라오면 여기에 보여요.</div>"
       : currentRoom !== "main"
         ? "<div><b>" + roomName + "에는 아직 대화가 없어요</b>여기서 보내면 이 방으로 기록되고, 이 방 대화만 모아 보여요.</div>"
@@ -2495,6 +2782,7 @@ function renderFeed(val, opts) {
   feedKeys = keysNow;
   feedFilterKey = filterKey;
   feedRoomKey = currentRoom;
+  feedFailKey = failOnly;
   feedCnt.textContent = list.length + "건";
   updateRoomCounts();
   refreshUnread();
@@ -2519,6 +2807,40 @@ function toggleFilter(key, silent) {
   if (!silent) renderFeed(rawMessages, { keep: true });
 }
 filtClear.addEventListener("click", () => toggleFilter(null));
+
+/* ---------- 실패만 보기 ---------- */
+function syncFailChip() {
+  if (failChipEl) failChipEl.setAttribute("aria-pressed", failOnly ? "true" : "false");
+}
+function toggleFailFilter(on) {
+  const next = typeof on === "boolean" ? on : !failOnly;
+  if (next === failOnly) return failOnly;
+  failOnly = next;
+  syncFailChip();
+  renderFeed(rawMessages, { keep: true });
+  if (failOnly && !feedEl.querySelector(".f-item")) toast("이 방에는 실패로 끝난 응답이 없어요.");
+  return failOnly;
+}
+if (failChipEl) failChipEl.addEventListener("click", () => toggleFailFilter());
+/* 피드 안 클릭: 인용 줄 → 원문 점프, ↩ 답장 → 답장 대상 지정, 실패 배지 → 실패만 보기 */
+feedEl.addEventListener("click", (e) => {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  const q = t.closest(".f-quote");
+  if (q) {
+    if (q.classList.contains("missing")) { toast("이전 기록이라 원문이 화면에 없어요."); return; }
+    jumpToMessage(q.dataset.jump);
+    return;
+  }
+  const r = t.closest(".f-reply");
+  if (r) {
+    const m = msgIndex.get(r.dataset.reply);
+    if (m) setReplyTo(m);
+    return;
+  }
+  const f = t.closest(".f-fail");
+  if (f) { toggleFailFilter(true); return; }
+});
 
 const imgCache = new Map();
 async function loadRtdbImage(id) {
@@ -2656,6 +2978,129 @@ function autoGrow() {
   inputEl.style.height = "auto";
   inputEl.style.height = Math.min(inputEl.scrollHeight, 124) + "px";
 }
+/* ---------- 답장(인용) 작성 ---------- */
+function setReplyTo(m) {
+  if (!m || !m.key) return;
+  replyTo = {
+    key: m.key,
+    sender: senderName(m),
+    text: String(m.text || "").replace(/\s+/g, " ").trim().slice(0, 120)
+  };
+  renderReplyBar();
+  inputEl.focus();
+  try { inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length); } catch (e) {}
+}
+function clearReplyTo() {
+  replyTo = null;
+  renderReplyBar();
+}
+function renderReplyBar() {
+  if (!replyBarEl) return;
+  if (!replyTo) { replyBarEl.hidden = true; replyBarTxt.textContent = ""; return; }
+  replyBarTxt.innerHTML = "<b>" + esc(replyTo.sender) + "</b> · " + esc(replyTo.text || "첨부 이미지");
+  replyBarTxt.title = replyTo.sender + ": " + (replyTo.text || "첨부 이미지");
+  replyBarEl.hidden = false;
+}
+if (replyCancelEl) replyCancelEl.addEventListener("click", () => { clearReplyTo(); inputEl.focus(); });
+
+/* ---------- @ 멘션 자동완성 ---------- */
+/* 지금 방 멤버를 먼저, 그다음 나머지 좌석, 마지막에 @전체 — 방 격리를 지키며 고를 수 있게 한다. */
+const mentionState = { open: false, items: [], active: 0, start: 0, end: 0, query: "" };
+let mentionComposing = false;
+function mentionCandidates(q) {
+  const ql = q.toLowerCase();
+  const roomSet = new Set(roomMembers(currentRoom));
+  const isolated = currentRoom !== "main";
+  const order = [];
+  roomMembers(currentRoom).forEach((k) => { if (M[k] && order.indexOf(k) < 0) order.push(k); });
+  KEYS.forEach((k) => { if (order.indexOf(k) < 0) order.push(k); });
+  const out = order
+    .map((k) => ({ key: k, name: M[k].name, role: M[k].role || "", color: M[k].color, inRoom: isolated && roomSet.has(k) }))
+    .filter((x) => !ql || x.name.toLowerCase().indexOf(ql) === 0 || x.key.toLowerCase().indexOf(ql) === 0);
+  if (!ql || "전체".indexOf(ql) === 0) out.push({ key: "all", name: "전체", role: "이 방 멤버 모두", color: "#2b2723", inRoom: false });
+  return out;
+}
+function closeMention() {
+  if (!mentionState.open) return;
+  mentionState.open = false;
+  mentionState.items = [];
+  if (mentionPopEl) { mentionPopEl.hidden = true; mentionPopEl.textContent = ""; }
+  if (inputEl) {
+    inputEl.setAttribute("aria-expanded", "false");
+    inputEl.removeAttribute("aria-activedescendant");
+  }
+}
+function renderMentionPop() {
+  if (!mentionPopEl) return;
+  const items = mentionState.items;
+  mentionPopEl.innerHTML = items.map((x, i) =>
+    '<button type="button" class="mp-opt" role="option" id="mp-opt-' + i + '" data-i="' + i + '" aria-selected="' + (i === mentionState.active ? "true" : "false") + '">' +
+    '<span class="mp-av" aria-hidden="true" style="background:' + esc(x.color) + '">' + esc(x.name.slice(0, 1)) + '</span>' +
+    '<b>' + esc(x.name) + '</b><span class="mp-role">' + esc(x.role) + '</span>' +
+    (x.inRoom ? '<span class="mp-in">이 방</span>' : "") + "</button>"
+  ).join("");
+  mentionPopEl.hidden = false;
+  inputEl.setAttribute("role", "combobox");
+  inputEl.setAttribute("aria-autocomplete", "list");
+  inputEl.setAttribute("aria-controls", "mentionPop");
+  inputEl.setAttribute("aria-expanded", "true");
+  inputEl.setAttribute("aria-activedescendant", "mp-opt-" + mentionState.active);
+  const sel = mentionPopEl.querySelector('[aria-selected="true"]');
+  if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: "nearest" });
+}
+function moveMention(d) {
+  const n = mentionState.items.length;
+  if (!n) return;
+  mentionState.active = (mentionState.active + d + n) % n;
+  renderMentionPop();
+}
+function chooseMention(i) {
+  const it = mentionState.items[i];
+  if (!it) return false;
+  const v = inputEl.value;
+  const token = "@" + it.name + " ";
+  inputEl.value = v.slice(0, mentionState.start) + token + v.slice(mentionState.end);
+  const pos = mentionState.start + token.length;
+  closeMention();
+  inputEl.focus();
+  try { inputEl.setSelectionRange(pos, pos); } catch (e) {}
+  autoGrow();
+  updateSendState();
+  return true;
+}
+/* 캐럿 앞의 @이름 조각을 보고 후보를 띄운다. 한글 IME 조합 중에는 띄우지 않는다. */
+function updateMention() {
+  if (!inputEl || mentionComposing) return;
+  const v = inputEl.value;
+  const caret = inputEl.selectionStart == null ? v.length : inputEl.selectionStart;
+  const m = /(^|[\s\n])@([가-힣a-zA-Z0-9_]*)$/.exec(v.slice(0, caret));
+  if (!m || caret !== inputEl.selectionEnd) { closeMention(); return; }
+  const query = m[2] || "";
+  const sameQuery = mentionState.open && query === mentionState.query;
+  const items = mentionCandidates(query);
+  if (!items.length) { closeMention(); return; }
+  mentionState.open = true;
+  mentionState.items = items;
+  mentionState.start = caret - query.length - 1;
+  mentionState.end = caret;
+  mentionState.query = query;
+  mentionState.active = sameQuery ? Math.min(mentionState.active, items.length - 1) : 0;
+  renderMentionPop();
+}
+if (mentionPopEl) {
+  /* pointerdown에서 처리해 입력창 포커스를 잃기 전에 넣는다 */
+  mentionPopEl.addEventListener("pointerdown", (e) => {
+    const o = e.target.closest(".mp-opt");
+    if (!o) return;
+    e.preventDefault();
+    chooseMention(Number(o.dataset.i));
+  });
+}
+inputEl.addEventListener("compositionstart", () => { mentionComposing = true; closeMention(); });
+inputEl.addEventListener("compositionend", () => { mentionComposing = false; setTimeout(updateMention, 0); });
+inputEl.addEventListener("click", () => updateMention());
+inputEl.addEventListener("blur", () => setTimeout(closeMention, 140));
+
 function insertMention(name) {
   const token = "@" + name + " ";
   const start = inputEl.selectionStart ?? inputEl.value.length;
@@ -2678,8 +3123,16 @@ const roomChipEl = $("#roomChip");
 if (roomChipEl) roomChipEl.addEventListener("click", openRooms);
 const decChipEl = $("#decChip");
 if (decChipEl) decChipEl.addEventListener("click", openDecisions);
-inputEl.addEventListener("input", () => { autoGrow(); updateSendState(); });
+inputEl.addEventListener("input", () => { autoGrow(); updateSendState(); updateMention(); });
 inputEl.addEventListener("keydown", (e) => {
+  /* 멘션 후보가 떠 있으면 방향키·Tab·Enter는 후보 선택으로 쓴다 */
+  if (mentionState.open) {
+    if (e.key === "ArrowDown") { e.preventDefault(); moveMention(1); return; }
+    if (e.key === "ArrowUp") { e.preventDefault(); moveMention(-1); return; }
+    if ((e.key === "Tab" || e.key === "Enter") && !e.isComposing) { e.preventDefault(); chooseMention(mentionState.active); return; }
+    if (e.key === "Escape") { e.preventDefault(); closeMention(); return; }
+  }
+  if (e.key === "Escape" && replyTo) { e.preventDefault(); clearReplyTo(); return; }
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
     formEl.requestSubmit();
@@ -2711,6 +3164,12 @@ formEl.addEventListener("submit", async (e) => {
       status: "pending",
       ts: now
     };
+    /* 답장이면 원문 키와 한 줄 스냅샷을 함께 남긴다(원문이 지워져도 인용이 보이게). */
+    if (replyTo) {
+      const parent = msgIndex.get(replyTo.key);
+      payload.replyTo = replyTo.key;
+      payload.replyPreview = { sender: replyTo.sender, text: replyTo.text, ts: parent ? parent.ts || now : now };
+    }
     if (imageIds.length) payload.imageIds = imageIds;
     feedStickOnce = true; // 내가 보낸 메시지는 항상 맨 아래로 따라간다
     feedPosLocked = false;
@@ -2718,6 +3177,8 @@ formEl.addEventListener("submit", async (e) => {
     await push(ref(db, "messages"), payload);
     inputEl.value = "";
     pendingImages = [];
+    clearReplyTo();
+    closeMention();
     renderAttachPreviews();
     autoGrow();
     toggleFilter(null);
@@ -3357,6 +3818,11 @@ function leave() {
   unread = 0;
   paintTitle();
   toggleFilter(null);
+  failOnly = false;
+  syncFailChip();
+  clearReplyTo();
+  closeMention();
+  if (liveBarEl) liveBarEl.hidden = true;
   inputEl.value = "";
   autoGrow();
   sendBtn.disabled = true;
@@ -3496,6 +3962,8 @@ document.querySelectorAll(".ugroup[data-group]").forEach((group) => {
 window.addEventListener("online", () => setLive(true));
 window.addEventListener("offline", () => setLive(false));
 setInterval(() => { if (lastStatusVal) renderStatus(lastStatusVal); }, 45000);
+/* 라이브 바의 경과 시간만 10초마다 새로 센다(다른 화면은 건드리지 않는다) */
+setInterval(renderLiveBar, 10000);
 setTimeout(() => { if (document.body.dataset.screen === "boot") { booting = false; setScreen("lock"); } }, 6000);
 
 window.__office = {
@@ -3607,7 +4075,43 @@ window.__office = {
   openMember(key) { closeMember(); openMember(key); return this.memberCard; },
   closeMember() { closeMember(); return this.memberCard; },
   get states() { return Object.fromEntries([...document.querySelectorAll(".seat")].map((s) => [s.dataset.key, s.dataset.state])); },
-  get streamingBadges() { return document.querySelectorAll('.f-live').length; }
+  get streamingBadges() { return document.querySelectorAll('.f-live').length; },
+
+  /* ---- R2: 라이브 바 · 실패 배지/필터 ---- */
+  get liveBar() {
+    return {
+      visible: !!(liveBarEl && !liveBarEl.hidden),
+      text: liveBarTxt ? liveBarTxt.textContent : "",
+      html: liveBarTxt ? liveBarTxt.innerHTML : "",
+      time: liveBarTime ? liveBarTime.textContent : "",
+      workers: liveWorkers().map((w) => ({ key: w.key, name: w.name, task: w.task }))
+    };
+  },
+  get failFilter() { return failOnly; },
+  get failCount() { return roomFailedCount(currentRoom); },
+  get failBadges() {
+    return [...document.querySelectorAll(".f-who .f-fail")].map((b) => ({
+      text: b.textContent, old: b.classList.contains("old")
+    }));
+  },
+  setFailFilter(on) { return toggleFailFilter(!!on); },
+  /* ---- R3: 답장 인용 · 점프 · @자동완성 ---- */
+  get quotes() {
+    return [...document.querySelectorAll(".f-quote")].map((q) => ({
+      jump: q.dataset.jump || "",
+      who: (q.querySelector(".fq-who") || {}).textContent || "",
+      text: (q.querySelector(".fq-txt") || {}).textContent || "",
+      missing: q.classList.contains("missing")
+    }));
+  },
+  jumpTo(key) { return jumpToMessage(key); },
+  get flashes() { return document.querySelectorAll(".f-item.flash").length; },
+  get replyDraft() { return replyTo ? { key: replyTo.key, sender: replyTo.sender, text: replyTo.text } : null; },
+  setReply(key) { const m = msgIndex.get(key); if (!m) return null; setReplyTo(m); return this.replyDraft; },
+  clearReply() { clearReplyTo(); return this.replyDraft; },
+  get replyBar() { return { hidden: !(replyBarEl && !replyBarEl.hidden), text: replyBarTxt ? replyBarTxt.textContent : "" }; },
+  get mention() { return { open: mentionState.open, active: mentionState.active, query: mentionState.query, items: mentionState.items.map((x) => ({ name: x.name, key: x.key, inRoom: !!x.inRoom })) }; },
+  mentionItems(q) { return mentionCandidates(q || "").map((x) => ({ name: x.name, key: x.key, inRoom: !!x.inRoom })); }
 };
 const imgModalEl = $("#imgModal");
 if (imgModalEl) imgModalEl.addEventListener("click", () => { imgModalEl.hidden = true; });
