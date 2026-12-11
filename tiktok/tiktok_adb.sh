@@ -1681,6 +1681,15 @@ reward_blind_flow() {
     save_daily
     log INFO "블라인드 매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
     fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind"
+    local _now_r; _now_r=$(now_s)
+    if [ -n "$rew_y" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null && [ $((_now_r - ${LAST_BLIND_REW_TS:-0})) -ge "$REWARD_INTERVAL" ]; then
+      log INFO "블라인드 타임혜택 20분 주기 병행 탭 (y=$rew_y)"
+      tap $((W * 81 / 100)) "$rew_y"
+      sleep 2
+      close_popups
+      LAST_BLIND_REW_TS=$_now_r
+      fb_send "REWARD_BLIND_TAP y=$rew_y"
+    fi
     set_phase reward
     return 3
   fi
