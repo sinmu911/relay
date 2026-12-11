@@ -50,7 +50,7 @@ DAILY_AD_MAX="${DAILY_AD_MAX:-40}"         # 하루 매일 광고 최대 횟수
 DAILY_DONE_STOP="${DAILY_DONE_STOP:-0}"    # 일일 목표 완료 후 1=종료, 0=다음 날까지 대기
 REWARD_RETRY="${REWARD_RETRY:-180}"        # 아직 안 열렸을 때 재시도 간격
 REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 시
-AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-180}" # 광고 버튼 없음/쿨다운 시 재시도 간격
+AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-25}" # 광고 버튼 없음/쿨다운 시 재시도 간격
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
 AD_MODE="${AD_MODE:-on}"                   # on | once | off (매일 광고 시청)
@@ -1618,13 +1618,12 @@ reward_blind_flow() {
     ;; esac
   fi
   if [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null || [ -z "$btns" ]; then
-    log WARN "블라인드 리워드 스캔 실패 ($scan) — 뒤로가기로 서브화면 탈출"
+    log WARN "블라인드 리워드 스캔 실패 ($scan) — 틱톡 앱 재시작으로 리워드 메인 복귀"
     fb_send "BLIND_SCAN_FAIL ${scan:-none}"
-    back; sleep 1.5
-    ui_refresh || true
-    if ! is_blind_rewards_screen && ! on_rewards; then
-      tap_rewards_tab; sleep 4
-    fi
+    A shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    sleep 2
+    launch_tiktok; sleep 4
+    tap_rewards_tab; sleep 4
     return 1
   fi
 
@@ -1642,20 +1641,7 @@ reward_blind_flow() {
   [ "$cnt" -ge 3 ] && res_y=$(printf '%s\n' "$above" | tail -n 3 | head -n 1)
   [ "$cnt" -ge 4 ] && rew_y=$(printf '%s\n' "$above" | tail -n 4 | head -n 1)
 
-  # 1) 20분 타임 혜택 먼저 1회 탭 (있을 때만)
-  if [ -n "$rew_y" ] && [ "$rew_y" -gt $((H * 10 / 100)) ] 2>/dev/null; then
-    log INFO "블라인드 타임혜택 탭 (y=$rew_y)"
-    tap $((W * 81 / 100)) "$rew_y"
-    sleep 2
-    close_popups
-    ui_refresh || true
-    if ! on_rewards && ! is_blind_rewards_screen; then
-      back; sleep 1
-    fi
-    fb_send "REWARD_BLIND_TAP y=$rew_y"
-  fi
-
-  # 2) 매일 광고 시청하기 시작 탭
+  # 1) 매일 광고 시청하기 시작 탭 (광고 우선일 때는 상단 버튼 오탭 방지를 위해 광고부터)
   if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] && [ -n "$ad_y" ]; then
     log INFO "블라인드 매일 광고 시작 (${ADS_TODAY}→$((ADS_TODAY + 1))/${DAILY_AD_MAX}, y=$ad_y)"
     fb_send "AD_START n=$((ADS_TODAY + 1))/$DAILY_AD_MAX mode=blind y=$ad_y"
@@ -1694,6 +1680,15 @@ reward_blind_flow() {
     fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind"
     set_phase reward
     return 3
+  fi
+
+  # 2) 20분 타임 혜택 1회 탭 (상단 이벤트 배너 y<18% 오탭 방지)
+  if [ -n "$rew_y" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null; then
+    log INFO "블라인드 타임혜택 탭 (y=$rew_y)"
+    tap $((W * 81 / 100)) "$rew_y"
+    sleep 2
+    close_popups
+    fb_send "REWARD_BLIND_TAP y=$rew_y"
   fi
   return 0
 }
