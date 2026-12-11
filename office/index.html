@@ -178,6 +178,41 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:keep-all}
 .seat .bubble,.seat .plate{display:none}
 
+/* ---------- 멤버 카드(팝업 / 모바일 시트) ---------- */
+.mcard-wrap{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:18px;
+  background:rgba(38,32,26,.34);backdrop-filter:blur(2px);animation:mcardIn .14s ease-out}
+.mcard-wrap[hidden]{display:none}
+@keyframes mcardIn{from{opacity:0}to{opacity:1}}
+@keyframes mcardUp{from{transform:translateY(16px);opacity:.55}to{transform:none;opacity:1}}
+.mcard{--c:#b8a4e3;width:min(372px,100%);max-height:calc(100dvh - 36px);overflow-y:auto;
+  background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 48px rgba(38,32,26,.22);
+  padding:17px 17px 14px}
+.mcard-head{display:flex;align-items:center;gap:11px;min-width:0}
+.mcard-head .av{width:48px;height:48px}
+.mcard-id{min-width:0;display:flex;flex-direction:column;gap:1px}
+.mcard-id .nm{display:flex;align-items:center;gap:5px;min-width:0}
+.mcard-id b{font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard-id .team{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard-x{margin-left:auto;flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;
+  width:28px;height:28px;font-size:15px;line-height:1;color:var(--muted);cursor:pointer;padding:0}
+.mcard-x:hover{background:var(--sunk)}
+.mcard-state{display:flex;align-items:center;gap:6px;margin:12px 0 0;font-size:11.5px;color:var(--ink2);
+  background:var(--sunk);border:1px solid var(--line2);border-radius:11px;padding:6px 10px}
+.mcard-state .dot{width:7px;height:7px;background:#ada596}
+.mcard-sec{margin:13px 0 0}
+.mcard-sec h3{margin:0 0 6px;font-size:10.5px;font-weight:800;letter-spacing:.01em;color:var(--muted)}
+.mcard-duties{list-style:none;display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0}
+.mcard-duties li{font-size:11.5px;font-weight:700;line-height:1.5;border-radius:999px;padding:2px 9px;
+  background:color-mix(in srgb,var(--c) 13%,#fff);border:1px solid color-mix(in srgb,var(--c) 30%,#fff);color:var(--ink2)}
+.mcard-live{margin:0;font-size:11.5px;line-height:1.55;color:var(--ink2);background:#fffdf7;border:1px solid var(--line2);
+  border-radius:11px;padding:7px 10px;word-break:keep-all}
+.mcard-act{display:flex;gap:6px;margin:15px 0 0}
+.mcard-act button{flex:1 1 0;min-width:0;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 8px;
+  font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;transition:background .16s}
+.mcard-act button:hover{background:var(--sunk)}
+.mcard-act button.primary{background:var(--dark);border-color:var(--dark);color:#fff}
+.mcard-act button.primary:hover{filter:brightness(1.08)}
+
 /* ---------- 대화 ---------- */
 .feed{flex:1 1 auto;min-height:0;position:relative}
 .feed-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line2);background:#fff}
@@ -386,6 +421,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .f-item{max-width:92%}
   .f-txt{font-size:12.5px}
   .panel-usage{overflow-y:auto;min-height:0;padding-bottom:14px}
+  /* 멤버 카드는 아래에서 올라오는 시트로 */
+  .mcard-wrap{place-items:end center;padding:0}
+  .mcard{width:100%;border-radius:20px 20px 0 0;padding:15px 15px calc(13px + env(safe-area-inset-bottom));
+    animation:mcardUp .18s ease-out}
 }
 @media (max-width:620px){
   .ugrid{grid-template-columns:minmax(0,1fr)}
@@ -466,7 +505,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
       <section class="card people" id="officePanel" aria-label="비서실 현황">
         <div class="people-head">
           <span class="t">함께 있는 12명</span>
-          <span class="s" id="officeSub">아바타를 누르면 그 사람 활동만 모아 봐요</span>
+          <span class="s" id="officeSub">이름을 누르면 맡은 업무를 볼 수 있어요</span>
           <span class="grow"></span>
           <button class="mini" id="collapse" type="button" aria-expanded="true">접기</button>
         </div>
@@ -615,19 +654,21 @@ const firebaseConfig = {
 const OFFICE_EMAIL = "office@seojun.local";
 
 /* ---------- team ---------- */
+/* role = 좌석 카드에 남기는 짧은 키워드(긴 담당 멘트는 카드에 두지 않는다).
+   duties = 눌렀을 때 뜨는 멤버 카드에 보여 줄 '맡은 업무' 목록. */
 const TEAM = [
-  { key: "yeolmaedal", team: "pickle", name: "열매달", alias: [], plate: "@leeseojun79", color: "#7f68bb", role: "총괄 · SNS · 인증 · 금융", badge: "팀장" },
-  { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "트렌드 · 공고 · 야놀자" },
-  { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning"], plate: "@leeseojun55", color: "#b06f2e", role: "맥미니 · ERP · 블로그" },
-  { key: "claude", team: "ai", name: "클로드", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "비서실장 · 블로그 · 코드 · 문서", badge: "비서실장" },
-  { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "리서치 · 이미지 · 초안" },
-  { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "코드 · 자동화 · 기획 · 검수" },
-  { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "개인 비서 · 일정 · 메일 · 정리", badge: "팀장" },
-  { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "개인 비서 · 리서치 · 초안 · 검수" },
-  { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "개인 비서 · 알림 · 메모 · 일정" },
-  { key: "shubongi", team: "keyring", name: "슈봉이", alias: ["shubong"], plate: "keyring", color: "#c0392b", role: "키링 팀장 · 검토 후 업로드", badge: "팀장" },
-  { key: "bomi", team: "keyring", name: "봄이", alias: ["bom"], plate: "keyring", color: "#7cb342", role: "티스토리 · 구글블로그 작성" },
-  { key: "chijeu", team: "keyring", name: "치즈", alias: ["cheese"], plate: "keyring", color: "#00897b", role: "티스토리 · 구글블로그 작성" }
+  { key: "yeolmaedal", team: "pickle", name: "열매달", alias: [], plate: "@leeseojun79", color: "#7f68bb", role: "총괄", duties: ["총괄", "유튜브 · SNS"], badge: "팀장" },
+  { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "틱톡", duties: ["틱톡", "쇼츠", "티스토리"] },
+  { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning"], plate: "@leeseojun55", color: "#b06f2e", role: "맥미니 · ERP", duties: ["맥미니", "ERP", "인프라"] },
+  { key: "claude", team: "ai", name: "클로드", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "비서실장", duties: ["비서실장", "코드"], badge: "비서실장" },
+  { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "보조", duties: ["보조"] },
+  { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "개발 · QA", duties: ["개발", "QA"] },
+  { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "검증 · 업로드", duties: ["검증", "업로드"], badge: "팀장" },
+  { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "인스타그램", duties: ["인스타그램"] },
+  { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "뮤즈팀", duties: ["뮤즈팀"] },
+  { key: "shubongi", team: "keyring", name: "슈봉이", alias: ["shubong"], plate: "keyring", color: "#c0392b", role: "검토 · 업로드", duties: ["초안 검토", "업로드"], badge: "팀장" },
+  { key: "bomi", team: "keyring", name: "봄이", alias: ["bom"], plate: "keyring", color: "#7cb342", role: "구글블로그", duties: ["구글블로그 글 작성", "매일 3편"] },
+  { key: "chijeu", team: "keyring", name: "치즈", alias: ["cheese"], plate: "keyring", color: "#00897b", role: "티스토리", duties: ["티스토리 글 작성", "매일 3편"] }
 ];
 const KEYS = TEAM.map((t) => t.key);
 const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
@@ -1008,17 +1049,18 @@ function setScreen(name) {
 }
 
 /* ---------- seats ---------- */
-/* 참가자 칩: 아바타 · 이름(+직책 배지) · 한 줄 작업 · 상태. 아래 .state/.task/.plate/말풍선은
-   renderStatus가 그대로 채우는 자리라 이름과 클래스를 바꾸지 않는다. */
+/* 참가자 칩: 아바타 · 이름(+직책 배지) · 짧은 업무 키워드 · 상태만 둔다.
+   긴 담당 멘트는 카드에 쓰지 않는다 — 좌석을 누르면 뜨는 멤버 카드(#mcard)에서 보여 준다.
+   아래 .state/.task/.plate/말풍선은 renderStatus가 그대로 채우는 자리라 이름과 클래스를 바꾸지 않는다. */
 function seatHTML(t) {
   const badge = t.badge ? `<span class="badge">${t.badge}</span>` : "";
-  return `<button class="seat" type="button" data-key="${t.key}" data-team="${t.team}" data-state="idle" aria-pressed="false" aria-label="${t.name}${t.badge ? " " + t.badge : ""} 상태" style="--c:${t.color}">
+  return `<button class="seat" type="button" data-key="${t.key}" data-team="${t.team}" data-state="idle" aria-pressed="false" aria-haspopup="dialog" aria-label="${t.name}${t.badge ? " " + t.badge : ""} 맡은 업무" style="--c:${t.color}">
     <span class="av">${ART[t.key]}</span>
     <span class="meta"><i class="dot"></i><b>${t.name}</b></span>
     ${badge}
     <span class="state">확인 중</span>
     <span class="bubble" data-role="bubble" hidden></span>
-    <span class="task">자리 확인 중…</span>
+    <span class="task">${t.role}</span>
     <span class="plate">${t.plate}</span>
   </button>`;
 }
@@ -1027,10 +1069,100 @@ document.querySelectorAll(".seats").forEach((box) => {
   box.addEventListener("click", (e) => {
     const s = e.target.closest(".seat");
     if (!s) return;
-    toggleFilter(filterKey === s.dataset.key ? null : s.dataset.key);
+    openMember(s.dataset.key);
   });
 });
 $("#lockArt").innerHTML = KEYS.map((k) => `<span class="c" data-key="${k}" title="${M[k].name}" style="background:${M[k].color}1f">${ART[k]}</span>`).join("");
+
+/* ---------- 멤버 카드(팝업 · 모바일에서는 아래에서 올라오는 시트) ---------- */
+/* 좌석 카드에는 이름·배지·짧은 키워드·상태만 두고, 맡은 업무는 누를 때 이 카드에서만 보여 준다.
+   채팅·멘션·피드 스크롤은 건드리지 않는다(열고 닫아도 보던 자리 그대로). */
+const mcardEl = $("#mcard"), mcardInner = $("#mcardInner");
+let mcardKey = null;
+let mcardReturnFocus = null;
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function teamTitle(team) {
+  return team === "pickle" ? "피클 팀" : team === "ai" ? "AI 팀" : team === "muse" ? "뮤즈 팀" : "키링 팀";
+}
+function memberCardHTML(key) {
+  const t = M[key];
+  const g = statusOf(t, lastStatusVal || {});
+  const st = g.node || {};
+  const state = g.state;
+  const sess = g.from && g.from !== t.key ? " · " + esc(g.label) + " 세션" : "";
+  const live = (st.task || "").toString().trim();
+  const duties = (t.duties && t.duties.length ? t.duties : [t.role])
+    .map((d) => `<li>${esc(d)}</li>`).join("");
+  return `
+    <div class="mcard-head">
+      <span class="av">${ART[key]}</span>
+      <div class="mcard-id">
+        <span class="nm"><b id="mcardName">${esc(t.name)}</b>${t.badge ? `<span class="badge">${esc(t.badge)}</span>` : ""}</span>
+        <span class="team">${teamTitle(t.team)}${sess}</span>
+      </div>
+      <button class="mcard-x" type="button" id="mcardX" aria-label="닫기">×</button>
+    </div>
+    <p class="mcard-state" data-state="${state}"><i class="dot" id="mcardDot" style="background:${stateDot(state)}"></i><span id="mcardStateTxt">${STATE_TXT[state]}${g.ts ? " · " + rel(g.ts) : ""}</span></p>
+    <div class="mcard-sec">
+      <h3>맡은 업무</h3>
+      <ul class="mcard-duties" id="mcardDuties">${duties}</ul>
+    </div>
+    ${live ? `<div class="mcard-sec"><h3>지금</h3><p class="mcard-live">${esc(live)}</p></div>` : ""}
+    <div class="mcard-act">
+      <button type="button" class="primary" id="mcardMention">@${esc(t.name)} 멘션</button>
+      <button type="button" id="mcardFilter">${filterKey === key ? "대화 전체 보기" : "대화만 보기"}</button>
+    </div>`;
+}
+function syncMemberState() {
+  if (!mcardKey) return;
+  const t = M[mcardKey];
+  const g = statusOf(t, lastStatusVal || {});
+  const txt = $("#mcardStateTxt"), dot = $("#mcardDot"), box = mcardInner.querySelector(".mcard-state");
+  if (txt) txt.textContent = STATE_TXT[g.state] + (g.ts ? " · " + rel(g.ts) : "");
+  if (dot) dot.style.background = stateDot(g.state);
+  if (box) box.dataset.state = g.state;
+}
+function bindMemberCard() {
+  const x = $("#mcardX");
+  if (x) x.addEventListener("click", closeMember);
+  const m = $("#mcardMention");
+  if (m) m.addEventListener("click", () => {
+    const t = M[mcardKey];
+    closeMember();
+    if (t) insertMention(t.name);
+  });
+  const f = $("#mcardFilter");
+  if (f) f.addEventListener("click", () => {
+    const key = mcardKey;
+    closeMember();
+    toggleFilter(filterKey === key ? null : key);
+  });
+}
+function openMember(key) {
+  if (!M[key]) return;
+  mcardKey = key;
+  mcardReturnFocus = document.querySelector('.seat[data-key="' + key + '"]');
+  mcardInner.style.setProperty("--c", M[key].color);
+  mcardInner.innerHTML = memberCardHTML(key);
+  bindMemberCard();
+  mcardEl.hidden = false;
+  const x = $("#mcardX");
+  if (x) x.focus({ preventScroll: true });
+}
+function closeMember() {
+  if (!mcardKey) return;
+  mcardKey = null;
+  mcardEl.hidden = true;
+  mcardInner.textContent = "";
+  const back = mcardReturnFocus;
+  mcardReturnFocus = null;
+  if (back && back.isConnected) back.focus({ preventScroll: true });
+}
+mcardEl.addEventListener("click", (e) => { if (e.target === mcardEl) closeMember(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && mcardKey) closeMember(); });
 
 function tsNum(v) {
   if (typeof v === "number" && isFinite(v)) return v;
@@ -1122,13 +1254,14 @@ function renderStatus(val) {
     if (sess) seat.dataset.session = g.from; else delete seat.dataset.session;
     seat.querySelector(".meta b").textContent = nm;
     seat.querySelector(".state").textContent = STATE_TXT[state] + (ts ? " · " + rel(ts) : "") + (sess ? " · " + sess : "");
-    seat.querySelector(".task").textContent = st.task || (state === "unknown" ? "검증 전" : t.role);
+    /* 카드에는 짧은 업무 키워드만 둔다(긴 상태 문구·담당 멘트는 멤버 카드에서). */
+    seat.querySelector(".task").textContent = t.role;
     seat.querySelector(".plate").textContent = (st.model || st.handle || t.plate) + (sess ? " · " + g.label : "");
     const b = seat.querySelector('[data-role="bubble"]');
     const txt = (st.bubble || "").toString().trim();
     if (txt) { b.textContent = txt; b.hidden = false; } else { b.textContent = ""; b.hidden = true; }
-    const label = `${nm} · ${STATE_TXT[state]}${st.task ? " · " + st.task : ""}${sess ? " · " + sess : ""}`;
-    seat.setAttribute("aria-label", label);
+    const label = `${nm} · ${STATE_TXT[state]}${sess ? " · " + sess : ""} · ${t.role}`;
+    seat.setAttribute("aria-label", label + " · 맡은 업무 보기");
     seat.title = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음");
     counts[t.team].n++;
     if (STATE_CONNECTED[state]) counts[t.team].on++;
@@ -1139,6 +1272,7 @@ function renderStatus(val) {
   sumKeyring.textContent = counts.keyring.on + "/" + counts.keyring.n + " 온라인";
   sumPickle.title = sumAi.title = sumMuse.title = sumKeyring.title = "온라인 = 응답 검증 완료 · 작업 중 · 대기 중(연결 정상). 한도 소진·차단·확인 전은 빠집니다.";
   if (lastUsageVal) renderUsage(lastUsageVal);
+  if (mcardKey) syncMemberState();
 }
 
 /* ---------- activity feed ---------- */
@@ -2417,6 +2551,18 @@ window.__office = {
     }));
   },
   get filter() { return filterKey; },
+  /* 멤버 카드 검수: 좌석을 눌렀을 때 뜬 내용(맡은 업무·상태)을 그대로 돌려준다. */
+  get memberCard() {
+    if (!mcardKey) return null;
+    return {
+      key: mcardKey, name: M[mcardKey].name, open: !mcardEl.hidden,
+      duties: [...mcardInner.querySelectorAll("#mcardDuties li")].map((li) => li.textContent),
+      state: (mcardInner.querySelector("#mcardStateTxt") || {}).textContent || "",
+      live: (mcardInner.querySelector(".mcard-live") || {}).textContent || ""
+    };
+  },
+  openMember(key) { closeMember(); openMember(key); return this.memberCard; },
+  closeMember() { closeMember(); return this.memberCard; },
   get states() { return Object.fromEntries([...document.querySelectorAll(".seat")].map((s) => [s.dataset.key, s.dataset.state])); },
   get streamingBadges() { return document.querySelectorAll('.f-live').length; }
 };
@@ -2424,5 +2570,6 @@ const imgModalEl = $("#imgModal");
 if (imgModalEl) imgModalEl.addEventListener("click", () => { imgModalEl.hidden = true; });
 </script>
 <div class="img-modal" id="imgModal" hidden><img id="imgModalImg" alt="확대 이미지"></div>
+<div class="mcard-wrap" id="mcard" hidden><div class="mcard" id="mcardInner" role="dialog" aria-modal="true" aria-label="멤버 맡은 업무"></div></div>
 </body>
 </html>
