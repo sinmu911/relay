@@ -780,8 +780,12 @@ dump_ui() {
   local mode="${1:-compressed}" f=/data/local/tmp/tiktok_ui.xml xml="" i=0 out="" flag="--compressed"
   [ "$mode" = "raw" ] && flag=""
   ash "rm -f $f" >/dev/null 2>&1          # 옛 파일을 읽지 않도록 먼저 지운다
-  while [ "$i" -lt 3 ]; do
-    out=$(ash "uiautomator dump $flag $f 2>&1" 2>&1)
+  while [ "$i" -lt 2 ]; do
+    if command -v timeout >/dev/null 2>&1; then
+      out=$(timeout 8 adb ${ADB_DEV:+-s "$ADB_DEV"} shell "uiautomator dump $flag $f 2>&1" 2>&1 || true)
+    else
+      out=$(ash "uiautomator dump $flag $f 2>&1" 2>&1)
+    fi
     xml=$(ash "cat $f 2>/dev/null" 2>/dev/null)
     case "$xml" in
       *"<hierarchy"*) LAST_DUMP_DIAG=""; printf '%s' "$xml"; return 0 ;;
