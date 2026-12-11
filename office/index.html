@@ -1645,7 +1645,11 @@ function selectRoom(key) {
     mcardInner.style.setProperty("--c", mcardKey ? M[mcardKey].color : "#b8a4e3");
   }
   if (changed) {
-    feedStickOnce = true;   // 방을 바꾸면 그 방의 마지막 대화로 내려간다
+    /* 방을 바꾸면 그 방에서 마지막으로 보던 자리로 돌아간다(저장된 자리가 없으면 바닥) */
+    pendingRestoreRoom = key;
+    restoreTarget = null;
+    feedStickOnce = false;
+    feedPosLocked = false;
     renderFeed(rawMessages);
   }
   /* 모바일은 방을 고르면 시트를 닫고 그 방 대화로 바로 돌아간다(한 번 더 누를 일 없이). */
@@ -2022,30 +2026,122 @@ function buildItem(m) {
   return wrap;
 }
 
-/* ---------- 읽던 자리 유지 ---------- */
-/* 바닥에서 60px 안이면 '바닥', 아니면 읽는 중으로 본다. 읽는 중에는 새 메시지가 와도
-   강제로 내리지 않고 보던 위치를 지킨다(새로고침·재수신·필터에도 그대로). */
-const FEED_POS_KEY = "pickle-office-feed-pos";
-let feedPosRestored = false;   // 이번 화면에서 저장된 위치를 한 번 되돌렸는지
-let feedStickOnce = false;     // 방금 내가 보낸 메시지 → 다음 렌더에서만 따라 내려간다
-let feedPinned = true;         // 바닥에 붙어 있음(새 내용·이미지·창 크기 변경에도 바닥 유지)
+/* ---------- 방별 읽던 자리 유지 ---------- */
+/* 방마다 '마지막으로 보던 자리'를 남겨 두고, 새로고침하거나 다른 방을 갔다 돌아와도
+   그 방의 그 자리에서 시작한다. 바닥에서 40px 안이면 '바닥'으로 보고, 위를 읽는 중이면
+   화면 맨 위에 걸친 메시지 키와 그 오차(offset)를 함께 남겨 새 메시지가 붙어도 보던
+   메시지가 밀리지 않게 한다. */
+const SCROLL_STORE_KEY = "pickle_office_scroll_v1";
+const SCROLL_BOTTOM_EPS = 40;
+let scrollMap = null;           // { [room]: { atBottom, anchorKey, offset, scrollTop, ts } }
+let pendingRestoreRoom = null;  // 다음 렌더에서 저장된 자리로 되돌릴 방(로그인·방 전환)
+let restoreTarget = null;       // 방금 되돌린 자리 — 레이아웃이 늦게 잡혀도 그 자리를 계속 맞춘다
+let feedStickOnce = false;      // 방금 내가 보낸 메시지 → 다음 렌더에서만 따라 내려간다
+let feedPinned = true;          // 바닥에 붙어 있음(새 내용·이미지·창 크기 변경에도 바닥 유지)
+let feedPosLocked = false;      // 저장된 자리(비바닥)로 되돌린 직후 — 뒤따르는 이벤트가 맨 아래로 끌어내리지 않게
+let scrollQuietUntil = 0;       // 프로그램이 scrollTop을 옮기는 동안은 저장하지 않는다
 function nearBottom() {
-  return feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 60;
+  return feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight <= SCROLL_BOTTOM_EPS;
 }
-function readFeedPos() {
+function readScrollMap() {
+  if (scrollMap) return scrollMap;
+  scrollMap = {};
   try {
-    const v = JSON.parse(sessionStorage.getItem(FEED_POS_KEY) || "null");
-    return v && typeof v === "object" && typeof v.top === "number" ? v : null;
-  } catch (e) { return null; }
+    const v = JSON.parse(localStorage.getItem(SCROLL_STORE_KEY) || "{}");
+    if (v && typeof v === "object" && !Array.isArray(v)) scrollMap = v;
+  } catch (e) { scrollMap = {}; }
+  return scrollMap;
 }
-function saveFeedPos() {
-  if (!feedEl || !feedEl.clientHeight) return; // 숨은 탭(사용량)에서는 저장하지 않는다
-  try {
-    sessionStorage.setItem(FEED_POS_KEY, JSON.stringify({
-      top: Math.max(0, Math.round(feedEl.scrollTop)),
-      atBottom: nearBottom()
-    }));
-  } catch (e) {}
+function readRoomScroll(room) {
+  const rec = readScrollMap()[room];
+  return rec && typeof rec === "object" && typeof rec.atBottom === "boolean" ? rec : null;
+}
+function writeRoomScroll(room, rec) {
+  const map = readScrollMap();
+  map[room] = rec;
+  try { localStorage.setItem(SCROLL_STORE_KEY, JSON.stringify(map)); } catch (e) {}
+}
+/* 애니메이션 없이 바로 옮긴다(CSS scroll-behavior:smooth 를 이 순간만 끈다) */
+function setFeedScrollTop(top) {
+  feedEl.style.scrollBehavior = "auto";
+  feedEl.scrollTop = top;
+  void feedEl.offsetHeight;
+  feedEl.style.scrollBehavior = "";
+}
+/* 화면 맨 위에 걸친 메시지 항목 — 새 메시지가 와도 이 항목이 자리를 잡아 준다. */
+function feedAnchorItem() {
+  const top = feedEl.getBoundingClientRect().top;
+  for (const el of feedEl.querySelectorAll(".f-item")) {
+    if (el.getBoundingClientRect().bottom > top + 1) return el;
+  }
+  return null;
+}
+function saveFeedPos(force) {
+  if (!feedEl || !feedEl.clientHeight) return;               // 숨은 탭(사용량)에서는 저장하지 않는다
+  if (!force && performance.now() < scrollQuietUntil) return; // 복원 중 옮긴 스크롤은 저장하지 않는다
+  const bottom = nearBottom();
+  const rec = {
+    atBottom: bottom, anchorKey: null, offset: 0,
+    scrollTop: Math.max(0, Math.round(feedEl.scrollTop)), ts: Date.now()
+  };
+  if (!bottom) {
+    const el = feedAnchorItem();
+    if (el && el.dataset.msgKey) {
+      rec.anchorKey = el.dataset.msgKey;
+      rec.offset = Math.round(el.getBoundingClientRect().top - feedEl.getBoundingClientRect().top);
+    }
+  }
+  writeRoomScroll(currentRoom, rec);
+}
+/* 그 방의 저장된 자리로 되돌린다. 비바닥 자리였으면 true. */
+function restoreRoomScroll(rec) {
+  const maxTop = Math.max(0, feedEl.scrollHeight - feedEl.clientHeight);
+  const wantTop = !!(rec && rec.atBottom === false);
+  let top = maxTop;
+  if (wantTop) {
+    top = null;
+    if (rec.anchorKey) {
+      const safe = window.CSS && CSS.escape ? CSS.escape(rec.anchorKey) : String(rec.anchorKey).replace(/"/g, "\\\"");
+      const el = feedEl.querySelector('.f-item[data-msg-key="' + safe + '"]');
+      if (el) {
+        /* 지금 화면에서 그 메시지가 놓인 위치에서, 저장할 때의 오차만큼 다시 맞춘다 */
+        top = feedEl.scrollTop + (el.getBoundingClientRect().top - feedEl.getBoundingClientRect().top) - (rec.offset || 0);
+      }
+    }
+    if (top === null && typeof rec.scrollTop === "number") top = rec.scrollTop;
+    if (top === null) top = maxTop;
+  }
+  top = Math.max(0, Math.min(Math.round(top), maxTop));
+  if (Math.abs(feedEl.scrollTop - top) > 1) {
+    /* 새로고침 직후엔 애니메이션 없이 바로 그 자리에 놓는다(CSS scroll-behavior:smooth 무시) */
+    setFeedScrollTop(top);
+  }
+  scrollQuietUntil = Math.max(scrollQuietUntil, performance.now() + 250);
+  feedPosLocked = wantTop && !nearBottom();
+  feedPinned = !feedPosLocked && nearBottom();
+  if (feedPinned) clearUnread();
+  return wantTop;
+}
+/* 복원된 자리를 짧은 동안 계속 지킨다 — 첫 렌더 때는 피드 높이가 아직 최종이 아니라
+   (사용량 카드·좌석판이 늦게 자리 잡음) 그대로 두면 아래가 잘린다. 자리가 잡힌 뒤
+   한 번 더 맞추고, 그때 상태를 저장한다. */
+function applyRoomRestore() {
+  if (!restoreTarget) return;
+  if (restoreTarget.room !== currentRoom || performance.now() > restoreTarget.deadline) {
+    restoreTarget = null;
+    return;
+  }
+  restoreRoomScroll(restoreTarget.rec);
+}
+function startRoomRestore(rec) {
+  const target = { room: currentRoom, rec, deadline: performance.now() + 1200 };
+  restoreTarget = target;
+  requestAnimationFrame(() => { if (restoreTarget === target) applyRoomRestore(); });
+  setTimeout(() => {
+    if (restoreTarget !== target) return;   // 그 사이 새 복원·사용자 스크롤로 바뀌었으면 넘긴다
+    restoreTarget = null;
+    saveFeedPos(true);   // 레이아웃이 잡힌 뒤의 진짜 자리를 남긴다
+  }, 1300);
 }
 function clearUnread() { unread = 0; jumpEl.hidden = true; paintTitle(); }
 
@@ -2064,11 +2160,13 @@ function renderFeed(val, opts) {
   const prevScrollTop = feedEl.scrollTop;
   const prevScrollHeight = feedEl.scrollHeight;
   const wasNearBottom = nearBottom() || prevScrollHeight <= feedEl.clientHeight + 2;
-  const firstData = !maxTs;
-  const savedPos = firstData && !feedPosRestored ? readFeedPos() : null;
-  const restoring = !!(savedPos && savedPos.atBottom === false && savedPos.top > 8);
-  /* 바닥 근처였거나 방금 내가 보냈을 때만 따라 내려간다 */
-  const stick = !keep && (feedStickOnce || wasNearBottom) && !restoring;
+  /* 로그인 직후·방 전환 직후의 첫 렌더면 그 방에 저장된 자리로 되돌린다 */
+  const restoreWanted = pendingRestoreRoom === currentRoom && !keep;
+  const restoreRec = restoreWanted ? readRoomScroll(currentRoom) : null;
+  const restoring = !!(restoreWanted && restoreRec && restoreRec.atBottom === false);
+  /* 바닥 근처였거나 방금 내가 보냈을 때만 따라 내려간다. 저장된 자리로 되돌린 뒤에는
+     뒤따라오는 RTDB 이벤트가 맨 아래로 끌어내리지 못하게 막는다(feedPosLocked). */
+  const stick = !keep && !feedPosLocked && !restoreWanted && (feedStickOnce || wasNearBottom) && !restoring;
 
   const arr = [];
   if (val && typeof val === "object") {
@@ -2098,15 +2196,24 @@ function renderFeed(val, opts) {
 
   /* 스크롤 마무리: 따라 내려가기 → 저장된 위치 복원 → 읽던 위치 유지 */
   const applyScroll = () => {
+    if (restoreWanted) {
+      /* 그 방의 저장된 자리(없으면 바닥)로 정확히 되돌린다 — 복원 뒤 후속 이벤트는 그 자리를 지킨다 */
+      feedStickOnce = false;
+      /* 숨은 탭에서 그린 렌더는 자리를 잡을 수 없으니 복원 예약을 남겨 둔다 */
+      if (list.length && feedEl.clientHeight) pendingRestoreRoom = null;
+      startRoomRestore(restoreRec);
+      return;   // 저장은 복원이 끝난 뒤(startRoomRestore)에 한다 — 아직 0인 자리를 덮어쓰지 않게
+    }
+    if (restoreTarget && restoreTarget.room === currentRoom) {
+      /* 복원 유예 중(첫 렌더 직후 후속 이벤트가 연달아 올 때) — 복원한 자리를 다시 맞추고 저장은 미룬다 */
+      applyRoomRestore();
+      return;
+    }
     if (stick) {
-      feedEl.scrollTop = feedEl.scrollHeight;
+      setFeedScrollTop(feedEl.scrollHeight);
       feedStickOnce = false;
       feedPinned = true;
       clearUnread();
-    } else if (restoring) {
-      feedEl.scrollTop = Math.min(savedPos.top, Math.max(0, feedEl.scrollHeight - feedEl.clientHeight));
-      feedPosRestored = true;
-      feedPinned = nearBottom();
     } else {
       /* 읽던 자리 그대로: 위에 붙은 내용은 그대로이므로 같은 offset을 되돌린다 */
       feedEl.scrollTop = Math.min(prevScrollTop, Math.max(0, feedEl.scrollHeight - feedEl.clientHeight));
@@ -2133,7 +2240,7 @@ function renderFeed(val, opts) {
     });
     feedCnt.textContent = list.length + "건";
     updateRoomCounts();
-    if (touched || restoring) applyScroll();
+    if (touched || restoring || restoreWanted) applyScroll();
     return;
   }
 
@@ -2378,6 +2485,8 @@ formEl.addEventListener("submit", async (e) => {
     };
     if (imageIds.length) payload.imageIds = imageIds;
     feedStickOnce = true; // 내가 보낸 메시지는 항상 맨 아래로 따라간다
+    feedPosLocked = false;
+    restoreTarget = null;
     await push(ref(db, "messages"), payload);
     inputEl.value = "";
     pendingImages = [];
@@ -2398,15 +2507,20 @@ if (window.matchMedia("(max-width:900px)").matches) inputEl.placeholder = "태�
 
 let feedPosTimer = 0;
 feedEl.addEventListener("scroll", () => {
-  feedPinned = nearBottom();
-  if (feedPinned) {
-    feedStickOnce = false;
-    if (unread) clearUnread();
-    else jumpEl.hidden = true;
+  /* 복원하면서 코드가 옮긴 스크롤은 사용자가 옮긴 것으로 치지 않는다 */
+  if (performance.now() >= scrollQuietUntil) {
+    restoreTarget = null;   // 사용자가 직접 옮겼으면 복원은 끝난 것으로 본다
+    feedPosLocked = false;
+    feedPinned = nearBottom();
+    if (feedPinned) {
+      feedStickOnce = false;
+      if (unread) clearUnread();
+      else jumpEl.hidden = true;
+    }
   }
-  /* 스크롤이 멈추길 기다려 마지막 자리를 남겨 둔다(새로고침 때 그 자리로) */
+  /* 스크롤이 멈추길 기다려 그 방의 마지막 자리를 남겨 둔다(새로고침·방 전환 때 그 자리로) */
   clearTimeout(feedPosTimer);
-  feedPosTimer = setTimeout(saveFeedPos, 160);
+  feedPosTimer = setTimeout(saveFeedPos, 120);
 });
 
 /* 바닥에 붙어 있는 상태(feedPinned)에서는 새 메시지·이미지 로드·창 크기 변경에도
@@ -2421,17 +2535,23 @@ function pinFeedBottom() {
   });
 }
 feedEl.addEventListener("load", pinFeedBottom, true);   // 첨부 이미지가 늦게 그려져도
-if (typeof ResizeObserver === "function") {
-  new ResizeObserver(pinFeedBottom).observe(feedEl);
+/* 복원 중이면(레이아웃이 늦게 잡히는 동안) 바닥 고정 대신 복원한 자리를 다시 맞춘다 */
+function afterLayoutChange() {
+  if (restoreTarget) applyRoomRestore();
+  else pinFeedBottom();
 }
-window.addEventListener("resize", pinFeedBottom);
-if (document.fonts && document.fonts.ready) { document.fonts.ready.then(pinFeedBottom).catch(() => {}); }
+if (typeof ResizeObserver === "function") {
+  new ResizeObserver(afterLayoutChange).observe(feedEl);
+}
+window.addEventListener("resize", afterLayoutChange);
+if (document.fonts && document.fonts.ready) { document.fonts.ready.then(afterLayoutChange).catch(() => {}); }
 if (typeof MutationObserver === "function") {
-  new MutationObserver(pinFeedBottom).observe(feedEl, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(afterLayoutChange).observe(feedEl, { childList: true, subtree: true, characterData: true });
 }
 jumpEl.addEventListener("click", () => {
-  feedEl.scrollTop = feedEl.scrollHeight;
+  setFeedScrollTop(feedEl.scrollHeight);
   feedPinned = true;
+  feedPosLocked = false;
   clearUnread();
   saveFeedPos();
 });
@@ -2440,8 +2560,10 @@ document.addEventListener("visibilitychange", () => {
   /* 돌아왔을 때도 바닥에 붙어 있던 경우에만 안 읽음 표시를 지운다 */
   if (feedPinned) { feedEl.scrollTop = feedEl.scrollHeight; clearUnread(); }
 });
-/* 새로고침·닫기 직전에도 마지막 자리를 남긴다 */
-window.addEventListener("pagehide", saveFeedPos);
+/* 새로고침·닫기 직전에도 그 방의 마지막 자리를 남긴다 */
+function flushFeedPos() { clearTimeout(feedPosTimer); saveFeedPos(); }
+window.addEventListener("pagehide", flushFeedPos);
+window.addEventListener("beforeunload", flushFeedPos);
 
 /* ---------- usage tab ---------- */
 function pctOf(v) {
@@ -2920,7 +3042,11 @@ function showTab(name, save) {
     /* 탭을 오갈 때 읽던 자리를 그대로 둔다(강제로 맨 아래로 내리지 않는다) */
     const m = document.querySelector("main");
     if (m) m.scrollTop = 0;
-    if (feedPinned) { feedEl.scrollTop = feedEl.scrollHeight; clearUnread(); }
+    if (pendingRestoreRoom === currentRoom && feedEl.clientHeight && feedEl.querySelector(".f-item")) {
+      /* 숨은 탭에서 첫 렌더가 돌아 자리를 못 잡았을 때 — 이제 저장된 자리로 되돌린다 */
+      pendingRestoreRoom = null;
+      startRoomRestore(readRoomScroll(currentRoom));
+    } else if (feedPinned) { feedEl.scrollTop = feedEl.scrollHeight; clearUnread(); }
   }
   if (name === "usage" && lastUsageVal) fillUsage();
   if (save) { try { localStorage.setItem("pickle-office-tab", name); } catch (e) {} }
@@ -2968,12 +3094,18 @@ function enter() {
   let savedRoom = "main";
   try { savedRoom = localStorage.getItem(ROOM_STORE) || "main"; } catch (e) {}
   currentRoom = ROOM_MAP[savedRoom] ? savedRoom : "main";
+  /* 이 방에서 마지막으로 보던 자리로 돌아간다(첫 렌더에서 renderFeed가 되돌린다) */
+  pendingRestoreRoom = currentRoom;
+  restoreTarget = null;
+  feedStickOnce = false;
+  feedPosLocked = false;
   showTab(saved === "usage" ? "usage" : "office");
   paintRoomUI();
   startListeners();
   /* 첫 렌더는 renderFeed가 저장된 자리(바닥/offset)로 돌려 놓는다 */
 }
 function leave() {
+  flushFeedPos();
   stopListeners();
   closeMember();
   msgs = [];
@@ -2987,9 +3119,10 @@ function leave() {
   feedRoomKey = null;
   feedCnt.textContent = "0건";
   maxTs = 0;
-  feedPosRestored = false;
+  pendingRestoreRoom = null;
   feedStickOnce = false;
   feedPinned = true;
+  feedPosLocked = false;
   unread = 0;
   paintTitle();
   toggleFilter(null);
@@ -3160,6 +3293,20 @@ window.__office = {
   get filter() { return filterKey; },
   /* 채팅방 검수: 지금 방·방 목록(이름·멤버·건수)·사이드바 상태 */
   get room() { return currentRoom; },
+  /* 방별 스크롤 검수: 현재 위치·바닥까지 거리·맨 위 메시지·방별 저장 자리 */
+  get scroll() {
+    const map = readScrollMap();
+    return {
+      room: currentRoom,
+      top: Math.round(feedEl.scrollTop),
+      max: Math.round(Math.max(0, feedEl.scrollHeight - feedEl.clientHeight)),
+      gap: Math.round(feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight),
+      pinned: feedPinned, locked: feedPosLocked, pending: pendingRestoreRoom,
+      topKey: (feedAnchorItem() || { dataset: {} }).dataset.msgKey || null,
+      saved: map[currentRoom] || null,
+      rooms: Object.keys(map)
+    };
+  },
   get rooms() {
     const c = roomCounts();
     return ROOMS.map((r) => ({ key: r.key, name: r.name, members: r.members, count: c[r.key] || 0 }));
