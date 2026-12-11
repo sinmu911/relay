@@ -1516,11 +1516,21 @@ is_blind_rewards_screen() {
 }
 
 screencap_scan_rewards() {
-  local raw_local="/tmp/tk_sc.raw"
+  local raw_local="$STATE_DIR/tk_sc.raw"
+  mkdir -p "$STATE_DIR" 2>/dev/null
   rm -f "$raw_local" 2>/dev/null
-  ash "screencap /data/local/tmp/tk_sc.raw" >/dev/null 2>&1 || return 1
-  A pull /data/local/tmp/tk_sc.raw "$raw_local" >/dev/null 2>&1 || return 1
-  [ -s "$raw_local" ] || return 1
+  if ! ash "screencap /data/local/tmp/tk_sc.raw" >/dev/null 2>&1; then
+    echo "ERR=screencap"
+    return 1
+  fi
+  if ! A pull /data/local/tmp/tk_sc.raw "$raw_local" >/dev/null 2>&1; then
+    echo "ERR=pull"
+    return 1
+  fi
+  if [ ! -s "$raw_local" ]; then
+    echo "ERR=empty"
+    return 1
+  fi
   python3 - "$raw_local" <<'PY' 2>/dev/null
 import struct, sys
 p = sys.argv[1]
@@ -1577,24 +1587,27 @@ PY
 
 reward_blind_flow() {
   local scan="" ban="-1" btns="" _i=0 ad_y="" rew_y="" res_y=""
-  while [ "$_i" -lt 4 ]; do
-    scan=$(screencap_scan_rewards) || scan=""
+  while [ "$_i" -lt 8 ]; do
+    scan=$(screencap_scan_rewards) || scan="$scan"
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
     btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
     [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
+    case "$scan" in ERR=*) break ;; esac
     scroll_content_up; sleep 1
     _i=$((_i + 1))
   done
   if [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; then
-    _i=0
-    while [ "$_i" -lt 4 ]; do
-      scroll_content_down; sleep 1
-      scan=$(screencap_scan_rewards) || scan=""
-      ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
-      btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
-      [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
-      _i=$((_i + 1))
-    done
+    case "$scan" in ERR=*) : ;; *)
+      _i=0
+      while [ "$_i" -lt 6 ]; do
+        scroll_content_down; sleep 1
+        scan=$(screencap_scan_rewards) || scan="$scan"
+        ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+        btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
+        [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
+        _i=$((_i + 1))
+      done
+    ;; esac
   fi
   if [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null || [ -z "$btns" ]; then
     log WARN "블라인드 리워드 스캔 실패 ($scan)"

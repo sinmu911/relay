@@ -243,13 +243,13 @@ print(d.get("id",""), d.get("action",""), d.get("status",""), sep="\t")' 2>/dev/
   case "${caction}" in
     bg|restart)
       bash "${TARGET}" stop >/dev/null 2>&1 || true
-      for _ in 1 2 3 4 5 6 7 8; do [ -d /tmp/tiktok_adb.lock ] || pgrep -f "tiktok_adb\.sh" >/dev/null 2>&1 || break; sleep 1; done
+      for _ in 1 2 3 4 5 6 7 8; do [ -d "${HOME}/.tiktok_adb/lock" ] || pgrep -f "tiktok_adb\.sh" >/dev/null 2>&1 || break; sleep 1; done
       bash "${TARGET}" bg >/dev/null 2>&1 || true
       out="restarted"
       ;;
     launch)
       bash "${TARGET}" stop >/dev/null 2>&1 || true
-      for _ in 1 2 3 4 5 6 7 8; do [ -d /tmp/tiktok_adb.lock ] || pgrep -f "tiktok_adb\.sh" >/dev/null 2>&1 || break; sleep 1; done
+      for _ in 1 2 3 4 5 6 7 8; do [ -d "${HOME}/.tiktok_adb/lock" ] || pgrep -f "tiktok_adb\.sh" >/dev/null 2>&1 || break; sleep 1; done
       FORCE_LAUNCH=1 bash "${TARGET}" bg >/dev/null 2>&1 || true
       out="launched"
       ;;
@@ -293,7 +293,7 @@ while true; do
         echo "[tiktok-sync] $(date '+%H:%M:%S') 새 버전 적용 (${new_hash:0:8})"
         if pgrep -f "tiktok_adb\.sh" >/dev/null 2>&1; then
           bash "${TARGET}" stop >/dev/null 2>&1 || true
-          for _ in 1 2 3 4 5 6 7 8; do [ -d /tmp/tiktok_adb.lock ] || pgrep -f "tiktok_adb\.sh" >/dev/null 2>&1 || break; sleep 1; done
+          for _ in 1 2 3 4 5 6 7 8; do [ -d "${HOME}/.tiktok_adb/lock" ] || pgrep -f "tiktok_adb\.sh" >/dev/null 2>&1 || break; sleep 1; done
           bash "${TARGET}" bg >/dev/null 2>&1 || true
           echo "[tiktok-sync] 백그라운드 재시작 완료"
         fi
