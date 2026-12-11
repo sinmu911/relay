@@ -53,6 +53,7 @@ REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 �
 AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-25}" # 광고 버튼 없음/쿨다운 시 재시도 간격
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
+PICKLE_IDLE_RESUME="${PICKLE_IDLE_RESUME:-10}" # 피클 앱에서 키보드 닫힌 채 무반응 시 자동 복귀(초)
 AD_MODE="${AD_MODE:-on}"                   # on | once | off (매일 광고 시청)
 AD_PRIORITY="${AD_PRIORITY:-1}"            # 0=영상 120분 완료 후 매일 광고 40회, 1=매일 광고 우선
 AD_PER_CYCLE="${AD_PER_CYCLE:-2}"          # AD_PRIORITY=0일 때 사이클당 광고 시도 횟수
@@ -2347,7 +2348,7 @@ sync_pickle_usage() {
 
 # ---------------------------------------------------------------- 사용자 개입
 pause_for_user() { # pause_for_user "패키지"
-  local why="$1" waited=0 fg
+  local why="$1" waited=0 fg idle_s=0 last_ime=""
   PAUSES=$((PAUSES + 1))
   set_phase paused
   log WARN "다른 앱 사용 중($why) — 일시 정지. 틱톡으로 돌아오면 자동 재개"
@@ -2365,6 +2366,26 @@ pause_for_user() { # pause_for_user "패키지"
       set_phase feed
       return 0
     fi
+    case "$fg" in
+      *pickle*)
+        last_ime=$(ash "dumpsys input_method 2>/dev/null | grep -E 'mInputShown=|mIsInputViewShown=' | head -n 1" 2>/dev/null || true)
+        case "$last_ime" in
+          *=true*) idle_s=0 ;;
+          *)
+            idle_s=$((idle_s + 5))
+            if [ "${PICKLE_IDLE_RESUME:-10}" -gt 0 ] && [ "$idle_s" -ge "${PICKLE_IDLE_RESUME:-10}" ]; then
+              log INFO "피클 앱 ${idle_s}초 무반응(키보드 닫힘) → 틱톡 자동 전환"
+              fb_send "AUTO_RESUME_IDLE pkg=$fg idle=${idle_s}s"
+              rm -f "$PAUSE_FILE" 2>/dev/null
+              ensure_tiktok || true
+              set_phase feed
+              return 0
+            fi
+            ;;
+        esac
+        ;;
+      *) idle_s=0 ;;
+    esac
     if [ $((waited % 300)) -eq 0 ]; then
       log INFO "일시 정지 중 (${waited}초) fg=${fg:-?}"
       fb_send "PAUSE_HOLD ${waited}s fg=${fg:-?}"
