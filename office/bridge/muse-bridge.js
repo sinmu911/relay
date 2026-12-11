@@ -43,6 +43,7 @@ import {
   kstDateString,
   nextKst9amMs,
   remainingAfter,
+  replyPayload,
 } from "./replies.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -251,16 +252,8 @@ async function main() {
         { kind: cfg.replyProvider, webhookUrl: cfg.replyWebhookUrl, timeoutMs: cfg.replyWebhookTimeoutMs },
       );
       // 브라우저가 보내는 형식과 같다. date 필드는 원래 형식에 없다.
-      const payload = {
-        sender: member.name,
-        senderType: "agent",
-        agent: member.agent,
-        text: replyText,
-        mentions: [],
-        status: "pending",
-        ts: Date.now(),
-        inReplyTo: key,
-      };
+      // 원문이 속한 방(room)을 물려받아 답장이 그 방 안에서만 보이게 한다(방별 대화 격리).
+      const payload = replyPayload(member, replyText, key, m.room);
       const pushed = await push(ref(db, "messages"), payload);
       lastReplyAt[member.key] = Date.now();
       repliesToday[member.key] = (repliesToday[member.key] || 0) + 1;
