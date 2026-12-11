@@ -351,6 +351,109 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .dec-add button{flex:0 0 auto;width:34px;border:0;border-radius:11px;background:var(--dark);color:#fff;
   font-size:16px;font-weight:800;line-height:1;cursor:pointer}
 .dec-add button:disabled{background:#ddd6cb;cursor:default}
+/* ---------- 오늘 업무(/dailyTasks) — 기본업무·지시업무 체크리스트 · 보고 ---------- */
+.seat .meta b{min-width:0}
+.seat .dprog{flex:0 0 auto;font-size:8.5px;font-weight:800;line-height:1.5;
+  border-radius:999px;padding:0 4px;min-width:15px;text-align:center;font-variant-numeric:tabular-nums;
+  background:#f1ece2;color:#8f887c;border:1px solid #e7e0d4;pointer-events:none}
+.seat .dprog[data-p="part"]{background:var(--butter);border-color:var(--butter-b);color:#7a5b00}
+.seat .dprog[data-p="all"]{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
+.dsec{margin:12px 0 0}
+.dhead{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+.dhead .dh-t{font-size:10.5px;font-weight:800;letter-spacing:.01em;color:var(--muted);white-space:nowrap}
+.dhead .dh-c{font-size:9.5px;font-weight:800;line-height:1.7;border-radius:999px;padding:0 6px;
+  font-variant-numeric:tabular-nums;background:var(--sunk);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.dhead .dh-c[data-all="1"]{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
+.dhead .dh-d{margin-left:auto;font-size:9.5px;color:var(--muted);white-space:nowrap}
+.dbar{flex:1 1 auto;min-width:26px;height:5px;border-radius:99px;background:#efe9de;overflow:hidden}
+.dbar i{display:block;height:100%;border-radius:99px;background:#8fc7ae;transition:width .2s}
+.dbody{display:flex;flex-direction:column;gap:5px}
+.dsec-t{margin:3px 0 0;font-size:9.5px;font-weight:800;letter-spacing:.01em;color:#a49c8f}
+.dsec-t:first-child{margin-top:0}
+.dtask{display:flex;align-items:flex-start;gap:7px;border:1px solid var(--line);background:#fff;
+  border-radius:11px;padding:6px 8px;transition:background .16s,border-color .16s}
+.dtask:hover{background:var(--sunk)}
+.dtask[data-status="failed"]{border-color:#f0cfc9;background:#fdf6f4}
+.dtask input{flex:0 0 auto;margin:2px 0 0;width:15px;height:15px;accent-color:#4aa96f;cursor:pointer}
+.dmain{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:1px}
+.dtitle{font-size:12px;font-weight:700;line-height:1.4;color:var(--ink);word-break:keep-all}
+.dtask.done .dtitle{color:var(--muted);font-weight:600;text-decoration:line-through}
+.dmeta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:9.5px;color:var(--muted);line-height:1.5}
+.dstate{font-weight:800;border-radius:999px;padding:0 6px;line-height:1.7;border:1px solid var(--line2);
+  background:var(--sunk);color:#8d867b}
+.dstate.done{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
+.dstate.working{background:#fdf6e0;border-color:#f0e0b0;color:#8a6a1f}
+.dstate.failed{background:#fdecea;border-color:#f3c9c3;color:#a8392f}
+.dlink{color:#3a6fa8;font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.dlink:hover{color:#2b5786}
+.drep{border:1px solid var(--line);background:var(--sunk);border-radius:999px;padding:0 7px;
+  font-size:9.5px;font-weight:800;line-height:1.8;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.drep:hover{background:#fff;border-color:#e0d4bb}
+.ddel{margin-left:auto;flex:0 0 auto;border:0;background:transparent;color:#bdb6aa;font-size:14px;
+  line-height:1;padding:1px 3px;cursor:pointer;border-radius:6px}
+.ddel:hover{background:#fdeceb;color:#a8392f}
+.dadd{display:flex;gap:5px;margin:7px 0 0}
+.dadd input{flex:1 1 auto;min-width:0;border:1px solid var(--line);background:var(--sunk);border-radius:10px;
+  padding:6px 9px;font:inherit;font-size:11.5px;color:var(--ink)}
+.dadd input:focus{outline:0;background:#fff;border-color:#d8cdb6;box-shadow:0 0 0 3px rgba(200,178,120,.14)}
+.dadd input::placeholder{color:#a9a29a}
+.dadd button{flex:0 0 auto;width:30px;border:0;border-radius:10px;background:var(--dark);color:#fff;
+  font-size:15px;font-weight:800;line-height:1;cursor:pointer}
+.dadd button:hover{filter:brightness(1.1)}
+.dt-empty{margin:0;font-size:10.5px;color:var(--muted);padding:2px}
+/* 업무 탭 — 12명 오늘 업무를 한 번에 */
+.dwall-head{display:flex;align-items:center;gap:6px;margin:11px 0 6px}
+.dwall-head b{font-size:12px;letter-spacing:-.01em}
+.dwall-date{font-size:9.5px;color:var(--muted);white-space:nowrap}
+.dwall-head .grow{flex:1 1 auto}
+.dwall-sum{font-size:10px;font-weight:800;color:#6a53a8;background:var(--lilac-l);border:1px solid var(--lilac-b);
+  border-radius:999px;padding:0 7px;line-height:1.8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dall-toggle{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 8px;
+  font-size:9.5px;font-weight:800;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.dall-toggle:hover{background:var(--sunk)}
+.dm{border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 5px}
+.dm>summary{display:flex;align-items:center;gap:6px;padding:5px 8px;cursor:pointer;list-style:none;min-height:34px}
+.dm>summary::-webkit-details-marker{display:none}
+.dm>summary:hover{background:var(--sunk);border-radius:12px}
+.dm .dav{width:22px;height:22px;box-shadow:none}
+.dm .dname{font-size:11.5px;font-weight:800;white-space:nowrap;letter-spacing:-.01em}
+.dm .dn{font-size:9.5px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dm .dn[data-all="1"]{color:#1f7a62}
+.dm .dhint{margin-left:auto;min-width:0;font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;max-width:44%}
+.dm .dbody{padding:6px 8px 8px}
+.dm .dadd{margin:6px 0 0}
+.dm[open]>summary{border-bottom:1px solid var(--line2);border-radius:12px 12px 0 0}
+/* 보고 페이지 */
+.dreport-wrap{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:18px;
+  background:rgba(38,32,26,.44);animation:mcardIn .14s ease-out}
+.dreport-wrap[hidden]{display:none}
+.dreport{width:min(540px,100%);max-height:calc(100dvh - 36px);overflow-y:auto;background:var(--card);
+  border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 48px rgba(38,32,26,.22);padding:16px 17px 14px}
+.dr-head{display:flex;align-items:center;gap:10px;min-width:0}
+.dr-head .av{width:40px;height:40px}
+.dr-id{min-width:0;display:flex;flex-direction:column}
+.dr-id .nm{font-size:15px;font-weight:800;letter-spacing:-.02em}
+.dr-id .tm{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-close{margin-left:auto;flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;
+  width:28px;height:28px;font-size:15px;line-height:1;color:var(--muted);cursor:pointer;padding:0}
+.dr-close:hover{background:var(--sunk)}
+.dr-task{margin:14px 0 0;font-size:14px;font-weight:800;letter-spacing:-.02em;word-break:keep-all}
+.dr-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 0;font-size:10.5px;color:var(--muted)}
+.dr-open{display:flex;align-items:center;gap:7px;margin:12px 0 0;padding:9px 12px;border-radius:12px;
+  border:1px solid var(--lilac-b);background:var(--lilac-l);color:#5c44a0;font-size:12px;font-weight:800;
+  text-decoration:none;word-break:break-all}
+.dr-open:hover{filter:brightness(1.03)}
+.dr-open small{font-weight:600;font-size:9.5px;color:#7d6ba6;opacity:.9}
+.dr-label{margin:14px 0 5px;font-size:10px;font-weight:800;letter-spacing:.01em;color:var(--muted)}
+.dr-sum{margin:0;white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.65;color:var(--ink2);
+  background:var(--sunk);border:1px solid var(--line2);border-radius:12px;padding:10px 12px}
+.dr-sum a{color:#3a6fa8;text-decoration:underline}
+.dr-sum.empty{color:var(--muted)}
+@media (max-width:900px){
+  .dreport-wrap{place-items:end center;padding:0}
+  .dreport{width:100%;max-height:84dvh;border-radius:20px 20px 0 0;padding:15px 15px calc(14px + env(safe-area-inset-bottom))}
+}
 .side-member{margin:15px 0 0}
 .side-empty{display:grid;justify-items:center;gap:5px;padding:12px 12px;text-align:center;
   border:1px dashed #e3dacb;border-radius:15px;background:var(--sunk)}
@@ -660,19 +763,18 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .stab .stabn{font-size:9.5px;font-weight:800;line-height:1.6;color:#8a5c0c;background:#fbeec4;
     border:1px solid #f0dfa3;border-radius:999px;padding:0 5px;font-variant-numeric:tabular-nums}
   .stab[aria-pressed="true"] .stabn{background:#f5d97a;border-color:#e8c85f;color:#5c3f00}
-  .side-pane[data-pane="dec"],.side-pane[data-pane="member"]{margin-top:11px}
+  .side-pane[data-pane="dec"],.side-pane[data-pane="member"],.side-pane[data-pane="daily"]{margin-top:11px}
+  .side-pane[data-pane="daily"] .dwall-head{margin-top:2px}
   /* 이 방 멤버 칩과 멤버 상세를 갈라 준다 */
   .side-pane[data-pane="member"] .mcard-head{margin-top:12px;padding-top:12px;border-top:1px solid var(--line2)}
   /* 12인 스트립이 가로로 더 있다는 것을 알려 주는 오른쪽 페이드 */
   .people .room{position:relative}
   .people .room::after{content:"";position:absolute;top:0;right:0;bottom:0;width:16px;pointer-events:none;
     background:linear-gradient(90deg,rgba(255,255,255,0),#fff)}
-  .mcard[data-stab="rooms"] .side-pane[data-pane="dec"],
-  .mcard[data-stab="rooms"] .side-pane[data-pane="member"],
-  .mcard[data-stab="dec"] .side-pane[data-pane="rooms"],
-  .mcard[data-stab="dec"] .side-pane[data-pane="member"],
-  .mcard[data-stab="member"] .side-pane[data-pane="rooms"],
-  .mcard[data-stab="member"] .side-pane[data-pane="dec"]{display:none}
+  .mcard[data-stab="rooms"] .side-pane:not([data-pane="rooms"]),
+  .mcard[data-stab="daily"] .side-pane:not([data-pane="daily"]),
+  .mcard[data-stab="dec"] .side-pane:not([data-pane="dec"]),
+  .mcard[data-stab="member"] .side-pane:not([data-pane="member"]){display:none}
 
   /* 6개 방은 2열 카드로 — 방과 결정 배지가 한 화면에 들어온다 */
   .roomlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
@@ -1430,7 +1532,7 @@ function seatHTML(t) {
   const badge = t.badge ? `<span class="badge">${t.badge}</span>` : "";
   return `<button class="seat" type="button" data-key="${t.key}" data-team="${t.team}" data-state="idle" aria-pressed="false" aria-haspopup="dialog" aria-label="${t.name}${t.badge ? " " + t.badge : ""} 맡은 업무" style="--c:${t.color}">
     <span class="av">${ART[t.key]}</span>
-    <span class="meta"><i class="dot"></i><b>${t.name}</b></span>
+    <span class="meta"><i class="dot"></i><b>${t.name}</b><span class="dprog" data-role="dprog" hidden></span></span>
     ${badge}
     <span class="state">확인 중</span>
     <span class="bubble" data-role="bubble" hidden></span>
@@ -1612,6 +1714,386 @@ async function addDecision() {
     toast("안건을 올리지 못했어요. 연결을 확인해 주세요.");
   }
 }
+/* ---------- 오늘 업무(/dailyTasks) ---------- */
+/* 당일(KST 00:00~) 기본업무·지시업무 체크리스트와 완료 보고를 한 사이드메뉴에서 본다.
+   경로: /dailyTasks/{YYYY-MM-DD}/{멤버키}/routine/{업무id} · /assigned/{업무id}
+   항목: title · done · status(pending|working|done|failed) · resultUrl · resultTitle ·
+         reportSummary · updatedAt · assignedAt · sourceMsgId
+   같은 id를 브리지가 쓰면 그 값이 기본업무 템플릿 위에 덮인다(없으면 템플릿이 그대로 보인다). */
+const DAILY_TEMPLATES = {
+  bomi: [{ id: "blog", title: "구글블로그 일일 1편 개선·발행" }],
+  chijeu: [{ id: "tistory", title: "티스토리 일일 발행" }],
+  shubongi: [{ id: "keyring_lead", title: "키링팀 진행 총괄·점검" }],
+  gaeuli: [{ id: "muse_lead", title: "인스타·스레드 운영 총괄" }],
+  yeoreumi: [{ id: "instagram", title: "인스타그램 포스팅·릴스" }],
+  yeolharu: [{ id: "threads", title: "스레드 업로드·관리" }],
+  gyeouri: [{ id: "shorts", title: "틱톡·유튜브 쇼츠 제작·업로드" }],
+  yeolmaedal: [{ id: "longform", title: "유튜브 롱폼·전체 운영 총괄" }],
+  macmorning: [{ id: "macmini", title: "아침 전수 스캔·세무/ERP·합동비서실 관리" }],
+  claude: [{ id: "erp", title: "맥미니 ERP·시스템 총괄" }],
+  codex: [{ id: "code", title: "코드·자동화 개발·검증" }],
+  gemini: [{ id: "research", title: "리서치·보조 분석" }]
+};
+let dailyDate = "";
+let dailyData = {};
+let dailyUnsub = null;
+let dailyTimer = 0;
+let dailyPreviewDate = "";
+let dailyOpen = new Set();
+let reportOpen = null;
+let reportReturnFocus = null;
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+/* KST는 서머타임이 없어 UTC+9로 고정 계산한다. */
+function kstDateKey(ts) {
+  const d = new Date((ts == null ? Date.now() : ts) + 9 * 3600 * 1000);
+  return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+}
+function kstDateLabel(key) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+  if (!m) return String(key || "");
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return (+m[2]) + "/" + (+m[3]) + "(" + ["일", "월", "화", "수", "목", "금", "토"][d.getUTCDay()] + ")";
+}
+function nextKstMidnight() {
+  const k = new Date(Date.now() + 9 * 3600 * 1000);
+  return Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + 1) - 9 * 3600 * 1000;
+}
+function dailyTaskDone(t) { return !!(t && (t.done === true || String(t.status || "").toLowerCase() === "done")); }
+function dailyTaskStatus(t) {
+  if (dailyTaskDone(t)) return "done";
+  const s = String((t && t.status) || "").toLowerCase();
+  return s === "working" || s === "failed" ? s : "pending";
+}
+function dailyTaskHasReport(t) { return !!(t && (t.resultUrl || t.reportSummary || t.resultTitle)); }
+/* RTDB는 배열을 객체로 돌려주기도 한다 — 둘 다 받아 id가 있는 목록으로 만든다. */
+function dailyList(raw) {
+  const out = [];
+  if (Array.isArray(raw)) {
+    raw.forEach((v, i) => { if (v && typeof v === "object") out.push(Object.assign({ id: String(v.id || "i" + i) }, v)); });
+  } else if (raw && typeof raw === "object") {
+    Object.keys(raw).forEach((id) => {
+      const v = raw[id];
+      if (v && typeof v === "object") out.push(Object.assign({ id }, v));
+    });
+  }
+  return out;
+}
+/* 기본업무 템플릿 + 저장된 값(같은 id는 저장 값이 이김) + 템플릿에 없는 저장 항목(뒤에 붙임). */
+function dailyFor(key) {
+  const node = (dailyData && dailyData[key]) || {};
+  const stored = dailyList(node.routine);
+  const byId = {};
+  stored.forEach((it) => { byId[it.id] = it; });
+  const routine = (DAILY_TEMPLATES[key] || []).map((tpl) => {
+    const saved = byId[tpl.id] || {};
+    return Object.assign({}, tpl, saved, { id: tpl.id, title: String(saved.title || tpl.title) });
+  });
+  stored.forEach((it) => { if (!routine.some((r) => r.id === it.id)) routine.push(it); });
+  const assigned = dailyList(node.assigned).sort((a, b) => (a.assignedAt || 0) - (b.assignedAt || 0));
+  const doneR = routine.filter(dailyTaskDone).length;
+  const doneA = assigned.filter(dailyTaskDone).length;
+  return { routine, assigned, doneR, doneA, total: routine.length + assigned.length, done: doneR + doneA };
+}
+function dailySummaryAll() {
+  let done = 0, total = 0, remain = 0, complete = 0, members = 0;
+  TEAM.forEach((t) => {
+    const d = dailyFor(t.key);
+    done += d.done; total += d.total; remain += d.total - d.done;
+    if (d.total) { members++; if (d.done === d.total) complete++; }
+  });
+  return { done, total, remain, complete, members };
+}
+function dailyStatePill(t) {
+  const s = dailyTaskStatus(t);
+  return `<span class="dstate ${s}">${s === "done" ? "완료" : s === "working" ? "진행 중" : s === "failed" ? "실패" : "대기"}</span>`;
+}
+function dailyItemHTML(key, kind, it) {
+  const done = dailyTaskDone(it);
+  const st = dailyTaskStatus(it);
+  const url = String(it.resultUrl || "").trim();
+  const when = it.updatedAt || it.assignedAt || 0;
+  const link = url ? `<a class="dlink" href="${esc(url)}" target="_blank" rel="noopener noreferrer">작업완료 페이지 ↗</a>` : "";
+  const rep = dailyTaskHasReport(it)
+    ? `<button class="drep" type="button" data-drep="1" data-key="${key}" data-kind="${kind}" data-id="${esc(it.id)}">보고 보기</button>` : "";
+  const del = kind === "assigned"
+    ? `<button class="ddel" type="button" data-ddel="1" data-key="${key}" data-kind="${kind}" data-id="${esc(it.id)}" aria-label="지시 업무 삭제">×</button>` : "";
+  const meta = [dailyStatePill(it), when ? `<span>${esc(stamp(when))}</span>` : "", link, rep].filter(Boolean).join("");
+  return `<div class="dtask${done ? " done" : ""}${st === "failed" ? " failed" : ""}" data-status="${st}">
+      <input class="dt-check" type="checkbox" ${done ? "checked" : ""} data-dturn="1" data-key="${key}" data-kind="${kind}" data-id="${esc(it.id)}" aria-label="${esc(it.title || "업무")} 완료">
+      <span class="dmain"><span class="dtitle">${esc(it.title || "(제목 없음)")}</span><span class="dmeta">${meta}</span></span>
+      ${del}
+    </div>`;
+}
+function dailyListHTML(key) {
+  const d = dailyFor(key);
+  const part = (title, items, kind) => items.length
+    ? `<div class="dsec-t">${title}</div>` + items.map((it) => dailyItemHTML(key, kind, it)).join("")
+    : "";
+  if (!d.total) return `<p class="dt-empty">오늘 업무가 아직 없어요.</p>`;
+  return part("하루 기본업무", d.routine, "routine") + part("따로 시킨 업무", d.assigned, "assigned");
+}
+function dailyPct(d) { return d.total ? Math.round((d.done / d.total) * 100) : 0; }
+function dailySectionHTML(key) {
+  if (!M[key]) return "";
+  const d = dailyFor(key);
+  return `<div class="dhead">
+      <span class="dh-t">오늘 업무</span>
+      <span class="dh-c" data-dcount="${key}"${d.total && d.done === d.total ? ' data-all="1"' : ""}>${d.done}/${d.total}</span>
+      <span class="dbar"><i data-dbar="${key}" style="width:${dailyPct(d)}%"></i></span>
+      <span class="dh-d">${esc(kstDateLabel(dailyDate))}</span>
+    </div>
+    <div class="dbody" data-dlist="${key}">${dailyListHTML(key)}</div>
+    <form class="dadd" data-dadd="${key}" autocomplete="off">
+      <input type="text" maxlength="120" placeholder="따로 시킨 업무 추가" aria-label="${esc(M[key].name)} 지시 업무 추가">
+      <button type="submit" aria-label="추가">+</button>
+    </form>`;
+}
+function dailyOverviewHTML() {
+  const s = dailySummaryAll();
+  const rows = TEAM.map((t) => {
+    const d = dailyFor(t.key);
+    const next = d.routine.find((it) => !dailyTaskDone(it)) || d.assigned.find((it) => !dailyTaskDone(it));
+    const hint = !d.total ? "업무 없음" : d.done === d.total ? "오늘 몫 완료" : next ? "남음 · " + next.title : "";
+    return `<details class="dm" data-dm="${t.key}"${dailyOpen.has(t.key) ? " open" : ""}>
+        <summary>
+          <span class="av dav" aria-hidden="true">${ART[t.key]}</span>
+          <span class="dname">${esc(t.name)}</span>
+          <span class="dn" data-dnum="${t.key}"${d.total && d.done === d.total ? ' data-all="1"' : ""}>${d.done}/${d.total}</span>
+          <span class="dbar"><i data-dbar="${t.key}" style="width:${dailyPct(d)}%"></i></span>
+          <span class="dhint" data-dhint="${t.key}">${esc(hint)}</span>
+        </summary>
+        <div class="dbody" data-dlist="${t.key}">${dailyListHTML(t.key)}</div>
+        <form class="dadd" data-dadd="${t.key}" autocomplete="off">
+          <input type="text" maxlength="120" placeholder="따로 시킨 업무 추가" aria-label="${esc(t.name)} 지시 업무 추가">
+          <button type="submit" aria-label="추가">+</button>
+        </form>
+      </details>`;
+  }).join("");
+  return `<div class="dwall-head"><b>오늘 업무</b><span class="dwall-date">${esc(kstDateLabel(dailyDate))} 00:00~</span><span class="grow"></span><span class="dwall-sum" data-dsum="1">완료 ${s.done}/${s.total}</span><button class="dall-toggle" type="button" data-dall-toggle="1" data-open="0">모두 펼치기</button></div>${rows}`;
+}
+/* 목록·숫자·좌석 배지만 다시 그린다(추가 입력창과 접힘 상태는 그대로 둔다). */
+function refreshDailyDom() {
+  document.querySelectorAll("[data-dlist]").forEach((box) => { box.innerHTML = dailyListHTML(box.dataset.dlist); });
+  document.querySelectorAll("[data-dcount]").forEach((el) => {
+    const d = dailyFor(el.dataset.dcount);
+    el.textContent = d.done + "/" + d.total;
+    el.dataset.all = d.total && d.done === d.total ? "1" : "0";
+  });
+  document.querySelectorAll("[data-dnum]").forEach((el) => {
+    const d = dailyFor(el.dataset.dnum);
+    el.textContent = d.done + "/" + d.total;
+    el.dataset.all = d.total && d.done === d.total ? "1" : "0";
+  });
+  document.querySelectorAll("[data-dbar]").forEach((el) => {
+    el.style.width = dailyPct(dailyFor(el.dataset.dbar)) + "%";
+  });
+  document.querySelectorAll("[data-dhint]").forEach((el) => {
+    const key = el.dataset.dhint;
+    const d = dailyFor(key);
+    const next = d.routine.find((it) => !dailyTaskDone(it)) || d.assigned.find((it) => !dailyTaskDone(it));
+    el.textContent = !d.total ? "업무 없음" : d.done === d.total ? "오늘 몫 완료" : next ? "남음 · " + next.title : "";
+  });
+  const sum = dailySummaryAll();
+  document.querySelectorAll("[data-dsum]").forEach((el) => { el.textContent = "완료 " + sum.done + "/" + sum.total; });
+  const tab = $("#stabDailyCount");
+  if (tab) { tab.textContent = String(sum.remain); tab.hidden = !sum.remain; }
+  refreshSeatDaily();
+}
+/* 좌석 칩 위 작은 배지 — 오늘 기본업무 완료 수(다 끝나면 ✓). 누르기 전에 한눈에 보이게. */
+function refreshSeatDaily() {
+  TEAM.forEach((t) => {
+    const seat = document.querySelector('.seat[data-key="' + t.key + '"]');
+    if (!seat) return;
+    const d = dailyFor(t.key);
+    const el = seat.querySelector('[data-role="dprog"]');
+    if (!el) return;
+    el.hidden = !d.total;
+    el.textContent = d.total ? (d.done === d.total ? "✓" : d.done + "/" + d.total) : "";
+    el.dataset.p = d.done === d.total ? "all" : d.done ? "part" : "none";
+    seat.title = (seat.dataset.tip || "") + dailySeatTip(t.key);
+  });
+}
+function dailySeatTip(key) {
+  const d = dailyFor(key);
+  if (!d.total) return " · 오늘 기본업무 없음";
+  return " · 오늘 기본업무 " + d.doneR + "/" + d.routine.length +
+    (d.assigned.length ? " · 지시 " + d.doneA + "/" + d.assigned.length : "");
+}
+function startDaily() {
+  stopDaily();
+  dailyDate = dailyPreviewDate || kstDateKey();
+  dailyData = {};
+  refreshDailyDom();
+  dailyUnsub = onValue(ref(db, "dailyTasks/" + dailyDate), (s) => {
+    dailyData = s.val() || {};
+    refreshDailyDom();
+  }, () => { dailyData = {}; refreshDailyDom(); toast("오늘 업무를 읽지 못했어요."); });
+  /* KST 00:00이 지나면 날짜 키를 새로 잡는다(자정에 화면을 켜 둔 채여도 오늘로 넘어간다). */
+  const ms = Math.max(1000, nextKstMidnight() - Date.now() + 1500);
+  dailyTimer = setTimeout(() => { startDaily(); }, ms);
+}
+function stopDaily() {
+  if (dailyUnsub) { try { dailyUnsub(); } catch (e) {} dailyUnsub = null; }
+  clearTimeout(dailyTimer);
+  dailyTimer = 0;
+}
+function dailyPath(key, kind, id) {
+  return "dailyTasks/" + dailyDate + "/" + key + "/" + kind + (id ? "/" + id : "");
+}
+function restoreDailyFocus(key, kind, id) {
+  const el = document.querySelector('.dt-check[data-key="' + key + '"][data-kind="' + kind + '"][data-id="' + id + '"]');
+  if (el) { try { el.focus({ preventScroll: true }); } catch (e) {} }
+}
+/* 체크 토글 — 화면 먼저, 저장 실패하면 되돌린다. */
+function toggleDailyTask(key, kind, id, done) {
+  if (!M[key] || !dailyDate) return;
+  const node = dailyData[key] || (dailyData[key] = {});
+  const list = kind === "routine" ? (node.routine = node.routine || {}) : (node.assigned = node.assigned || {});
+  const before = list[id] ? Object.assign({}, list[id]) : null;
+  const tpl = (DAILY_TEMPLATES[key] || []).find((x) => x.id === id);
+  const ts = Date.now();
+  list[id] = Object.assign({}, tpl || {}, before || {}, {
+    id, done: !!done, status: done ? "done" : "pending", updatedAt: ts
+  });
+  refreshDailyDom();
+  restoreDailyFocus(key, kind, id);
+  update(ref(db, dailyPath(key, kind, id)), { done: !!done, status: done ? "done" : "pending", updatedAt: ts })
+    .catch(() => {
+      if (before) list[id] = before; else delete list[id];
+      refreshDailyDom();
+      toast("업무 상태를 저장하지 못했어요. 연결을 확인해 주세요.");
+    });
+}
+function addDailyTask(key, title) {
+  const txt = String(title || "").trim();
+  if (!M[key] || !dailyDate || !txt) return null;
+  const ts = Date.now();
+  const payload = { title: txt, done: false, status: "pending", assignedAt: ts, createdAt: ts, by: "서준", sourceMsgId: "" };
+  const node = dailyData[key] || (dailyData[key] = {});
+  node.assigned = node.assigned || {};
+  const r = push(ref(db, dailyPath(key, "assigned")), payload);
+  const id = r.key || String(ts);
+  node.assigned[id] = Object.assign({ id }, payload);
+  refreshDailyDom();
+  try { r.catch(() => { delete node.assigned[id]; refreshDailyDom(); toast("지시 업무를 저장하지 못했어요."); }); } catch (e) {}
+  return id;
+}
+function deleteDailyTask(key, kind, id) {
+  if (kind !== "assigned" || !M[key] || !dailyDate) return;
+  const node = dailyData[key];
+  const list = node && node[kind];
+  const before = list && list[id];
+  if (!before) return;
+  const ok = typeof window.confirm === "function" ? window.confirm("이 지시 업무를 지울까요?\n\n" + (before.title || "")) : true;
+  if (!ok) return;
+  delete list[id];
+  refreshDailyDom();
+  update(ref(db, dailyPath(key, kind)), { [id]: null }).catch(() => {
+    list[id] = before;
+    refreshDailyDom();
+    toast("지시 업무를 지우지 못했어요.");
+  });
+}
+/* 보고 페이지 — 블로그·인스타·스레드 결과를 앱마다 들어가지 않고 여기서 펼쳐 본다. */
+function linkifyText(s) {
+  return esc(s).replace(/(https?:\/\/[^\s<>"']+)/g, (m) => `<a href="${m}" target="_blank" rel="noopener noreferrer">${m}</a>`);
+}
+function reportData(key, kind, id) {
+  const d = dailyFor(key);
+  return (kind === "routine" ? d.routine : d.assigned).find((it) => it.id === id) || null;
+}
+const reportWrap = $("#dreport"), reportBody = $("#dreportBody");
+function openDailyReport(key, kind, id) {
+  const it = reportData(key, kind, id);
+  if (!it || !reportBody) return;
+  const t = M[key];
+  reportOpen = { key, kind, id };
+  reportReturnFocus = document.activeElement;
+  const url = String(it.resultUrl || "").trim();
+  const host = url ? url.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : "";
+  const title = String(it.resultTitle || "").trim();
+  const when = it.updatedAt || it.assignedAt || 0;
+  const sum = String(it.reportSummary || "").trim();
+  const kindLabel = kind === "assigned" ? "따로 시킨 업무" : "하루 기본업무";
+  reportBody.innerHTML = `
+    <div class="dr-head">
+      <span class="av" style="background:${t.color}1f">${ART[key]}</span>
+      <div class="dr-id"><span class="nm">${esc(t.name)}</span><span class="tm">${teamTitle(t.team)} · ${esc(kstDateLabel(dailyDate))} · ${kindLabel}</span></div>
+      <button class="dr-close" type="button" data-dr-close="1" aria-label="보고 닫기">×</button>
+    </div>
+    <h2 class="dr-task">${esc(it.title || "(제목 없음)")}</h2>
+    <p class="dr-meta">${dailyStatePill(it)}${when ? `<span>${esc(stamp(when))} 갱신</span>` : ""}${title ? `<span>결과 · ${esc(title)}</span>` : ""}</p>
+    ${url ? `<a class="dr-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer">작업완료 페이지 열기 ↗<small>${esc(host)}</small></a>` : ""}
+    <p class="dr-label">보고</p>
+    ${sum ? `<div class="dr-sum">${linkifyText(sum)}</div>` : `<div class="dr-sum empty">아직 보고 내용이 없어요.</div>`}`;
+  reportWrap.hidden = false;
+  const x = reportBody.querySelector("[data-dr-close]");
+  if (x) x.focus({ preventScroll: true });
+}
+function closeDailyReport() {
+  if (!reportOpen) return;
+  reportOpen = null;
+  if (reportWrap) reportWrap.hidden = true;
+  if (reportBody) reportBody.textContent = "";
+  const back = reportReturnFocus;
+  reportReturnFocus = null;
+  if (back && back.isConnected) { try { back.focus({ preventScroll: true }); } catch (e) {} }
+}
+/* 체크 · 추가 · 삭제 · 보고 열기 — 목록이 다시 그려져도 한 곳에서 받는다. */
+document.addEventListener("change", (e) => {
+  const el = e.target && e.target.closest ? e.target.closest(".dt-check") : null;
+  if (!el) return;
+  toggleDailyTask(el.dataset.key, el.dataset.kind, el.dataset.id, el.checked);
+});
+document.addEventListener("submit", (e) => {
+  const f = e.target && e.target.closest ? e.target.closest("form.dadd") : null;
+  if (!f) return;
+  e.preventDefault();
+  const inp = f.querySelector("input");
+  const key = f.dataset.dadd;
+  const v = inp ? inp.value.trim() : "";
+  if (!v) return;
+  if (inp) inp.value = "";
+  addDailyTask(key, v);
+  if (inp) { try { inp.focus({ preventScroll: true }); } catch (e2) {} }
+});
+/* 사이드바(mcardInner)는 자기 클릭에서 전파를 멈추므로, 같은 처리를 사이드바에도 건다. */
+function dailyActionClick(e) {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  const rep = t.closest("[data-drep]");
+  if (rep) { e.preventDefault(); openDailyReport(rep.dataset.key, rep.dataset.kind, rep.dataset.id); return; }
+  const del = t.closest("[data-ddel]");
+  if (del) { e.preventDefault(); deleteDailyTask(del.dataset.key, del.dataset.kind, del.dataset.id); return; }
+  const all = t.closest("[data-dall-toggle]");
+  if (all) {
+    const open = all.dataset.open !== "1";
+    document.querySelectorAll("#dailyAll details.dm").forEach((d) => {
+      d.open = open;
+      if (open) dailyOpen.add(d.dataset.dm); else dailyOpen.delete(d.dataset.dm);
+    });
+    all.dataset.open = open ? "1" : "0";
+    all.textContent = open ? "모두 접기" : "모두 펼치기";
+  }
+}
+document.addEventListener("click", (e) => {
+  dailyActionClick(e);
+  const t = e.target;
+  if (reportOpen && t && t.closest && (t === reportWrap || t.closest("[data-dr-close]"))) { e.preventDefault(); closeDailyReport(); }
+});
+mcardInner.addEventListener("click", dailyActionClick);
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (d && d.matches && d.matches("details.dm")) {
+    if (d.open) dailyOpen.add(d.dataset.dm); else dailyOpen.delete(d.dataset.dm);
+  }
+}, true);
+/* 보고 페이지가 열려 있으면 ESC는 보고만 닫는다(뒤의 사이드바까지 닫지 않게 캡처 단계에서 멈춘다). */
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && reportOpen) { closeDailyReport(); e.stopPropagation(); }
+}, true);
+
 function memberCardHTML(key) {
   const t = M[key];
   const g = statusOf(t, lastStatusVal || {});
@@ -1630,6 +2112,7 @@ function memberCardHTML(key) {
       </div>
     </div>
     <p class="mcard-state" data-state="${state}"><i class="dot" id="mcardDot" style="background:${stateDot(state)}"></i><span id="mcardStateTxt">${STATE_TXT[state]}${g.ts ? " · " + rel(g.ts) : ""}</span></p>
+    <div class="mcard-sec dsec" data-daily-box="${key}">${dailySectionHTML(key)}</div>
     <div class="mcard-sec">
       <h3>맡은 업무</h3>
       <ul class="mcard-duties" id="mcardDuties">${duties}</ul>
@@ -1660,14 +2143,16 @@ function memberSectionHTML() {
 function sideTabsHTML() {
   const n = decisionOpenCount();
   const un = unreadTotal();
+  const dn = dailySummaryAll().remain;
   return `<div class="sidetabs" role="group" aria-label="비서실 시트 보기">
       <button class="stab" type="button" data-stab="rooms" aria-pressed="${sideTab === "rooms"}">💬 채팅방 <span class="stabn un" id="stabRoomUnread"${un ? "" : " hidden"}>${un || ""}</span></button>
+      <button class="stab" type="button" data-stab="daily" aria-pressed="${sideTab === "daily"}">📋 업무 <span class="stabn" id="stabDailyCount"${dn ? "" : " hidden"}>${dn}</span></button>
       <button class="stab" type="button" data-stab="dec" aria-pressed="${sideTab === "dec"}">☑️ 결정 <span class="stabn" id="stabDecCount"${n ? "" : " hidden"}>${n}</span></button>
       <button class="stab" type="button" data-stab="member" aria-pressed="${sideTab === "member"}">👤 멤버</button>
     </div>`;
 }
 function applySideTab() {
-  if (sideTab !== "dec" && sideTab !== "member") sideTab = "rooms";
+  if (sideTab !== "dec" && sideTab !== "member" && sideTab !== "daily") sideTab = "rooms";
   mcardInner.dataset.stab = sideTab;
   mcardInner.querySelectorAll(".stab").forEach((b) => {
     b.setAttribute("aria-pressed", b.dataset.stab === sideTab ? "true" : "false");
@@ -1689,6 +2174,7 @@ function renderPanel() {
     <div class="side-pane" data-pane="rooms">
       <div class="roomlist" id="roomList" role="group" aria-label="채팅방 목록">${roomListHTML()}</div>
     </div>
+    <div class="side-pane" data-pane="daily"><div class="dwall" id="dailyAll">${dailyOverviewHTML()}</div></div>
     <div class="side-pane" data-pane="dec">${decisionsSectionHTML()}</div>
     <div class="side-pane" data-pane="member">
       <div class="side-member" id="sideMember">${memberSectionHTML()}</div>
@@ -1889,7 +2375,7 @@ mcardInner.addEventListener("input", (e) => {
     if (b) b.disabled = !t.value.trim();
   }
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panelOpen) closeMember(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panelOpen && !reportOpen) closeMember(); });
 /* 데스크톱은 바탕이 비치는 팝오버형이라 바깥을 누르면 닫고, 좌석을 누르면 사이드바는 열린 채
    다른 멤버로 갈아 끼운다. */
 document.addEventListener("click", (e) => {
@@ -2005,7 +2491,8 @@ function renderStatus(val) {
     if (txt) { b.textContent = txt; b.hidden = false; } else { b.textContent = ""; b.hidden = true; }
     const label = `${nm} · ${STATE_TXT[state]}${sess ? " · " + sess : ""} · ${t.role}`;
     seat.setAttribute("aria-label", label + " · 맡은 업무 보기");
-    seat.title = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음");
+    seat.dataset.tip = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음");
+    seat.title = seat.dataset.tip + dailySeatTip(t.key);
     counts[t.team].n++;
     if (STATE_CONNECTED[state]) counts[t.team].on++;
   });
@@ -3773,6 +4260,7 @@ function startListeners() {
   detach.push(onValue(ref(db, "usage"), (s) => renderUsage(s.val()), () => toast("사용량을 읽지 못했어요.")));
   detach.push(onValue(ref(db, "decisions"), (s) => { decisions = s.val() || {}; refreshDecisions(); }, () => console.warn("[office] /decisions 읽기 실패 — Firebase 규칙 확인 필요")));
   detach.push(onValue(ref(db, ".info/connected"), (s) => setLive(!!s.val())));
+  startDaily();
 }
 function stopListeners() {
   detach.forEach((fn) => { try { fn(); } catch (e) {} });
@@ -3801,6 +4289,9 @@ function enter() {
 function leave() {
   flushFeedPos();
   stopListeners();
+  stopDaily();
+  closeDailyReport();
+  dailyData = {};
   closeMember();
   msgs = [];
   rawMessages = null;
@@ -4048,7 +4539,7 @@ window.__office = {
   openRooms() { openRooms(); return this.panel; },
   openDecisions() { openDecisions(); return this.panel; },
   get sideTab() { return sideTab; },
-  setSideTab(name) { sideTab = name === "dec" || name === "member" ? name : "rooms"; if (panelOpen) applySideTab(); return sideTab; },
+  setSideTab(name) { sideTab = name === "dec" || name === "member" || name === "daily" ? name : "rooms"; if (panelOpen) applySideTab(); return sideTab; },
   get panel() {
     return {
       open: panelOpen, room: currentRoom, member: mcardKey, tab: sideTab,
@@ -4113,12 +4604,56 @@ window.__office = {
   clearReply() { clearReplyTo(); return this.replyDraft; },
   get replyBar() { return { hidden: !(replyBarEl && !replyBarEl.hidden), text: replyBarTxt ? replyBarTxt.textContent : "" }; },
   get mention() { return { open: mentionState.open, active: mentionState.active, query: mentionState.query, items: mentionState.items.map((x) => ({ name: x.name, key: x.key, inRoom: !!x.inRoom })) }; },
-  mentionItems(q) { return mentionCandidates(q || "").map((x) => ({ name: x.name, key: x.key, inRoom: !!x.inRoom })); }
+  mentionItems(q) { return mentionCandidates(q || "").map((x) => ({ name: x.name, key: x.key, inRoom: !!x.inRoom })); },
+
+  /* ---- 오늘 업무(/dailyTasks) 검수 ---- */
+  get daily() {
+    const out = { date: dailyDate, summary: dailySummaryAll(), members: {}, seatBadges: {} };
+    TEAM.forEach((t) => {
+      const d = dailyFor(t.key);
+      const brief = (x) => ({ id: x.id, title: x.title, done: dailyTaskDone(x), status: dailyTaskStatus(x), url: x.resultUrl || "", report: String(x.reportSummary || "") });
+      out.members[t.key] = { name: t.name, done: d.done, total: d.total, doneR: d.doneR, doneA: d.doneA, routine: d.routine.map(brief), assigned: d.assigned.map(brief) };
+      const b = document.querySelector('.seat[data-key="' + t.key + '"] [data-role="dprog"]');
+      out.seatBadges[t.key] = b ? { text: b.textContent, hidden: !!b.hidden, mark: b.dataset.p } : null;
+    });
+    return out;
+  },
+  previewDaily(v, date) {
+    /* 검수용: 날짜를 고정하면 실제 오늘 구독은 잠시 끊어 미리보기 값을 덮어쓰지 않게 한다. */
+    if (date) stopDaily();
+    dailyPreviewDate = date || "";
+    dailyDate = dailyPreviewDate || kstDateKey();
+    dailyData = v || {};
+    refreshDailyDom();
+    if (panelOpen) {
+      const box = $("#sideMember");
+      if (box) box.innerHTML = memberSectionHTML();
+      const all = $("#dailyAll");
+      if (all) all.innerHTML = dailyOverviewHTML();
+    }
+    return this.daily;
+  },
+  openDaily() { sideTab = "daily"; if (!panelOpen) { mcardKey = null; renderPanel(); } else applySideTab(); return this.panel; },
+  get report() {
+    if (!reportOpen) return null;
+    return {
+      open: !!(reportWrap && !reportWrap.hidden),
+      key: reportOpen.key,
+      task: (reportBody.querySelector(".dr-task") || {}).textContent || "",
+      text: (reportBody.querySelector(".dr-sum") || {}).textContent || "",
+      link: (reportBody.querySelector(".dr-open") || {}).getAttribute ? reportBody.querySelector(".dr-open").getAttribute("href") : "",
+      hasLink: !!reportBody.querySelector(".dr-open"),
+      summaryLinks: reportBody.querySelectorAll(".dr-sum a").length
+    };
+  },
+  openReport(key, kind, id) { openDailyReport(key, kind, id); return this.report; },
+  closeReport() { closeDailyReport(); return this.report; }
 };
 const imgModalEl = $("#imgModal");
 if (imgModalEl) imgModalEl.addEventListener("click", () => { imgModalEl.hidden = true; });
 </script>
 <div class="img-modal" id="imgModal" hidden><img id="imgModalImg" alt="확대 이미지"></div>
+<div class="dreport-wrap" id="dreport" hidden><div class="dreport" id="dreportBody" role="dialog" aria-modal="true" aria-label="업무 보고"></div></div>
 <div class="mcard-wrap" id="mcard" hidden><div class="mcard" id="mcardInner" role="dialog" aria-label="채팅방과 멤버"></div></div>
 </body>
 </html>

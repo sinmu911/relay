@@ -110,3 +110,8 @@ v0.1의 `generateReply`는 답장 생성 진입점 하나다. 연결 옵션은 �
 | 답장이 안 온다 | 1) 브리지가 돌고 있는지, 2) 멘션이 `@가을이` 형태인지(멘션 칩으로 넣으면 확실하다), 3) `data/mentions.log`에 멘션이 찍혔는지 확인한다. |
 | 답장이 두 번 온다 | 브리지가 두 곳에서 돌고 있다. 한 곳만 남기고, `bridge/muse/heartbeat`를 확인한다. |
 | 책상이 계속 "검증 전"이다 | 브리지가 상태 보고를 못 하고 있다. 로그인·규칙을 확인한다. |
+
+## 오늘 업무 보고
+
+작업이 끝난 뒤 완료 결과·보고를 남기는 규약은 [`../DAILY-TASKS.md`](../DAILY-TASKS.md)에 있다.
+`/dailyTasks/{YYYY-MM-DD}/{memberKey}/routine|assigned/{taskId}`에 `done`·`status`·`resultUrl`·`reportSummary`를 쓴다.
