@@ -1668,9 +1668,14 @@ reward_blind_flow() {
       ui_refresh || true
       { on_rewards || is_blind_rewards_screen; } && break
       retry=$((retry + 1))
+      if [ "$UI_OK" = "1" ] && { ui_has "최근 검색어" sub || ui_has "인기 검색어" sub || ui_has "좋아요" sub; }; then
+        back; sleep 1.5
+        continue
+      fi
       case "$retry" in
-        1) tap $((W * 92 / 100)) $((H * 74 / 1000)); sleep 1.5 ;;
-        2) tap $((W * 93 / 100)) $((H * 55 / 1000)); sleep 1.5 ;;
+        1) back; sleep 1.5 ;;
+        2) tap $((W * 92 / 100)) $((H * 74 / 1000)); sleep 1.5 ;;
+        3) tap $((W * 93 / 100)) $((H * 55 / 1000)); sleep 1.5 ;;
         *) back; sleep 1.5 ;;
       esac
     done
