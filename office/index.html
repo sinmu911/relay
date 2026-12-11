@@ -235,6 +235,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 
 /* ---------- 하단 시트 탭(모바일 전용) ---------- */
 .sidetabs{display:none}
+.sheet-grip{display:none}
 .side-pane{min-width:0}
 @media (min-width:901px){
   .side-pane + .side-pane{margin-top:14px;padding-top:14px;border-top:1px solid var(--line2)}
@@ -534,9 +535,12 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .side-head{top:-15px}
   .mcard{width:100%;border-radius:20px 20px 0 0;padding:15px 15px calc(13px + env(safe-area-inset-bottom));
     max-height:82dvh;animation:mcardUp .18s ease-out}
-  .mcard::before{content:"";display:block;width:38px;height:4px;border-radius:99px;background:#e7e0d4;margin:-2px auto 9px}
+  .sheet-grip{display:block;width:38px;height:4px;border-radius:99px;background:#e7e0d4;margin:-13px auto 9px}
 
   /* 시트 안 3탭: 채팅방 · 결정 · 멤버 — 열린 경로에 맞는 탭이 먼저 보인다 */
+  /* 헤더+탭은 시트 안에서 함께 붙어 있는다(긴 목록을 굴려도 탭이 사라지지 않게) */
+  .side-top{position:sticky;top:-15px;z-index:5;margin:-15px 0 0;padding:15px 0 0;background:var(--card)}
+  .side-head{position:static;top:auto}
   .sidetabs{display:flex;gap:4px;margin:2px 0 4px;padding:0 0 8px;border-bottom:1px solid var(--line2)}
   .stab{flex:1 1 0;min-width:0;min-height:38px;border:1px solid var(--line);background:#fff;border-radius:11px;
     padding:7px 4px;font-size:12px;font-weight:800;color:var(--muted);cursor:pointer;white-space:nowrap;
@@ -1523,12 +1527,15 @@ function renderPanel() {
   const key = mcardKey;
   mcardInner.style.setProperty("--c", key && M[key] ? M[key].color : "#b8a4e3");
   mcardInner.innerHTML = `
-    <div class="side-head">
-      <span class="side-ttl">비서실</span>
-      <span class="side-now" id="sideNow">${esc((ROOM_MAP[currentRoom] || ROOM_MAP.main).name)}</span>
-      <button class="side-x" type="button" id="sideX" aria-label="사이드바 닫기">×</button>
+    <div class="side-top">
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <div class="side-head">
+        <span class="side-ttl">비서실</span>
+        <span class="side-now" id="sideNow">${esc((ROOM_MAP[currentRoom] || ROOM_MAP.main).name)}</span>
+        <button class="side-x" type="button" id="sideX" aria-label="사이드바 닫기">×</button>
+      </div>
+      ${sideTabsHTML()}
     </div>
-    ${sideTabsHTML()}
     <div class="side-pane" data-pane="rooms">
       <div class="roomlist" id="roomList" role="group" aria-label="채팅방 목록">${roomListHTML()}</div>
     </div>
