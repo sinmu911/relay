@@ -1663,22 +1663,19 @@ reward_blind_flow() {
       fi
     done
     local retry=0
-    while [ "$retry" -lt 6 ]; do
+    while [ "$retry" -lt 3 ]; do
       close_popups
       ui_refresh || true
       { on_rewards || is_blind_rewards_screen; } && break
       retry=$((retry + 1))
-      if [ "$UI_OK" = "1" ] && { ui_has "최근 검색어" sub || ui_has "인기 검색어" sub || ui_has "좋아요" sub; }; then
-        back; sleep 1.5
-        continue
-      fi
-      case "$retry" in
-        1) back; sleep 1.5 ;;
-        2) tap $((W * 92 / 100)) $((H * 74 / 1000)); sleep 1.5 ;;
-        3) tap $((W * 93 / 100)) $((H * 55 / 1000)); sleep 1.5 ;;
-        *) back; sleep 1.5 ;;
-      esac
+      back; sleep 1.5
     done
+    if ! on_rewards && ! is_blind_rewards_screen; then
+      A shell am force-stop "$PKG" >/dev/null 2>&1 || true
+      sleep 2
+      launch_tiktok; sleep 4
+      tap_rewards_tab; sleep 4
+    fi
     ADS_TODAY=$((ADS_TODAY + 1))
     save_daily
     log INFO "블라인드 매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
