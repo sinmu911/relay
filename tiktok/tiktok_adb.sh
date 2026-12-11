@@ -1504,6 +1504,174 @@ daily_checkin_flow() {
   return 0
 }
 
+is_blind_rewards_screen() {
+  case "${UI_RAW:-}" in
+    *"$PKG"*)
+      case "$UI_RAW" in
+        *"HorizontalScrollView"*"ScrollView"*|*"ScrollView"*"HorizontalScrollView"*) return 0 ;;
+      esac
+      ;;
+  esac
+  return 1
+}
+
+screencap_scan_rewards() {
+  local raw_local="/tmp/tk_sc.raw"
+  rm -f "$raw_local" 2>/dev/null
+  ash "screencap /data/local/tmp/tk_sc.raw" >/dev/null 2>&1 || return 1
+  A pull /data/local/tmp/tk_sc.raw "$raw_local" >/dev/null 2>&1 || return 1
+  [ -s "$raw_local" ] || return 1
+  python3 - "$raw_local" <<'PY' 2>/dev/null
+import struct, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    hdr = f.read(12)
+    if len(hdr) < 12:
+        sys.exit(1)
+    w, h, fmt = struct.unpack("<III", hdr)
+    if w < 200 or h < 400:
+        sys.exit(1)
+    def px(x, y):
+        f.seek(12 + (y * w + x) * 4)
+        b = f.read(4)
+        return (b[0], b[1], b[2]) if len(b) >= 3 else (0, 0, 0)
+
+    bx = int(w * 0.81)
+    btns = []
+    in_run = False
+    st = 0
+    for y in range(int(h * 0.08), int(h * 0.90), 2):
+        r, g, b = px(bx, y)
+        ok = (r > 215 and 50 <= g <= 135 and b < 50)
+        if ok and not in_run:
+            in_run = True; st = y
+        elif not ok and in_run:
+            in_run = False
+            if y - st >= 10:
+                if btns and st - btns[-1][1] <= int(h * 0.03):
+                    btns[-1] = (btns[-1][0], y)
+                else:
+                    btns.append((st, y))
+    btns = [(a + b) // 2 for a, b in btns if (b - a) >= 16]
+
+    mx = int(w * 0.50)
+    banner_y = -1
+    in_ban = False
+    bst = 0
+    for y in range(int(h * 0.12), int(h * 0.90), 3):
+        r, g, b = px(mx, y)
+        ok = (r < 80 and g > 165 and b > 195)
+        if ok and not in_ban:
+            in_ban = True; bst = y
+        elif not ok and in_ban:
+            in_ban = False
+            if y - bst >= 30:
+                banner_y = bst
+                break
+    if in_ban and int(h * 0.90) - bst >= 30 and banner_y < 0:
+        banner_y = bst
+
+    print(f"W={w} H={h} BANNER={banner_y} BTNS={','.join(str(v) for v in btns)}")
+PY
+}
+
+reward_blind_flow() {
+  local scan="" ban="-1" btns="" _i=0 ad_y="" rew_y="" res_y=""
+  while [ "$_i" -lt 4 ]; do
+    scan=$(screencap_scan_rewards) || scan=""
+    ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+    btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
+    [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
+    scroll_content_up; sleep 1
+    _i=$((_i + 1))
+  done
+  if [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; then
+    _i=0
+    while [ "$_i" -lt 4 ]; do
+      scroll_content_down; sleep 1
+      scan=$(screencap_scan_rewards) || scan=""
+      ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+      btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
+      [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
+      _i=$((_i + 1))
+    done
+  fi
+  if [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null || [ -z "$btns" ]; then
+    log WARN "블라인드 리워드 스캔 실패 ($scan)"
+    fb_send "BLIND_SCAN_FAIL ${scan:-none}"
+    return 1
+  fi
+
+  # 배너 위 주황색 버튼들: [-1]=잭팟, [-2]=매일광고, [-3]=내일리워드, [-4]=20분타임혜택
+  local above
+  above=$(printf '%s\n' "$btns" | tr ',' '\n' | awk -v ban="$ban" '$1 < ban { print $1 }')
+  local cnt
+  cnt=$(printf '%s\n' "$above" | grep -c . || echo 0)
+  if [ "$cnt" -lt 2 ]; then
+    log WARN "배너 위 버튼 부족 ($scan)"
+    fb_send "BLIND_SCAN_SHORT ${scan:-none}"
+    return 1
+  fi
+  ad_y=$(printf '%s\n' "$above" | tail -n 2 | head -n 1)
+  [ "$cnt" -ge 3 ] && res_y=$(printf '%s\n' "$above" | tail -n 3 | head -n 1)
+  [ "$cnt" -ge 4 ] && rew_y=$(printf '%s\n' "$above" | tail -n 4 | head -n 1)
+
+  # 1) 20분 타임 혜택 먼저 1회 탭 (있을 때만)
+  if [ -n "$rew_y" ] && [ "$rew_y" -gt $((H * 10 / 100)) ] 2>/dev/null; then
+    log INFO "블라인드 타임혜택 탭 (y=$rew_y)"
+    tap $((W * 81 / 100)) "$rew_y"
+    sleep 2
+    close_popups
+    ui_refresh || true
+    if ! on_rewards && ! is_blind_rewards_screen; then
+      back; sleep 1
+    fi
+    fb_send "REWARD_BLIND_TAP y=$rew_y"
+  fi
+
+  # 2) 매일 광고 시청하기 시작 탭
+  if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] && [ -n "$ad_y" ]; then
+    log INFO "블라인드 매일 광고 시작 (${ADS_TODAY}→$((ADS_TODAY + 1))/${DAILY_AD_MAX}, y=$ad_y)"
+    fb_send "AD_START n=$((ADS_TODAY + 1))/$DAILY_AD_MAX mode=blind y=$ad_y"
+    tap $((W * 81 / 100)) "$ad_y"
+    local watched=0 fg=""
+    while [ "$watched" -lt "$AD_WATCH" ]; do
+      [ -f "$STOP_FILE" ] && return 1
+      sleep 3; watched=$((watched + 3))
+      fg=$(fg_pkg)
+      if [ "$fg" != "$PKG" ]; then
+        if is_ad_pkg "$fg"; then
+          BOUNCES=$((BOUNCES + 1))
+          fb_send "AD_BOUNCE pkg=$fg where=ad_blind"
+          ensure_tiktok || return 1
+          sleep 2
+          continue
+        fi
+        return 1
+      fi
+    done
+    local retry=0
+    while [ "$retry" -lt 6 ]; do
+      close_popups
+      ui_refresh || true
+      { on_rewards || is_blind_rewards_screen; } && break
+      retry=$((retry + 1))
+      case "$retry" in
+        1) tap $((W * 92 / 100)) $((H * 74 / 1000)); sleep 1.5 ;;
+        2) tap $((W * 93 / 100)) $((H * 55 / 1000)); sleep 1.5 ;;
+        *) back; sleep 1.5 ;;
+      esac
+    done
+    ADS_TODAY=$((ADS_TODAY + 1))
+    save_daily
+    log INFO "블라인드 매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
+    fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind"
+    set_phase reward
+    return 3
+  fi
+  return 0
+}
+
 # 리워드 수령: 0=처리함 1=아직(재시도) 2=화면 진입 실패
 reward_flow() {
   load_daily
@@ -1531,6 +1699,12 @@ reward_flow() {
     ui_refresh || true
   fi
   if ! on_rewards; then
+    if is_blind_rewards_screen; then
+      DUMP_FAIL_STREAK=0
+      NOT_ON_REWARDS_STREAK=0
+      reward_blind_flow
+      return $?
+    fi
     if [ "$UI_OK" != "1" ]; then
       DUMP_FAIL_STREAK=$(( ${DUMP_FAIL_STREAK:-0} + 1 ))
       log WARN "화면을 읽지 못함(uiautomator dump 실패 streak=$DUMP_FAIL_STREAK) — ${REWARD_RETRY}초 뒤 다시"
@@ -1910,9 +2084,9 @@ run_loop() {
       continue
     fi
 
-    # 영상 120분이 끝났고 매일 광고만 남았으면 피드 스와이프 대신 광고 타이머만 대기
-    if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ] \
-       && [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+    # 광고 우선 모드이거나 영상 120분이 끝났으면 피드 스와이프 대신 광고 타이머만 대기
+    if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] \
+       && { [ "$AD_PRIORITY" = "1" ] || { [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ]; }; }; then
       if [ "$now" -lt "$next_reward" ]; then
         nap 5
         continue
