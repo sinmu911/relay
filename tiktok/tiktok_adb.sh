@@ -1637,6 +1637,72 @@ print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS=
 PY
 }
 
+# 순수 Python 표준 라이브러리 전용: .raw -> 1/3 축소 PNG 변환 + RTDB /images/tiktok_live.json 업로드
+_raw_to_small_png_b64() {
+  python3 - "$1" <<'PY' 2>/dev/null
+import base64, struct, sys, zlib
+
+with open(sys.argv[1], "rb") as f:
+    hdr = f.read(12)
+    if len(hdr) < 12:
+        sys.exit(1)
+    w, h, _ = struct.unpack("<III", hdr)
+    if w < 200 or h < 400:
+        sys.exit(1)
+    data = f.read(w * h * 4)
+    if len(data) < w * h * 4:
+        sys.exit(1)
+
+step = 3 if w >= 900 else 2
+nw, nh = w // step, h // step
+rows = bytearray()
+row_stride = w * 4
+for y in range(0, nh * step, step):
+    rows.append(0)  # filter type 0
+    base = y * row_stride
+    for x in range(0, nw * step, step):
+        off = base + x * 4
+        rows.extend(data[off:off+3])
+
+def png_chunk(ctype, payload):
+    c = ctype + payload
+    return struct.pack(">I", len(payload)) + c + struct.pack(">I", zlib.crc32(c) & 0xffffffff)
+
+ihdr = struct.pack(">IIBBBBB", nw, nh, 8, 2, 0, 0, 0)
+idat = zlib.compress(bytes(rows), 6)
+png = b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", ihdr) + png_chunk(b"IDAT", idat) + png_chunk(b"IEND", b"")
+print(base64.b64encode(png).decode("ascii"))
+PY
+}
+
+fb_upload_live_screen() {
+  [ "$FB_ON" = "1" ] || return 0
+  local info="${1:-auto}" raw_local="$STATE_DIR/tk_sc.raw" png_local="$STATE_DIR/tk_sc.png" b64=""
+  [ -n "$FB_TOKEN" ] || fb_login || return 0
+  if [ -s "$raw_local" ]; then
+    b64=$(_raw_to_small_png_b64 "$raw_local" || true)
+  elif [ -s "$png_local" ] && python3 -c "import PIL" 2>/dev/null; then
+    b64=$(python3 - "$png_local" <<'PY' 2>/dev/null
+import base64, io, sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+im = im.resize((im.width // 3, im.height // 3))
+buf = io.BytesIO()
+im.save(buf, format="PNG", optimize=True)
+print(base64.b64encode(buf.getvalue()).decode("ascii"))
+PY
+)
+  fi
+  [ -n "$b64" ] || return 0
+  python3 - "$FB_DB/images/tiktok_live.json?auth=$FB_TOKEN" "$SID" "$info" "$b64" <<'PY' 2>/dev/null || true
+import json, sys, time, urllib.request
+url, sid, info, b64 = sys.argv[1:5]
+payload = json.dumps({"png_b64": b64, "sid": sid, "info": info, "ts": int(time.time() * 1000)}).encode()
+req = urllib.request.Request(url, data=payload, method="PUT", headers={"Content-Type": "application/json"})
+urllib.request.urlopen(req, timeout=10).read()
+PY
+}
+
 # 순수 Python 표준 라이브러리 전용 .raw 화면 분석기 (Termux에 PIL 없을 때)
 _analyze_raw_py() {
   python3 - "$1" <<'PY' 2>/dev/null
@@ -1864,6 +1930,7 @@ reward_blind_flow() {
   if [ "$kind" != "REWARD_MAIN" ] || [ -z "$slots" ] || [ "$slots" = "none" ]; then
     log WARN "리워드 메인 화면 확인 실패 ($scan) — 재시작 복귀"
     fb_send "BLIND_SCAN_FAIL ${scan:-none}"
+    fb_upload_live_screen "BLIND_SCAN_FAIL ${scan:-none}" &
     A shell am force-stop "$PKG" >/dev/null 2>&1 || true
     sleep 2
     launch_tiktok; sleep 4
@@ -1976,6 +2043,7 @@ reward_blind_flow() {
     if [ "$ad_closed" -ne 1 ]; then
       log WARN "광고 닫기/리워드 복귀 미확인 → 앱 재시작 (카운트 안 올림)"
       fb_send "AD_CLOSE_FAIL today=$ADS_TODAY/$DAILY_AD_MAX"
+      fb_upload_live_screen "AD_CLOSE_FAIL today=$ADS_TODAY/$DAILY_AD_MAX" &
       A shell am force-stop "$PKG" >/dev/null 2>&1 || true
       sleep 2
       launch_tiktok; sleep 4
@@ -1987,6 +2055,7 @@ reward_blind_flow() {
     save_daily
     log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
     fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind"
+    fb_upload_live_screen "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX" &
 
     # 20분 타임혜택: 슬롯이 'O'(주황)이고 18% 이상일 때만 병행 수령
     local _now_r; _now_r=$(now_s)

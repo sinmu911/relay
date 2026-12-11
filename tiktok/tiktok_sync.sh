@@ -227,7 +227,7 @@ print(d.get("id",""), d.get("action",""), d.get("status",""), sep="\t")' 2>/dev/
   last_id=$(cat "${CMD_ID_FILE}" 2>/dev/null || true)
   [ "${cid}" != "${last_id}" ] || return 0
   case "${caction}" in
-    bg|restart|launch)
+    bg|restart|launch|screen|adb|launch_app|stop_app)
       if ! adb devices 2>/dev/null | grep -qE '[[:space:]]device$'; then
         bash "${TARGET}" connect >/dev/null 2>&1 || true
       fi
@@ -237,6 +237,8 @@ print(d.get("id",""), d.get("action",""), d.get("status",""), sep="\t")' 2>/dev/
       fi
       ;;
   esac
+  local cargs
+  cargs=$(printf '%s' "${cmd_json}" | python3 -c 'import sys,json; d=json.load(sys.stdin) or {}; print(d.get("args",""))' 2>/dev/null || true)
   printf '%s' "${cid}" > "${CMD_ID_FILE}"
   echo "[tiktok-sync] $(date '+%H:%M:%S') 원격 명령 수신: ${caction} (${cid})"
   out=""
@@ -259,6 +261,55 @@ print(d.get("id",""), d.get("action",""), d.get("status",""), sep="\t")' 2>/dev/
       ;;
     status)
       out=$(bash "${TARGET}" status 2>&1 | head -c 400 || true)
+      ;;
+    screen)
+      out=$(python3 - "${FB_DB}/images/tiktok_live.json?auth=${FB_TOKEN}" "${cid}" <<'PY' 2>&1 || true
+import base64, json, os, struct, subprocess, sys, time, zlib, urllib.request
+url, cid = sys.argv[1], sys.argv[2]
+raw_p = os.path.expanduser("~/.tiktok_adb/remote_sc.raw")
+os.makedirs(os.path.dirname(raw_p), exist_ok=True)
+subprocess.run(["adb", "shell", "screencap", "/data/local/tmp/remote_sc.raw"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.run(["adb", "pull", "/data/local/tmp/remote_sc.raw", raw_p], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+with open(raw_p, "rb") as f:
+    w, h, _ = struct.unpack("<III", f.read(12))
+    data = f.read(w * h * 4)
+step = 3 if w >= 900 else 2
+nw, nh = w // step, h // step
+rows = bytearray()
+for y in range(0, nh * step, step):
+    rows.append(0)
+    base = y * w * 4
+    for x in range(0, nw * step, step):
+        off = base + x * 4
+        rows.extend(data[off:off+3])
+def chunk(t, p):
+    c = t + p
+    return struct.pack(">I", len(p)) + c + struct.pack(">I", zlib.crc32(c) & 0xffffffff)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", nw, nh, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + chunk(b"IEND", b"")
+b64 = base64.b64encode(png).decode("ascii")
+fg = subprocess.run(["adb", "shell", "dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1"], shell=True, capture_output=True, text=True).stdout.strip()
+payload = json.dumps({"png_b64": b64, "sid": cid, "info": f"remote_screen {nw}x{nh} {fg[:80]}", "ts": int(time.time()*1000)}).encode()
+urllib.request.urlopen(urllib.request.Request(url, data=payload, method="PUT", headers={"Content-Type": "application/json"}), timeout=12).read()
+print(f"screen_ok {nw}x{nh} b64={len(b64)}")
+PY
+)
+      ;;
+    launch_app)
+      out=$(adb shell monkey -p "${cargs}" -c android.intent.category.LAUNCHER 1 2>&1 | head -c 300 || true)
+      ;;
+    stop_app)
+      out=$(adb shell am force-stop "${cargs}" 2>&1 | head -c 300 || true)
+      [ -z "${out}" ] && out="stopped:${cargs}"
+      ;;
+    adb)
+      case "${cargs}" in
+        "shell "*|"devices"|"devices -l")
+          out=$(adb ${cargs} 2>&1 | head -c 800 || true)
+          ;;
+        *)
+          out="rejected_adb_args"
+          ;;
+      esac
       ;;
   esac
   local payload
@@ -306,5 +357,5 @@ while true; do
   fi
 
   poll_rtdb_command
-  sleep 30
+  sleep 10
 done
