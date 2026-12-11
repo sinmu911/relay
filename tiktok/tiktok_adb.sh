@@ -2114,6 +2114,22 @@ reward_flow() {
   fb_send "CYCLE_START n=$CYCLES swipes=$SWIPES today=$REWARDS_TODAY/$DAILY_REWARD_MAX checkin=$CHECKIN_DONE"
   ensure_screen || return 2
   ensure_tiktok || { log WARN "틱톡을 앞으로 못 가져옴"; fb_send "REWARD_SKIP:NO_TIKTOK"; return 2; }
+  local _bscan=""
+  _bscan=$(analyze_screen || true)
+  case "$_bscan" in
+    *KIND=REWARD_MAIN*|*KIND=REWARD_SCROLL*)
+      DUMP_FAIL_STREAK=0; NOT_ON_REWARDS_STREAK=0
+      reward_blind_flow; return $?
+      ;;
+  esac
+  tap_rewards_tab; sleep 4
+  _bscan=$(analyze_screen || true)
+  case "$_bscan" in
+    *KIND=REWARD_MAIN*|*KIND=REWARD_SCROLL*|*KIND=POPUP_MODAL*)
+      DUMP_FAIL_STREAK=0; NOT_ON_REWARDS_STREAK=0
+      reward_blind_flow; return $?
+      ;;
+  esac
   close_popups
   [ -n "${UI_RAW:-}" ] || ui_refresh || true
   local _feed_diag="ok=${UI_OK:-0}:len=${#UI_RAW}:nt=$(printf '%s' "$UI_TABLE" | head -n 2 | cut -f2 | tr '\n' ',' | cut -c1-35)"
