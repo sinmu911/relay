@@ -1637,8 +1637,144 @@ print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS=
 PY
 }
 
+# 순수 Python 표준 라이브러리 전용 .raw 화면 분석기 (Termux에 PIL 없을 때)
+_analyze_raw_py() {
+  python3 - "$1" <<'PY' 2>/dev/null
+import hashlib, struct, sys
+
+with open(sys.argv[1], "rb") as f:
+    hdr = f.read(12)
+    if len(hdr) < 12:
+        sys.exit(1)
+    w, h, _ = struct.unpack("<III", hdr)
+    if w < 200 or h < 400:
+        sys.exit(1)
+
+    def px(x, y):
+        f.seek(12 + (y * w + x) * 4)
+        b = f.read(4)
+        return (b[0], b[1], b[2]) if len(b) >= 3 else (0, 0, 0)
+
+    def is_orange(r, g, b):
+        return (r > 215 and 50 <= g <= 135 and b < 55)
+
+    def is_gray_pill(r, g, b):
+        return (175 <= r <= 235 and 175 <= g <= 235 and 175 <= b <= 235 and max(r, g, b) - min(r, g, b) <= 18)
+
+    def scan_col_runs(pred):
+        bx1, bx2, bx3 = int(w * 0.78), int(w * 0.81), int(w * 0.85)
+        runs, in_run, st = [], False, 0
+        for y in range(int(h * 0.08), int(h * 0.90), 2):
+            r1, g1, b1 = px(bx1, y)
+            r2, g2, b2 = px(bx2, y)
+            r3, g3, b3 = px(bx3, y)
+            ok = pred(r2, g2, b2) and pred(r1, g1, b1) and pred(r3, g3, b3)
+            if ok and not in_run:
+                in_run = True; st = y
+            elif not ok and in_run:
+                in_run = False
+                if y - st >= 14:
+                    if runs and st - runs[-1][1] <= int(h * 0.025):
+                        runs[-1] = (runs[-1][0], y)
+                    else:
+                        runs.append((st, y))
+        return [(a + b) // 2 for a, b in runs if int(h * 0.012) <= (b - a) <= int(h * 0.075)]
+
+    orange_btns = scan_col_runs(is_orange)
+    gray_btns = scan_col_runs(is_gray_pill)
+
+    mx = int(w * 0.22)
+    ban_y, in_ban, bst = -1, False, 0
+    for y in range(int(h * 0.40), int(h * 0.92), 3):
+        r, g, b = px(mx, y)
+        ok = (r < 90 and g > 155 and b > 190)
+        if ok and not in_ban:
+            in_ban = True; bst = y
+        elif not ok and in_ban:
+            in_ban = False
+            if y - bst >= 30 and ban_y < 0:
+                ban_y = bst; break
+    if in_ban and int(h * 0.92) - bst >= 30 and ban_y < 0:
+        ban_y = bst
+
+    all_slots = sorted([(y, "O") for y in orange_btns] + [(y, "G") for y in gray_btns], key=lambda x: x[0])
+    dedup_slots = []
+    for y, stype in all_slots:
+        if dedup_slots and abs(y - dedup_slots[-1][0]) < int(h * 0.04):
+            if stype == "O":
+                dedup_slots[-1] = (y, "O")
+        else:
+            dedup_slots.append((y, stype))
+
+    edge_pts = []
+    for y in (int(h * 0.06), int(h * 0.94)):
+        for x in (int(w * 0.10), int(w * 0.50), int(w * 0.90)):
+            r, g, b = px(x, y)
+            edge_pts.append((r + g + b) // 3)
+    center_pts = []
+    for y in (int(h * 0.42), int(h * 0.52), int(h * 0.62)):
+        for x in (int(w * 0.35), int(w * 0.50), int(w * 0.65)):
+            r, g, b = px(x, y)
+            center_pts.append((r + g + b) // 3)
+    edge_avg = sum(edge_pts) // len(edge_pts)
+    center_avg = sum(center_pts) // len(center_pts)
+    is_modal = (edge_avg < 105 and center_avg > edge_avg + 65)
+
+    kind = "AD_OR_SUB"
+    if is_modal:
+        kind = "POPUP_MODAL"
+    elif ban_y > 0 and len([s for s in dedup_slots if s[0] < ban_y]) >= 2:
+        kind = "REWARD_MAIN"
+    elif len(dedup_slots) >= 4:
+        ys = [s[0] for s in dedup_slots[:4]]
+        diffs = [ys[i+1] - ys[i] for i in range(3)]
+        if all(int(h * 0.08) <= d <= int(h * 0.17) for d in diffs):
+            kind = "REWARD_MAIN"
+            if ban_y < 0:
+                ban_y = ys[3] + int(h * 0.05)
+
+    # 12x12 그리드 샘플 해시 (seek 기반 초고속)
+    hs = bytearray()
+    for gy in range(12):
+        yy = int(h * (0.15 + 0.70 * gy / 11))
+        for gx in range(12):
+            xx = int(w * (0.15 + 0.70 * gx / 11))
+            r, g, b = px(xx, yy)
+            hs.append((r + g + b) // 3)
+    fhash = hashlib.md5(bytes(hs)).hexdigest()[:12]
+
+    best_x = None
+    for x0, x1, pen in [(int(w * 0.82), int(w * 0.98), 0), (int(w * 0.02), int(w * 0.18), 1000)]:
+        y0, y1 = int(h * 0.02), int(h * 0.15)
+        vals = []
+        pts_raw = []
+        for y in range(y0, y1, 6):
+            for x in range(x0, x1, 6):
+                r, g, b = px(x, y)
+                lv = (r + g + b) // 3
+                vals.append(lv)
+                pts_raw.append((x, y, lv))
+        if not vals:
+            continue
+        svals = sorted(vals)
+        med = svals[len(svals) // 2]
+        pts = [(x, y) for x, y, lv in pts_raw if abs(lv - med) >= 42]
+        if 4 <= len(pts) <= 180:
+            cx = sum(p[0] for p in pts) // len(pts)
+            cy = sum(p[1] for p in pts) // len(pts)
+            score = len(pts) + pen
+            if best_x is None or score < best_x[0]:
+                best_x = (score, cx, cy)
+    close_xy = f"{best_x[1]},{best_x[2]}" if best_x else "none"
+
+    slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
+    btns_str = ",".join(str(y) for y in orange_btns)
+    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} HASH={fhash} CLOSE={close_xy}")
+PY
+}
+
 analyze_screen() {
-  local png_local="$STATE_DIR/tk_sc.png"
+  local png_local="$STATE_DIR/tk_sc.png" raw_local="$STATE_DIR/tk_sc.raw"
   mkdir -p "$STATE_DIR" 2>/dev/null
   if python3 -c "import PIL" 2>/dev/null; then
     rm -f "$png_local" 2>/dev/null
@@ -1648,8 +1784,11 @@ analyze_screen() {
     _analyze_png_py "$png_local"
     return $?
   fi
-  echo "ERR=no_pil"
-  return 1
+  rm -f "$raw_local" 2>/dev/null
+  ash "screencap /data/local/tmp/tk_sc.raw" >/dev/null 2>&1 || { echo "ERR=screencap"; return 1; }
+  A pull /data/local/tmp/tk_sc.raw "$raw_local" >/dev/null 2>&1 || { echo "ERR=pull"; return 1; }
+  [ -s "$raw_local" ] || { echo "ERR=empty"; return 1; }
+  _analyze_raw_py "$raw_local"
 }
 
 screencap_scan_rewards() {
@@ -2802,6 +2941,17 @@ PY
       echo "$r1" | grep -q 'KIND=REWARD_MAIN' && echo "$r1" | grep -qE 'SLOTS=30[01]:G,50[01]:O,70[01]:O,90[01]:O' && echo "✔ PIL 리워드 4슬롯(회색+주황) 판정" || { echo "✘ PIL 리워드 판정 ($r1)"; exit 1; }
       echo "$r2" | grep -q 'KIND=POPUP_MODAL' && echo "✔ PIL 모달 팝업 판정" || { echo "✘ PIL 모달 판정 ($r2)"; exit 1; }
       echo "$r3" | grep -q 'KIND=AD_OR_SUB' && ! echo "$r3" | grep -q 'CLOSE=none' && echo "✔ PIL 광고 X 좌표 탐지" || { echo "✘ PIL 광고 X 탐지 ($r3)"; exit 1; }
+      python3 - "$STATE_DIR/t_rew.png" "$STATE_DIR/t_rew.raw" <<'PY'
+import struct, sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGBA")
+with open(sys.argv[2], "wb") as f:
+    f.write(struct.pack("<III", im.width, im.height, 1))
+    f.write(im.tobytes())
+PY
+      local r_raw
+      r_raw=$(_analyze_raw_py "$STATE_DIR/t_rew.raw")
+      echo "$r_raw" | grep -q 'KIND=REWARD_MAIN' && echo "$r_raw" | grep -qE 'SLOTS=30[01]:G,50[01]:O,70[01]:O,90[01]:O' && echo "✔ 순수 Python(.raw) 리워드 판정" || { echo "✘ 순수 Python(.raw) 판정 ($r_raw)"; exit 1; }
     fi
     rm -rf "$STATE_DIR" )
   [ $? -ne 0 ] && fail=1
