@@ -190,11 +190,11 @@ load_daily() {
     case "$r" in ''|*[!0-9]*) : ;; *) REWARDS_TODAY="$r" ;; esac
     case "$a" in ''|*[!0-9]*) : ;; *) ADS_TODAY="$a" ;; esac
   fi
-  # 오탐된 ADS_TODAY=40 1회 리셋 (STATE_DIR/ad_fix_v2 없을 때만)
-  if [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ] && [ ! -f "$STATE_DIR/ad_fix_v2" ]; then
+  # 오탐된 ADS_TODAY 리셋 (STATE_DIR/ad_fix_v3 없을 때만)
+  if [ "$ADS_TODAY" -gt 0 ] && [ ! -f "$STATE_DIR/ad_fix_v3" ]; then
     ADS_TODAY=0
     mkdir -p "$STATE_DIR" 2>/dev/null
-    touch "$STATE_DIR/ad_fix_v2" 2>/dev/null || true
+    touch "$STATE_DIR/ad_fix_v3" 2>/dev/null || true
     save_daily
   fi
   return 0
@@ -1529,22 +1529,27 @@ import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB")
 w, h = im.size
-bx, mx = int(w * 0.81), int(w * 0.22)
+bx1, bx2, bx3 = int(w * 0.78), int(w * 0.81), int(w * 0.85)
+mx = int(w * 0.22)
+def is_orange(r, g, b):
+    return (r > 215 and 50 <= g <= 135 and b < 55)
 btns, in_run, st = [], False, 0
 for y in range(int(h * 0.08), int(h * 0.90), 2):
-    r, g, b = im.getpixel((bx, y))
-    ok = (r > 215 and 50 <= g <= 135 and b < 50)
+    r1, g1, b1 = im.getpixel((bx1, y))
+    r2, g2, b2 = im.getpixel((bx2, y))
+    r3, g3, b3 = im.getpixel((bx3, y))
+    ok = is_orange(r2, g2, b2) and (is_orange(r1, g1, b1) or is_orange(r3, g3, b3))
     if ok and not in_run: in_run = True; st = y
     elif not ok and in_run:
         in_run = False
-        if y - st >= 10:
+        if y - st >= 12:
             if btns and st - btns[-1][1] <= int(h * 0.03): btns[-1] = (btns[-1][0], y)
             else: btns.append((st, y))
-btns = [(a + b) // 2 for a, b in btns if (b - a) >= 16]
+btns = [(a + b) // 2 for a, b in btns if (b - a) >= 18]
 ban_y, in_ban, bst = -1, False, 0
-for y in range(int(h * 0.50), int(h * 0.92), 3):
+for y in range(int(h * 0.45), int(h * 0.92), 3):
     r, g, b = im.getpixel((mx, y))
-    ok = (r < 80 and g > 165 and b > 195)
+    ok = (r < 90 and g > 155 and b > 190)
     if ok and not in_ban: in_ban = True; bst = y
     elif not ok and in_ban:
         in_ban = False
@@ -1569,22 +1574,27 @@ with open(sys.argv[1], "rb") as f:
         f.seek(12 + (y * w + x) * 4)
         b = f.read(4)
         return (b[0], b[1], b[2]) if len(b) >= 3 else (0, 0, 0)
-    bx, mx = int(w * 0.81), int(w * 0.22)
+    def is_orange(r, g, b):
+        return (r > 215 and 50 <= g <= 135 and b < 55)
+    bx1, bx2, bx3 = int(w * 0.78), int(w * 0.81), int(w * 0.85)
+    mx = int(w * 0.22)
     btns, in_run, st = [], False, 0
     for y in range(int(h * 0.08), int(h * 0.90), 2):
-        r, g, b = px(bx, y)
-        ok = (r > 215 and 50 <= g <= 135 and b < 50)
+        r1, g1, b1 = px(bx1, y)
+        r2, g2, b2 = px(bx2, y)
+        r3, g3, b3 = px(bx3, y)
+        ok = is_orange(r2, g2, b2) and (is_orange(r1, g1, b1) or is_orange(r3, g3, b3))
         if ok and not in_run: in_run = True; st = y
         elif not ok and in_run:
             in_run = False
-            if y - st >= 10:
+            if y - st >= 12:
                 if btns and st - btns[-1][1] <= int(h * 0.03): btns[-1] = (btns[-1][0], y)
                 else: btns.append((st, y))
-    btns = [(a + b) // 2 for a, b in btns if (b - a) >= 16]
+    btns = [(a + b) // 2 for a, b in btns if (b - a) >= 18]
     ban_y, in_ban, bst = -1, False, 0
-    for y in range(int(h * 0.50), int(h * 0.92), 3):
+    for y in range(int(h * 0.45), int(h * 0.92), 3):
         r, g, b = px(mx, y)
-        ok = (r < 80 and g > 165 and b > 195)
+        ok = (r < 90 and g > 155 and b > 190)
         if ok and not in_ban: in_ban = True; bst = y
         elif not ok and in_ban:
             in_ban = False
@@ -1594,19 +1604,84 @@ with open(sys.argv[1], "rb") as f:
 PY
 }
 
+# 광고 화면 상단 X 버튼 좌표 추정 (PIL 가능 시 고대비 작은 원/아이콘 탐색)
+find_ad_close_xy() {
+  local png_local="$STATE_DIR/tk_ad.png"
+  python3 -c "import PIL" 2>/dev/null || return 1
+  rm -f "$png_local" 2>/dev/null
+  ash "screencap -p /data/local/tmp/tk_ad.png" >/dev/null 2>&1 || return 1
+  A pull /data/local/tmp/tk_ad.png "$png_local" >/dev/null 2>&1 || return 1
+  [ -s "$png_local" ] || return 1
+  python3 - "$png_local" <<'PY' 2>/dev/null
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("L")
+w, h = im.size
+# 우상단(x: 80~98%, y: 2~14%) 및 좌상단(x: 2~20%, y: 2~14%)에서 주변과 밝기 대비가 큰 작은 버튼 중심 찾기
+best = None
+for x0, x1 in [(int(w * 0.82), int(w * 0.98)), (int(w * 0.02), int(w * 0.18))]:
+    y0, y1 = int(h * 0.02), int(h * 0.14)
+    vals = []
+    for y in range(y0, y1, 4):
+        for x in range(x0, x1, 4):
+            vals.append(im.getpixel((x, y)))
+    if not vals:
+        continue
+    vals.sort()
+    med = vals[len(vals) // 2]
+    pts = []
+    for y in range(y0, y1, 4):
+        for x in range(x0, x1, 4):
+            if abs(im.getpixel((x, y)) - med) >= 45:
+                pts.append((x, y))
+    if 6 <= len(pts) <= 260:
+        cx = sum(p[0] for p in pts) // len(pts)
+        cy = sum(p[1] for p in pts) // len(pts)
+        # 우상단 우선
+        score = len(pts) + (0 if x0 > w // 2 else 1000)
+        if best is None or score < best[0]:
+            best = (score, cx, cy)
+if best:
+    print(f"{best[1]} {best[2]}")
+PY
+}
+
+_blind_btns_uniform_4() {
+  local btns="$1"
+  [ -n "$btns" ] || return 1
+  printf '%s\n' "$btns" | tr ',' '\n' | awk -v min_d=$((H * 9 / 100)) -v max_d=$((H * 16 / 100)) -v max_top=$((H * 55 / 100)) '
+    { a[NR]=$1 }
+    END {
+      if (NR < 4) exit 1
+      if (a[1] > max_top) exit 1
+      for (i = 2; i <= 4; i++) {
+        d = a[i] - a[i-1]
+        if (d < min_d || d > max_d) exit 1
+      }
+      print a[4] + int(min_d / 2)
+    }'
+}
+
 reward_blind_flow() {
-  local scan="" ban="-1" btns="" _i=0 ad_y="" rew_y="" res_y=""
+  local scan="" ban="-1" btns="" _i=0 ad_y="" rew_y="" res_y="" uban=""
+  # 로딩 지연 대비: BTNS가 비어 있으면 먼저 2초 대기 재스캔 1회
+  scan=$(screencap_scan_rewards) || scan="$scan"
+  ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+  btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
+  if [ -z "$btns" ]; then
+    case "$scan" in ERR=*) : ;; *) sleep 2; scan=$(screencap_scan_rewards) || scan="$scan" ;; esac
+    ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+    btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
+  fi
   while [ "$_i" -lt 3 ]; do
+    [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
+    uban=$(_blind_btns_uniform_4 "$btns" || true)
+    if [ -n "$uban" ]; then ban="$uban"; break; fi
+    case "$scan" in ERR=*) break ;; esac
+    swipe $((W * 50 / 100)) $((H * 65 / 100)) $((W * 50 / 100)) $((H * 35 / 100)) 350; sleep 1
     scan=$(screencap_scan_rewards) || scan="$scan"
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
     btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
-    [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
-    if [ -n "$btns" ] && printf '%s\n' "$btns" | tr ',' '\n' | awk -v min_d=$((H * 9 / 100)) -v max_d=$((H * 16 / 100)) '
-      { a[NR]=$1 } END { if (NR<3) exit 1; for(i=2;i<=NR;i++){ d=a[i]-a[i-1]; if(d<min_d||d>max_d) exit 1 } }'; then
-      ban=99999; break
-    fi
-    case "$scan" in ERR=*) break ;; esac
-    swipe $((W * 50 / 100)) $((H * 65 / 100)) $((W * 50 / 100)) $((H * 35 / 100)) 350; sleep 1
     _i=$((_i + 1))
   done
   if [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; then
@@ -1618,10 +1693,8 @@ reward_blind_flow() {
         ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
         btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
         [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
-        if [ -n "$btns" ] && printf '%s\n' "$btns" | tr ',' '\n' | awk -v min_d=$((H * 9 / 100)) -v max_d=$((H * 16 / 100)) '
-          { a[NR]=$1 } END { if (NR<3) exit 1; for(i=2;i<=NR;i++){ d=a[i]-a[i-1]; if(d<min_d||d>max_d) exit 1 } }'; then
-          ban=99999; break
-        fi
+        uban=$(_blind_btns_uniform_4 "$btns" || true)
+        if [ -n "$uban" ]; then ban="$uban"; break; fi
         _i=$((_i + 1))
       done
     ;; esac
@@ -1633,7 +1706,7 @@ reward_blind_flow() {
     sleep 2
     launch_tiktok; sleep 4
     tap_rewards_tab; sleep 4
-    return 1
+    return 4
   fi
 
   # 배너 위 주황색 버튼들: [-1]=잭팟, [-2]=매일광고, [-3]=내일리워드, [-4]=20분타임혜택
@@ -1644,24 +1717,38 @@ reward_blind_flow() {
   if [ "$cnt" -lt 2 ]; then
     log WARN "배너 위 버튼 부족 ($scan)"
     fb_send "BLIND_SCAN_SHORT ${scan:-none}"
-    return 1
+    return 4
   fi
   ad_y=$(printf '%s\n' "$above" | tail -n 2 | head -n 1)
   [ "$cnt" -ge 3 ] && res_y=$(printf '%s\n' "$above" | tail -n 3 | head -n 1)
   [ "$cnt" -ge 4 ] && rew_y=$(printf '%s\n' "$above" | tail -n 4 | head -n 1)
 
-  # 1) 매일 광고 시청하기 시작 탭 (광고 우선일 때는 상단 버튼 오탭 방지를 위해 광고부터)
+  # 1) 매일 광고 시청하기 시작 탭
   if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] && [ -n "$ad_y" ]; then
+    local pre_scan
+    pre_scan="$scan"
     log INFO "블라인드 매일 광고 시작 (${ADS_TODAY}→$((ADS_TODAY + 1))/${DAILY_AD_MAX}, y=$ad_y)"
-    fb_send "AD_START n=$((ADS_TODAY + 1))/$DAILY_AD_MAX mode=blind y=$ad_y"
     tap $((W * 81 / 100)) "$ad_y"
-    local watched=0 fg=""
+    sleep 3
+    ui_refresh || true
+    # 실제로 광고 화면으로 전환됐는지 검증 (여전히 같은 리워드 화면이면 미시작/쿨다운)
+    if is_blind_rewards_screen; then
+      local post_scan
+      post_scan=$(screencap_scan_rewards || true)
+      if [ "$post_scan" = "$pre_scan" ]; then
+        log WARN "매일 광고 탭 후 화면 변화 없음(쿨다운 또는 오탭) — 카운트 생략"
+        fb_send "AD_BLIND_NOT_STARTED y=$ad_y"
+        return 3
+      fi
+    fi
+    fb_send "AD_START n=$((ADS_TODAY + 1))/$DAILY_AD_MAX mode=blind y=$ad_y"
+    local watched=3 fg=""
     while [ "$watched" -lt "$AD_WATCH" ]; do
       [ -f "$STOP_FILE" ] && return 1
       sleep 3; watched=$((watched + 3))
       fg=$(fg_pkg)
       if [ "$fg" != "$PKG" ]; then
-        if is_ad_pkg "$fg"; then
+        if is_ad_pkg "$fg" || is_launcher_pkg "$fg"; then
           BOUNCES=$((BOUNCES + 1))
           fb_send "AD_BOUNCE pkg=$fg where=ad_blind"
           ensure_tiktok || return 1
@@ -1671,20 +1758,59 @@ reward_blind_flow() {
         return 1
       fi
     done
-    local retry=0
-    while [ "$retry" -lt 3 ]; do
+
+    # 광고 닫기: (1) XML/팝업 (2) PIL 상단 X 좌표 탐색 (3) 우상단/좌상단 안전 탭 (4) 최후 1회 back + 패키지 가드
+    local retry=0 close_xy="" ad_closed=0
+    while [ "$retry" -lt 5 ]; do
       close_popups
       ui_refresh || true
-      { on_rewards || is_blind_rewards_screen; } && break
+      if on_rewards || is_blind_rewards_screen; then
+        local cscan cbtns
+        cscan=$(screencap_scan_rewards || true)
+        cbtns=$(printf '%s\n' "$cscan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
+        if [ -n "$cbtns" ]; then ad_closed=1; break; fi
+      fi
       retry=$((retry + 1))
-      back; sleep 1.5
+      if [ "$retry" -le 2 ]; then
+        close_xy=$(find_ad_close_xy || true)
+        if [ -n "$close_xy" ]; then
+          tap ${close_xy% *} ${close_xy#* }
+          sleep 1.5
+          continue
+        fi
+      fi
+      case "$retry" in
+        1|2) tap $((W * 93 / 100)) $((H * 60 / 1000)); sleep 1.5 ;;
+        3)   tap $((W * 8 / 100)) $((H * 60 / 1000)); sleep 1.5 ;;
+        4)   tap $((W * 92 / 100)) $((H * 85 / 1000)); sleep 1.5 ;;
+        5)
+          back; sleep 1.5
+          fg=$(fg_pkg)
+          if [ "$fg" != "$PKG" ]; then ensure_tiktok || true; sleep 2; fi
+          ;;
+      esac
     done
-    if ! on_rewards && ! is_blind_rewards_screen; then
+
+    if [ "$ad_closed" -ne 1 ]; then
+      ui_refresh || true
+      if on_rewards || is_blind_rewards_screen; then
+        local cscan2 cbtns2
+        cscan2=$(screencap_scan_rewards || true)
+        cbtns2=$(printf '%s\n' "$cscan2" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
+        [ -n "$cbtns2" ] && ad_closed=1
+      fi
+    fi
+
+    if [ "$ad_closed" -ne 1 ]; then
+      log WARN "블라인드 광고 닫기/리워드 복귀 미확인 → 앱 재시작 (카운트 증가 안 함)"
+      fb_send "AD_CLOSE_FAIL today=$ADS_TODAY/$DAILY_AD_MAX"
       A shell am force-stop "$PKG" >/dev/null 2>&1 || true
       sleep 2
       launch_tiktok; sleep 4
       tap_rewards_tab; sleep 4
+      return 4
     fi
+
     ADS_TODAY=$((ADS_TODAY + 1))
     save_daily
     log INFO "블라인드 매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
@@ -1695,6 +1821,10 @@ reward_blind_flow() {
       tap $((W * 81 / 100)) "$rew_y"
       sleep 2
       close_popups
+      ui_refresh || true
+      if ! on_rewards && ! is_blind_rewards_screen; then
+        back; sleep 1.5
+      fi
       LAST_BLIND_REW_TS=$_now_r
       fb_send "REWARD_BLIND_TAP y=$rew_y"
     fi
@@ -2126,6 +2256,7 @@ run_loop() {
         0) next_reward=$(now_s); next_reward=$((next_reward + REWARD_INTERVAL)) ;;
         1) next_reward=$(( $(now_s) + REWARD_RETRY )) ;;
         3) next_reward=$(( $(now_s) + AD_COOLDOWN_RETRY )) ;;
+        4) next_reward=$(( $(now_s) + 8 )) ;;
         *) next_reward=$(( $(now_s) + REWARD_PAGE_RETRY )) ;;
       esac
       guard_counter=0
@@ -2605,6 +2736,7 @@ d	e')
 
   # 8b) 일일 상태 저장/복원
   ( STATE_DIR=$(mktemp -d)
+    touch "$STATE_DIR/ad_fix_v3"
     CHECKIN_DONE=1; RESERVE_DONE=1; REWARDS_TODAY=6; ADS_TODAY=15; save_daily
     CHECKIN_DONE=0; RESERVE_DONE=0; REWARDS_TODAY=0; ADS_TODAY=0; DAILY_DATE=""; load_daily
     [ "$CHECKIN_DONE" = "1" ] && [ "$RESERVE_DONE" = "1" ] && [ "$REWARDS_TODAY" = "6" ] && [ "$ADS_TODAY" = "15" ] && echo "✔ 일일 상태 저장/복원" || { echo "✘ 일일 상태 저장/복원"; exit 1; }
