@@ -1516,42 +1516,63 @@ is_blind_rewards_screen() {
 }
 
 screencap_scan_rewards() {
-  local raw_local="$STATE_DIR/tk_sc.raw"
+  local png_local="$STATE_DIR/tk_sc.png"
   mkdir -p "$STATE_DIR" 2>/dev/null
-  rm -f "$raw_local" 2>/dev/null
-  if ! ash "screencap /data/local/tmp/tk_sc.raw" >/dev/null 2>&1; then
+  rm -f "$png_local" 2>/dev/null
+  if ! ash "screencap -p /data/local/tmp/tk_sc.png" >/dev/null 2>&1; then
     echo "ERR=screencap"
     return 1
   fi
-  if ! A pull /data/local/tmp/tk_sc.raw "$raw_local" >/dev/null 2>&1; then
+  if ! A pull /data/local/tmp/tk_sc.png "$png_local" >/dev/null 2>&1; then
     echo "ERR=pull"
     return 1
   fi
-  if [ ! -s "$raw_local" ]; then
+  if [ ! -s "$png_local" ]; then
     echo "ERR=empty"
     return 1
   fi
-  python3 - "$raw_local" <<'PY' 2>/dev/null
-import struct, sys
-p = sys.argv[1]
-with open(p, "rb") as f:
-    hdr = f.read(12)
-    if len(hdr) < 12:
-        sys.exit(1)
-    w, h, fmt = struct.unpack("<III", hdr)
-    if w < 200 or h < 400:
-        sys.exit(1)
-    def px(x, y):
-        f.seek(12 + (y * w + x) * 4)
-        b = f.read(4)
-        return (b[0], b[1], b[2]) if len(b) >= 3 else (0, 0, 0)
-
-    bx = int(w * 0.81)
-    btns = []
-    in_run = False
-    st = 0
-    for y in range(int(h * 0.08), int(h * 0.90), 2):
-        r, g, b = px(bx, y)
+  python3 - "$png_local" <<'PY' 2>/dev/null
+import struct, sys, zlib
+with open(sys.argv[1], "rb") as f:
+    data = f.read()
+if data[:8] != b"\x89PNG\r\n\x1a\n":
+    print("ERR=not_png"); sys.exit(1)
+pos = 8; idat = bytearray(); w = h = bit = ctype = 0
+while pos < len(data):
+    ln = struct.unpack(">I", data[pos:pos+4])[0]
+    cb = data[pos+4:pos+8]; ch = data[pos+8:pos+8+ln]; pos += 12 + ln
+    if cb == b"IHDR":
+        w, h, bit, ctype = struct.unpack(">IIBB", ch[:10])
+    elif cb == b"IDAT":
+        idat.extend(ch)
+    elif cb == b"IEND":
+        break
+bpp = {2: 3, 6: 4}.get(ctype, 0)
+if not bpp or bit != 8 or w < 200 or h < 400:
+    print(f"ERR=fmt_{ctype}_{bit}"); sys.exit(1)
+raw = zlib.decompress(bytes(idat)); stride = w * bpp
+def paeth(a, b, c):
+    p = a + b - c; pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+    return a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+prev = bytearray(stride); bx, mx = int(w * 0.81), int(w * 0.22)
+btns, in_run, st = [], False, 0
+ban_y, in_ban, bst = -1, False, 0
+idx = 0
+for y in range(h):
+    ft = raw[idx]; idx += 1; row = bytearray(raw[idx:idx+stride]); idx += stride
+    if ft == 1:
+        for i in range(bpp, stride): row[i] = (row[i] + row[i - bpp]) & 0xff
+    elif ft == 2:
+        for i in range(stride): row[i] = (row[i] + prev[i]) & 0xff
+    elif ft == 3:
+        for i in range(stride): row[i] = (row[i] + (((row[i-bpp] if i>=bpp else 0) + prev[i]) >> 1)) & 0xff
+    elif ft == 4:
+        for i in range(stride):
+            a = row[i-bpp] if i>=bpp else 0; b = prev[i]; c = prev[i-bpp] if i>=bpp else 0
+            row[i] = (row[i] + paeth(a, b, c)) & 0xff
+    prev = row
+    if y % 2 == 0 and int(h * 0.08) <= y <= int(h * 0.90):
+        o = bx * bpp; r, g, b = row[o], row[o+1], row[o+2]
         ok = (r > 215 and 50 <= g <= 135 and b < 50)
         if ok and not in_run:
             in_run = True; st = y
@@ -1562,26 +1583,19 @@ with open(p, "rb") as f:
                     btns[-1] = (btns[-1][0], y)
                 else:
                     btns.append((st, y))
-    btns = [(a + b) // 2 for a, b in btns if (b - a) >= 16]
-
-    mx = int(w * 0.50)
-    banner_y = -1
-    in_ban = False
-    bst = 0
-    for y in range(int(h * 0.12), int(h * 0.90), 3):
-        r, g, b = px(mx, y)
+    if y % 3 == 0 and int(h * 0.50) <= y <= int(h * 0.92):
+        o = mx * bpp; r, g, b = row[o], row[o+1], row[o+2]
         ok = (r < 80 and g > 165 and b > 195)
         if ok and not in_ban:
             in_ban = True; bst = y
         elif not ok and in_ban:
             in_ban = False
-            if y - bst >= 30:
-                banner_y = bst
-                break
-    if in_ban and int(h * 0.90) - bst >= 30 and banner_y < 0:
-        banner_y = bst
-
-    print(f"W={w} H={h} BANNER={banner_y} BTNS={','.join(str(v) for v in btns)}")
+            if y - bst >= 30 and ban_y < 0:
+                ban_y = bst
+if in_ban and int(h * 0.92) - bst >= 30 and ban_y < 0:
+    ban_y = bst
+btns = [(a + b) // 2 for a, b in btns if (b - a) >= 16]
+print(f"W={w} H={h} BANNER={ban_y} BTNS={','.join(str(v) for v in btns)}")
 PY
 }
 
