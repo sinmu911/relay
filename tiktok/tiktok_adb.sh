@@ -834,8 +834,11 @@ ui_refresh() {
     return 0
   fi
   UI_OK=0
-  pkgs=$(printf '%s' "$UI_RAW" | grep -oE 'package="[^"]+"|resource-id="[^"]+"' | sort -u | tr '\n' ' ' | cut -c1-130)
-  LAST_DUMP_DIAG="empty_table raw_len=${#UI_RAW} $pkgs"
+  local nt nd
+  nt=$(printf '%s' "$UI_RAW" | grep -o 'text="[^"]\+"' | head -n 5 | tr '\n' '|' | cut -c1-100)
+  nd=$(printf '%s' "$UI_RAW" | grep -o 'content-desc="[^"]\+"' | head -n 5 | tr '\n' '|' | cut -c1-100)
+  pkgs=$(printf '%s' "$UI_RAW" | grep -oE 'package="[^"]+"|resource-id="[^"]+"' | sort -u | tr '\n' ' ' | cut -c1-80)
+  LAST_DUMP_DIAG="empty_table raw_len=${#UI_RAW} nt=${nt:-none} nd=${nd:-none} $pkgs"
   return 1
 }
 
