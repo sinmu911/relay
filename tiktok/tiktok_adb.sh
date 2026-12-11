@@ -1051,6 +1051,10 @@ ensure_tiktok() { # 틱톡을 앞으로. 성공 시 0
   local fg i=0
   fg=$(fg_pkg)
   [ "$fg" = "$PKG" ] && return 0
+  if is_ad_pkg "$fg"; then
+    ash "am force-stop $fg" >/dev/null 2>&1 || true
+    sleep 0.5
+  fi
   launch_tiktok
   sleep 3
   while [ $i -lt 2 ]; do
@@ -2149,6 +2153,18 @@ reward_flow() {
       return 1
     fi
     DUMP_FAIL_STREAK=0
+    local rfg; rfg=$(fg_pkg)
+    if is_ad_pkg "$rfg"; then
+      log WARN "리워드 진입 중 외부광고($rfg) 이탈 → 강제종료 후 복구"
+      fb_send "AD_BOUNCE pkg=$rfg where=reward"
+      ash "am force-stop $rfg" >/dev/null 2>&1 || true
+      ash "am force-stop $PKG" >/dev/null 2>&1 || true
+      sleep 2
+      ensure_tiktok || true
+      sleep 3
+      set_phase feed
+      return 4
+    fi
     NOT_ON_REWARDS_STREAK=$(( ${NOT_ON_REWARDS_STREAK:-0} + 1 ))
     log WARN "리워드 화면 아님(streak=$NOT_ON_REWARDS_STREAK) → $(ui_texts)"
     fb_send "REWARD_SKIP:NOT_ON_REWARDS streak=$NOT_ON_REWARDS_STREAK t=$(ui_texts)"
