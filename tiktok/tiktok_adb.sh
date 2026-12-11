@@ -1723,6 +1723,7 @@ reward_flow() {
   ensure_screen || return 2
   ensure_tiktok || { log WARN "틱톡을 앞으로 못 가져옴"; fb_send "REWARD_SKIP:NO_TIKTOK"; return 2; }
   close_popups
+  [ -n "${UI_RAW:-}" ] || ui_refresh || true
   local _feed_diag="ok=${UI_OK:-0}:len=${#UI_RAW}:nt=$(printf '%s' "$UI_TABLE" | head -n 2 | cut -f2 | tr '\n' ',' | cut -c1-35)"
   if ! on_rewards && is_blind_rewards_screen; then
     DUMP_FAIL_STREAK=0
