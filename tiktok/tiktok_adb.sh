@@ -1601,6 +1601,10 @@ reward_blind_flow() {
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
     btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
     [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
+    if [ -n "$btns" ] && printf '%s\n' "$btns" | tr ',' '\n' | awk -v min_d=$((H * 9 / 100)) -v max_d=$((H * 16 / 100)) '
+      { a[NR]=$1 } END { if (NR<3) exit 1; for(i=2;i<=NR;i++){ d=a[i]-a[i-1]; if(d<min_d||d>max_d) exit 1 } }'; then
+      ban=99999; break
+    fi
     case "$scan" in ERR=*) break ;; esac
     swipe $((W * 50 / 100)) $((H * 65 / 100)) $((W * 50 / 100)) $((H * 35 / 100)) 350; sleep 1
     _i=$((_i + 1))
@@ -1614,6 +1618,10 @@ reward_blind_flow() {
         ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
         btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
         [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
+        if [ -n "$btns" ] && printf '%s\n' "$btns" | tr ',' '\n' | awk -v min_d=$((H * 9 / 100)) -v max_d=$((H * 16 / 100)) '
+          { a[NR]=$1 } END { if (NR<3) exit 1; for(i=2;i<=NR;i++){ d=a[i]-a[i-1]; if(d<min_d||d>max_d) exit 1 } }'; then
+          ban=99999; break
+        fi
         _i=$((_i + 1))
       done
     ;; esac
