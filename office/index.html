@@ -223,6 +223,22 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .room-chip .cv{font-size:8px;color:var(--muted);line-height:1}
 .room-chip:hover{background:var(--sunk)}
 .room-chip[aria-expanded="true"]{border-color:#d9cdb4;background:#fffdf7;color:var(--ink)}
+/* 결정 배지 — 헤더에서 1탭으로 결정 목록을 연다 */
+.dec-chip{border-color:#f0dfa3;background:#fdf6e0;color:#8a5c0c;max-width:130px}
+.dec-chip:hover{background:#fbeec4}
+.dec-chip .dnum{flex:0 0 auto;font-size:9.5px;font-weight:800;line-height:1.6;color:#5c3f00;
+  background:#f5d97a;border-radius:999px;padding:0 5px;min-width:16px;text-align:center;
+  font-variant-numeric:tabular-nums}
+.dec-chip[data-n="0"]{border-color:var(--line);background:#fff;color:var(--muted)}
+.dec-chip[data-n="0"] .dnum{display:none}
+.dec-chip[aria-expanded="true"]{border-color:#b9a06a;background:#fffdf7;color:#6b4700}
+
+/* ---------- 하단 시트 탭(모바일 전용) ---------- */
+.sidetabs{display:none}
+.side-pane{min-width:0}
+@media (min-width:901px){
+  .side-pane + .side-pane{margin-top:14px;padding-top:14px;border-top:1px solid var(--line2)}
+}
 .chips .chip.inroom{box-shadow:inset 0 0 0 1.5px currentColor}
 .chips .chip.dim{opacity:.45}
 
@@ -288,7 +304,6 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .dec-add button{flex:0 0 auto;width:34px;border:0;border-radius:11px;background:var(--dark);color:#fff;
   font-size:16px;font-weight:800;line-height:1;cursor:pointer}
 .dec-add button:disabled{background:#ddd6cb;cursor:default}
-.side-sep{height:1px;background:var(--line2);margin:15px -2px 0}
 .side-member{margin:15px 0 0}
 .side-empty{display:grid;justify-items:center;gap:5px;padding:12px 12px;text-align:center;
   border:1px dashed #e3dacb;border-radius:15px;background:var(--sunk)}
@@ -519,9 +534,76 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .side-head{top:-15px}
   .mcard{width:100%;border-radius:20px 20px 0 0;padding:15px 15px calc(13px + env(safe-area-inset-bottom));
     max-height:82dvh;animation:mcardUp .18s ease-out}
+  .mcard::before{content:"";display:block;width:38px;height:4px;border-radius:99px;background:#e7e0d4;margin:-2px auto 9px}
+
+  /* 시트 안 3탭: 채팅방 · 결정 · 멤버 — 열린 경로에 맞는 탭이 먼저 보인다 */
+  .sidetabs{display:flex;gap:4px;margin:2px 0 4px;padding:0 0 8px;border-bottom:1px solid var(--line2)}
+  .stab{flex:1 1 0;min-width:0;min-height:38px;border:1px solid var(--line);background:#fff;border-radius:11px;
+    padding:7px 4px;font-size:12px;font-weight:800;color:var(--muted);cursor:pointer;white-space:nowrap;
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:background .16s,color .16s,border-color .16s}
+  .stab[aria-pressed="true"]{background:var(--dark);border-color:var(--dark);color:#fff;box-shadow:var(--sh)}
+  .stab .stabn{font-size:9.5px;font-weight:800;line-height:1.6;color:#8a5c0c;background:#fbeec4;
+    border:1px solid #f0dfa3;border-radius:999px;padding:0 5px;font-variant-numeric:tabular-nums}
+  .stab[aria-pressed="true"] .stabn{background:#f5d97a;border-color:#e8c85f;color:#5c3f00}
+  .side-pane[data-pane="dec"],.side-pane[data-pane="member"]{margin-top:11px}
+  /* 이 방 멤버 칩과 멤버 상세를 갈라 준다 */
+  .side-pane[data-pane="member"] .mcard-head{margin-top:12px;padding-top:12px;border-top:1px solid var(--line2)}
+  /* 12인 스트립이 가로로 더 있다는 것을 알려 주는 오른쪽 페이드 */
+  .people .room{position:relative}
+  .people .room::after{content:"";position:absolute;top:0;right:0;bottom:0;width:16px;pointer-events:none;
+    background:linear-gradient(90deg,rgba(255,255,255,0),#fff)}
+  .mcard[data-stab="rooms"] .side-pane[data-pane="dec"],
+  .mcard[data-stab="rooms"] .side-pane[data-pane="member"],
+  .mcard[data-stab="dec"] .side-pane[data-pane="rooms"],
+  .mcard[data-stab="dec"] .side-pane[data-pane="member"],
+  .mcard[data-stab="member"] .side-pane[data-pane="rooms"],
+  .mcard[data-stab="member"] .side-pane[data-pane="dec"]{display:none}
+
+  /* 6개 방은 2열 카드로 — 방과 결정 배지가 한 화면에 들어온다 */
+  .roomlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+  .roomitem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ic nm tail" "sub sub sub";
+    gap:1px 7px;align-items:center;padding:7px 9px;border-radius:12px}
+  .roomitem .ri{grid-area:ic;width:24px;height:24px;border-radius:8px;font-size:12px}
+  .roomitem .rn{display:contents}
+  .roomitem .rn b{grid-area:nm;font-size:12px;letter-spacing:-.02em}
+  .roomitem .rn small{grid-area:sub;font-size:9.5px;line-height:1.4}
+  .roomitem .rtail{grid-area:tail;gap:3px}
+  .roomitem .rc{font-size:9px;padding:0 5px;line-height:1.7}
+  .roomitem .rdec{font-size:9px;padding:0 5px;line-height:1.7}
+
+  /* 12인 스트립은 한 줄 컴팩트(얼굴·이름·점만) — 대화창 높이를 지킨다 */
+  .people-head{padding:7px 10px;gap:6px}
+  .people-head .t{font-size:11.5px}
+  .zones{padding:1px 2px 3px}
+  .zone{width:auto;min-width:0;flex:0 0 auto;padding:4px 8px 5px;gap:2px}
+  .zone-head{padding:0 0 1px;gap:5px}
+  .zone-head .zt{font-size:9px;padding:1px 7px}
+  .zone-head .zs{font-size:9px}
+  .seats{display:flex;gap:0}
+  .seat{flex:0 0 auto;min-width:42px;padding:4px 4px 5px;gap:1px;border-radius:12px}
+  .av{width:30px;height:30px}
+  .seat .meta{font-size:10.5px;margin-top:1px;gap:3px}
+  .seat .badge{font-size:8px;padding:0 5px;line-height:1.5;margin-top:0}
+  .seat .state,.seat .task{display:none}
+
+  /* 피드 머리: 방 칩 + 결정 배지 + 건수 */
+  .feed-head{padding:8px 10px;gap:6px}
+  .feed-head b{font-size:12px}
+  .room-chip{max-width:108px;min-height:34px;padding:4px 9px;font-size:11.5px}
+  .dec-chip{max-width:112px;min-height:34px;padding:4px 8px;font-size:11.5px}
+  .f-list{padding:12px 12px 10px;gap:11px}
+  .f-item{max-width:94%}
+  .f-txt{font-size:13px;line-height:1.65;padding:9px 12px}
+  .mn{padding:1px 6px;border-radius:7px}
+  .f-who b{font-size:12.5px}
+  .chips{gap:7px;padding:9px 12px 2px}
+  .chip{min-height:36px;display:inline-flex;align-items:center;padding:8px 13px;font-size:12px}
+  .composer{padding:8px 10px calc(11px + env(safe-area-inset-bottom))}
+  .jump{bottom:136px}
 }
 @media (max-width:620px){
   .ugrid{grid-template-columns:minmax(0,1fr)}
+  .feed-head .cnt{display:none}
 }
 @media (max-width:420px){
   .zone-head .zs{display:none}
@@ -643,6 +725,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
         <div class="feed-head">
           <b>활동 · 대화</b>
           <button class="room-chip" id="roomChip" type="button" aria-haspopup="dialog" aria-expanded="false" title="채팅방 바꾸기"><span class="ri" id="roomChipIcon" aria-hidden="true">💬</span><span id="roomChipTxt">전체</span><span class="cv" aria-hidden="true">▾</span></button>
+          <button class="room-chip dec-chip" id="decChip" type="button" aria-haspopup="dialog" aria-expanded="false" data-n="0" title="결정할 것 보기" aria-label="결정할 것 보기"><span aria-hidden="true">☑️</span><span>결정</span><span class="dnum" id="decChipNum">0</span></button>
           <span class="cnt" id="feedCnt">0</span>
           <span class="filt" id="filt" hidden><span id="filtName"></span><button type="button" id="filtClear" aria-label="필터 해제">×</button></span>
           <span class="grow"></span>
@@ -1225,6 +1308,9 @@ const mcardEl = $("#mcard"), mcardInner = $("#mcardInner");
 let panelOpen = false;
 let mcardKey = null;
 let mcardReturnFocus = null;
+/* 모바일 시트 안에서 지금 보이는 탭 — rooms | dec | member.
+   들어온 경로가 탭을 정한다(좌석→멤버 · 방 칩→채팅방 · 결정 배지→결정). 데스크톱은 세 영역을 모두 보여 준다. */
+let sideTab = "rooms";
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1318,8 +1404,16 @@ function decisionsSectionHTML() {
 function refreshDecisions() {
   const list = $("#decList");
   if (list) list.innerHTML = decisionListHTML();
+  const open = decisionOpenCount();
   const cnt = $("#decCount");
-  if (cnt) cnt.textContent = String(decisionOpenCount());
+  if (cnt) cnt.textContent = String(open);
+  /* 탭 배지와 헤더 배지도 같은 수로 맞춘다 */
+  const stab = $("#stabDecCount");
+  if (stab) { stab.textContent = String(open); stab.hidden = !open; }
+  const num = $("#decChipNum");
+  if (num) num.textContent = String(open);
+  const chip = $("#decChip");
+  if (chip) chip.dataset.n = String(open);
   document.querySelectorAll("#roomList .rdec").forEach((el) => {
     const n = decisionOpenCount(el.dataset.dec);
     el.hidden = !n;
@@ -1410,24 +1504,43 @@ function roomMemberChipsHTML() {
 function memberSectionHTML() {
   return roomMemberChipsHTML() + (mcardKey ? memberCardHTML(mcardKey) : emptyMemberHTML());
 }
+function sideTabsHTML() {
+  const n = decisionOpenCount();
+  return `<div class="sidetabs" role="group" aria-label="비서실 시트 보기">
+      <button class="stab" type="button" data-stab="rooms" aria-pressed="${sideTab === "rooms"}">💬 채팅방</button>
+      <button class="stab" type="button" data-stab="dec" aria-pressed="${sideTab === "dec"}">☑️ 결정 <span class="stabn" id="stabDecCount"${n ? "" : " hidden"}>${n}</span></button>
+      <button class="stab" type="button" data-stab="member" aria-pressed="${sideTab === "member"}">👤 멤버</button>
+    </div>`;
+}
+function applySideTab() {
+  if (sideTab !== "dec" && sideTab !== "member") sideTab = "rooms";
+  mcardInner.dataset.stab = sideTab;
+  mcardInner.querySelectorAll(".stab").forEach((b) => {
+    b.setAttribute("aria-pressed", b.dataset.stab === sideTab ? "true" : "false");
+  });
+}
 function renderPanel() {
   const key = mcardKey;
   mcardInner.style.setProperty("--c", key && M[key] ? M[key].color : "#b8a4e3");
   mcardInner.innerHTML = `
     <div class="side-head">
-      <span class="side-ttl">채팅방</span>
+      <span class="side-ttl">비서실</span>
       <span class="side-now" id="sideNow">${esc((ROOM_MAP[currentRoom] || ROOM_MAP.main).name)}</span>
       <button class="side-x" type="button" id="sideX" aria-label="사이드바 닫기">×</button>
     </div>
-    <div class="roomlist" id="roomList" role="group" aria-label="채팅방 목록">${roomListHTML()}</div>
-    ${decisionsSectionHTML()}
-    <div class="side-sep"></div>
-    <div class="side-member" id="sideMember">${memberSectionHTML()}</div>`;
+    ${sideTabsHTML()}
+    <div class="side-pane" data-pane="rooms">
+      <div class="roomlist" id="roomList" role="group" aria-label="채팅방 목록">${roomListHTML()}</div>
+    </div>
+    <div class="side-pane" data-pane="dec">${decisionsSectionHTML()}</div>
+    <div class="side-pane" data-pane="member">
+      <div class="side-member" id="sideMember">${memberSectionHTML()}</div>
+    </div>`;
+  applySideTab();
   mcardEl.hidden = false;
   mcardEl.classList.add("open");
   panelOpen = true;
-  const chip = $("#roomChip");
-  if (chip) chip.setAttribute("aria-expanded", "true");
+  [$("#roomChip"), $("#decChip")].forEach((chip) => { if (chip) chip.setAttribute("aria-expanded", "true"); });
 }
 function syncMemberState() {
   if (!panelOpen || !mcardKey) return;
@@ -1447,12 +1560,14 @@ function syncMemberState() {
 function openMember(key) {
   if (!M[key]) return;
   mcardKey = key;
+  sideTab = "member";
   mcardReturnFocus = document.querySelector('.seat[data-key="' + key + '"]') || mcardReturnFocus;
   mcardInner.style.setProperty("--c", M[key].color);
   if (panelOpen) {
     const box = $("#sideMember");
     if (box) box.innerHTML = memberSectionHTML();
     else renderPanel();
+    applySideTab();
     ensureMemberVisible();
     return;
   }
@@ -1465,13 +1580,30 @@ function openMember(key) {
 function ensureMemberVisible() {
   const box = $("#sideMember");
   if (!box || !panelOpen) return;
+  /* 모바일은 멤버 탭이 시트 맨 위에서 시작하므로 스크롤을 건드리지 않고 맨 위로 돌린다 */
+  if (window.matchMedia("(max-width:900px)").matches) { mcardInner.scrollTop = 0; return; }
   const pr = mcardInner.getBoundingClientRect(), br = box.getBoundingClientRect();
   if (br.bottom > pr.bottom - 10) {
     mcardInner.scrollTop = Math.max(0, mcardInner.scrollTop + (br.bottom - pr.bottom) + 12);
   }
 }
 function openRooms() {
-  if (panelOpen) { closeMember(); return; }
+  sideTab = "rooms";
+  if (panelOpen) {
+    /* 모바일이면 열린 시트를 채팅방 탭으로 돌리고, 데스크톱은 지금처럼 닫기(토글) */
+    if (window.matchMedia("(max-width:900px)").matches) { applySideTab(); return; }
+    closeMember();
+    return;
+  }
+  mcardKey = null;
+  renderPanel();
+  const x = $("#sideX");
+  if (x) x.focus({ preventScroll: true });
+}
+/* 헤더의 결정 배지 → 바로 결정 탭 */
+function openDecisions() {
+  sideTab = "dec";
+  if (panelOpen) { applySideTab(); return; }
   mcardKey = null;
   renderPanel();
   const x = $("#sideX");
@@ -1481,11 +1613,11 @@ function closeMember() {
   if (!panelOpen) return;
   panelOpen = false;
   mcardKey = null;
+  sideTab = "rooms";
   mcardEl.hidden = true;
   mcardEl.classList.remove("open");
   mcardInner.textContent = "";
-  const chip = $("#roomChip");
-  if (chip) chip.setAttribute("aria-expanded", "false");
+  [$("#roomChip"), $("#decChip")].forEach((chip) => { if (chip) chip.setAttribute("aria-expanded", "false"); });
   const back = mcardReturnFocus;
   mcardReturnFocus = null;
   if (back && back.isConnected) back.focus({ preventScroll: true });
@@ -1509,6 +1641,8 @@ function selectRoom(key) {
     feedStickOnce = true;   // 방을 바꾸면 그 방의 마지막 대화로 내려간다
     renderFeed(rawMessages);
   }
+  /* 모바일은 방을 고르면 시트를 닫고 그 방 대화로 바로 돌아간다(한 번 더 누를 일 없이). */
+  if (panelOpen && window.matchMedia("(max-width:900px)").matches) closeMember();
 }
 /* 하단 멘션 칩: 그 방 멤버를 앞세우고 테두리로 강조한다(다른 멤버는 흐리게 남긴다). */
 function applyRoomChips() {
@@ -1552,6 +1686,8 @@ mcardInner.addEventListener("click", (e) => {
   e.stopPropagation();
   const t = e.target;
   if (!t || !t.closest) return;
+  const sb = t.closest(".stab");
+  if (sb) { sideTab = sb.dataset.stab; applySideTab(); return; }
   const rm = t.closest(".roomitem");
   if (rm) { selectRoom(rm.dataset.room); return; }
   const mp = t.closest(".mempick");
@@ -1594,7 +1730,7 @@ document.addEventListener("click", (e) => {
   if (!window.matchMedia("(min-width:901px)").matches) return;
   const t = e.target;
   if (!t || !t.closest) return;
-  if (t.closest("#mcard") || t.closest(".seat") || t.closest("#roomChip")) return;
+  if (t.closest("#mcard") || t.closest(".seat") || t.closest("#roomChip") || t.closest("#decChip")) return;
   closeMember();
 });
 
@@ -2197,6 +2333,8 @@ chipsEl.addEventListener("click", (e) => {
 /* 채팅방 고르기: 피드 머리의 방 칩을 누르면 왼쪽 사이드바(방 목록)가 열린다. */
 const roomChipEl = $("#roomChip");
 if (roomChipEl) roomChipEl.addEventListener("click", openRooms);
+const decChipEl = $("#decChip");
+if (decChipEl) decChipEl.addEventListener("click", openDecisions);
 inputEl.addEventListener("input", () => { autoGrow(); updateSendState(); });
 inputEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
@@ -3029,11 +3167,15 @@ window.__office = {
     return { open: decisionOpenCount(), badges: this.roomBadges, list: this.decisions };
   },
   openRooms() { openRooms(); return this.panel; },
+  openDecisions() { openDecisions(); return this.panel; },
+  get sideTab() { return sideTab; },
+  setSideTab(name) { sideTab = name === "dec" || name === "member" ? name : "rooms"; if (panelOpen) applySideTab(); return sideTab; },
   get panel() {
     return {
-      open: panelOpen, room: currentRoom, member: mcardKey,
+      open: panelOpen, room: currentRoom, member: mcardKey, tab: sideTab,
       rooms: document.querySelectorAll("#roomList .roomitem").length,
       chip: ($("#roomChipTxt") || {}).textContent || "",
+      decChip: ((($("#decChip") || {}).dataset) || {}).n || "0",
       placeholder: inputEl ? inputEl.placeholder : "",
       feedItems: [...document.querySelectorAll(".f-item")].length
     };
