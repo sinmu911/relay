@@ -1595,13 +1595,13 @@ PY
 
 reward_blind_flow() {
   local scan="" ban="-1" btns="" _i=0 ad_y="" rew_y="" res_y=""
-  while [ "$_i" -lt 8 ]; do
+  while [ "$_i" -lt 10 ]; do
     scan=$(screencap_scan_rewards) || scan="$scan"
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
     btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
     [ -n "$ban" ] && [ "$ban" -gt 0 ] 2>/dev/null && break
     case "$scan" in ERR=*) break ;; esac
-    scroll_content_up; sleep 1
+    swipe $((W * 50 / 100)) $((H * 65 / 100)) $((W * 50 / 100)) $((H * 35 / 100)) 350; sleep 1
     _i=$((_i + 1))
   done
   if [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; then
@@ -1618,8 +1618,13 @@ reward_blind_flow() {
     ;; esac
   fi
   if [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null || [ -z "$btns" ]; then
-    log WARN "블라인드 리워드 스캔 실패 ($scan)"
+    log WARN "블라인드 리워드 스캔 실패 ($scan) — 뒤로가기로 서브화면 탈출"
     fb_send "BLIND_SCAN_FAIL ${scan:-none}"
+    back; sleep 1.5
+    ui_refresh || true
+    if ! is_blind_rewards_screen && ! on_rewards; then
+      tap_rewards_tab; sleep 4
+    fi
     return 1
   fi
 
@@ -1704,6 +1709,12 @@ reward_flow() {
   ensure_tiktok || { log WARN "틱톡을 앞으로 못 가져옴"; fb_send "REWARD_SKIP:NO_TIKTOK"; return 2; }
   close_popups
   local _feed_diag="ok=${UI_OK:-0}:len=${#UI_RAW}:nt=$(printf '%s' "$UI_TABLE" | head -n 2 | cut -f2 | tr '\n' ',' | cut -c1-35)"
+  if ! on_rewards && is_blind_rewards_screen; then
+    DUMP_FAIL_STREAK=0
+    NOT_ON_REWARDS_STREAK=0
+    reward_blind_flow
+    return $?
+  fi
   if ! on_rewards; then
     tap_rewards_tab; sleep 4; close_popups
     ui_refresh || { sleep 2; ui_refresh || true; }
