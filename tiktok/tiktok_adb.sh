@@ -1927,8 +1927,11 @@ reward_blind_flow() {
     return 4
   fi
 
-  # 배너 위 슬롯: [-1]=잭팟, [-2]=매일광고, [-3]=내일리워드, [-4]=20분타임혜택
-  local above cnt ad_slot="" ad_y="" ad_st="" rew_slot="" rew_y="" rew_st=""
+  # 배너 위 슬롯 판별:
+  # - [-1]=잭팟
+  # - [-1] - [-2] >= 17.5% H 이면 [-2]=숏폼 드라마(키 큰 카드), [-3]=매일광고
+  # - [-1] - [-2] <  17.5% H 이면 [-2]=매일광고, [-3]=내일리워드, [-4]=20분타임혜택
+  local above cnt ad_slot="" ad_y="" ad_st="" rew_slot="" rew_y="" rew_st="" y1="" y2=""
   above=$(printf '%s\n' "$slots" | tr ',' '\n' | awk -F: -v ban="${ban:-99999}" '$1 < ban { print $0 }')
   cnt=$(printf '%s\n' "$above" | grep -c . || echo 0)
   if [ "$cnt" -lt 2 ]; then
@@ -1936,12 +1939,18 @@ reward_blind_flow() {
     fb_send "BLIND_SCAN_SHORT ${scan:-none}"
     return 4
   fi
-  ad_slot=$(printf '%s\n' "$above" | tail -n 2 | head -n 1)
-  ad_y="${ad_slot%:*}"; ad_st="${ad_slot#*:}"
-  if [ "$cnt" -ge 4 ]; then
-    rew_slot=$(printf '%s\n' "$above" | tail -n 4 | head -n 1)
-    rew_y="${rew_slot%:*}"; rew_st="${rew_slot#*:}"
+  y1=$(printf '%s\n' "$above" | tail -n 1 | cut -d: -f1)
+  y2=$(printf '%s\n' "$above" | tail -n 2 | head -n 1 | cut -d: -f1)
+  if [ "$cnt" -ge 3 ] && [ $((y1 - y2)) -ge $((H * 175 / 1000)) ]; then
+    ad_slot=$(printf '%s\n' "$above" | tail -n 3 | head -n 1)
+  else
+    ad_slot=$(printf '%s\n' "$above" | tail -n 2 | head -n 1)
+    if [ "$cnt" -ge 4 ]; then
+      rew_slot=$(printf '%s\n' "$above" | tail -n 4 | head -n 1)
+      rew_y="${rew_slot%:*}"; rew_st="${rew_slot#*:}"
+    fi
   fi
+  ad_y="${ad_slot%:*}"; ad_st="${ad_slot#*:}"
 
   # 1) 매일 광고 시청하기: 슬롯이 'O'(주황)일 때만 탭, 'G'(회색)면 쿨다운 대기
   if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] && [ -n "$ad_y" ]; then
