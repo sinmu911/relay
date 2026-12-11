@@ -808,7 +808,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <div class="row">
             <input id="fileInput" type="file" accept="image/*" multiple hidden>
             <button id="attachBtn" type="button" title="이미지 첨부 (최대 4장 · 붙여넣기/드래그 가능)" aria-label="이미지 첨부">🖼️</button>
-            <textarea id="input" rows="1" maxlength="2000" placeholder="태그 없으면 전체에게 갑니다" aria-label="메시지 입력"></textarea>
+            <textarea id="input" rows="1" maxlength="2000" placeholder="전체 · 이 방 멤버에게만 전달됩니다" aria-label="메시지 입력"></textarea>
             <button id="send" type="submit" aria-label="보내기">↑</button>
           </div>
         </form>
@@ -935,12 +935,14 @@ const ROOM_MAP = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
 const ROOM_STORE = "pickle-office-room";
 let currentRoom = "main";
 function roomMembers(key) { return (ROOM_MAP[key] || ROOM_MAP.main).members; }
-/* 메시지가 속한 방 — 명시된 room → (답장이면) 원문 메시지의 방 → main. 모르는 room 값은 main으로 본다. */
+/* 메시지가 속한 방 — 명시된 room → (답장이면) 원문 메시지의 방 → main. 모르는 room 값은 main으로 본다.
+   답장 표기는 inReplyTo(브라우저·뮤즈 브리지)와 replyTo(클로드·코덱스·GPT 브리지) 둘 다 받는다. */
 function messageRoom(m, index, depth) {
   if (!m || typeof m !== "object") return "main";
   const raw = String(m.room || "").trim().toLowerCase();
   if (raw) return ROOM_MAP[raw] ? raw : "main";
-  const parent = m.inReplyTo && index ? index.get(m.inReplyTo) : null;
+  const up = m.inReplyTo || m.replyTo;
+  const parent = up && index ? index.get(up) : null;
   if (!parent || (depth || 0) > 6) return "main";
   return messageRoom(parent, index, (depth || 0) + 1);
 }
@@ -1375,11 +1377,12 @@ function teamTitle(team) {
 }
 
 function roomCounts() {
-  const out = { main: msgs.length };
-  ROOMS.forEach((r) => { if (r.key !== "main") out[r.key] = 0; });
+  /* 방별 대화 격리 — 전체(main)도 자기 방 메시지만 센다(화면에 보이는 것과 같은 기준). */
+  const out = {};
+  ROOMS.forEach((r) => { out[r.key] = 0; });
   msgs.forEach((m) => {
     const k = messageRoom(m, msgIndex, 0);
-    if (k !== "main") out[k] = (out[k] || 0) + 1;
+    if (k in out) out[k] += 1;
   });
   return out;
 }
@@ -1709,25 +1712,30 @@ function selectRoom(key) {
   /* 모바일은 방을 고르면 시트를 닫고 그 방 대화로 바로 돌아간다(한 번 더 누를 일 없이). */
   if (panelOpen && window.matchMedia("(max-width:900px)").matches) closeMember();
 }
-/* 하단 멘션 칩: 그 방 멤버를 앞세우고 테두리로 강조한다(다른 멤버는 흐리게 남긴다). */
+/* 하단 멘션 칩: 방 안에서는 그 방 멤버 칩만 보여 준다(@전체·다른 팀 칩은 숨김).
+   전체(main) 방은 12명 전원의 방이므로 지금처럼 @전체 + 12명 칩을 모두 둔다. */
 function applyRoomChips() {
   const inRoom = new Set(roomMembers(currentRoom));
+  const isolated = currentRoom !== "main";
   const chips = [...chipsEl.querySelectorAll(".chip")];
   if (!chips.length) return;
+  chips.forEach((c) => {
+    const k = NAME_TO_KEY[c.dataset.name];
+    const inside = !!(k && inRoom.has(k));
+    c.hidden = isolated && !inside;
+    c.classList.toggle("inroom", inside && isolated);
+    c.classList.remove("dim");
+  });
   const order = [];
-  const all = chips.find((c) => c.dataset.name === "전체");
-  if (all) order.push(all);
+  if (!isolated) {
+    const all = chips.find((c) => c.dataset.name === "전체");
+    if (all) order.push(all);
+  }
   roomMembers(currentRoom).forEach((k) => {
     const c = chips.find((x) => NAME_TO_KEY[x.dataset.name] === k);
     if (c) order.push(c);
   });
   chips.forEach((c) => { if (!order.includes(c)) order.push(c); });
-  chips.forEach((c) => {
-    const k = NAME_TO_KEY[c.dataset.name];
-    const inside = !!(k && inRoom.has(k));
-    c.classList.toggle("inroom", inside && currentRoom !== "main");
-    c.classList.toggle("dim", !!k && !inside);
-  });
   order.forEach((c) => chipsEl.append(c));
 }
 function paintRoomUI() {
@@ -1741,7 +1749,7 @@ function paintRoomUI() {
   });
   applyRoomChips();
   if (chipsEl) chipsEl.scrollLeft = 0;
-  if (inputEl) inputEl.placeholder = currentRoom === "main" ? "태그 없으면 전체에게 갑니다" : r.name + " · 태그 없으면 전체에게";
+  if (inputEl) inputEl.placeholder = r.name + " · 이 방 멤버에게만 전달됩니다";
   updateRoomCounts();
   refreshDecisions();
   refreshUnread();
@@ -2386,8 +2394,9 @@ function renderFeed(val, opts) {
   msgs = arr.slice(-120);
   msgIndex = new Map(msgs.map((m) => [m.key, m]));
   seedRoomReads();   /* 처음 보는 방은 과거 글을 안 본 글로 세지 않는다 */
-  /* 지금 보고 있는 방 대화만 센다(전체는 전부). 방↔피드가 같은 기준을 쓰게 scope 하나로 묶는다. */
-  const scope = currentRoom === "main" ? msgs : msgs.filter((m) => messageRoom(m, msgIndex, 0) === currentRoom);
+  /* 지금 보고 있는 방 대화만 센다 — 전체(main)도 다른 방 대화를 섞지 않는다(그 방은 그 방 안에서만).
+     방↔피드가 같은 기준을 쓰게 scope 하나로 묶는다. */
+  const scope = msgs.filter((m) => messageRoom(m, msgIndex, 0) === currentRoom);
 
   const latest = scope.reduce((mx, m) => Math.max(mx, m.ts || 0), 0);
   const hasNew = latest > maxTs && maxTs > 0;
@@ -2633,6 +2642,16 @@ function parseMentions(text) {
   }
   return out;
 }
+/* 방별 대화 격리 — 이 방에서 보내는 메시지의 mentions는 이 방 멤버 이름만 담는다.
+   - @태그가 없으면 이 방 멤버 전원에게 간다(전체 방은 길게 @전체).
+   - 방 안에서 @전체를 적으면 이 방 멤버 전원으로 바꿔 보낸다(다른 팀으로 새지 않게).
+   - 방 밖 멤버를 직접 @로 부른 경우에는 그대로 둔다(명시 호출은 존중). */
+function roomScopedMentions(list) {
+  if (currentRoom === "main") return list.length ? list : ["전체"];
+  const names = roomMembers(currentRoom).map((k) => M[k].name);
+  const explicit = list.filter((n) => n !== "전체");
+  return explicit.length ? explicit : names.slice();
+}
 function autoGrow() {
   inputEl.style.height = "auto";
   inputEl.style.height = Math.min(inputEl.scrollHeight, 124) + "px";
@@ -2671,9 +2690,8 @@ formEl.addEventListener("submit", async (e) => {
   const text = inputEl.value.trim();
   if (!text && pendingImages.length === 0) return;
   sendBtn.disabled = true;
-  // @ 태그를 하나도 안 붙였으면 모든 비서에게 가도록 @전체로 보낸다(본문은 건드리지 않는다).
-  const mentions = parseMentions(text);
-  if (!mentions.length) mentions.push("전체");
+  // 방별 대화 격리 — mentions는 이 방 멤버 이름만 담는다(본문은 건드리지 않는다).
+  const mentions = roomScopedMentions(parseMentions(text));
   try {
     const now = Date.now();
     const imageIds = [];
@@ -2713,7 +2731,6 @@ formEl.addEventListener("submit", async (e) => {
 });
 autoGrow();
 updateSendState();
-if (window.matchMedia("(max-width:900px)").matches) inputEl.placeholder = "태그 없으면 전체에게 갑니다";
 
 let feedPosTimer = 0;
 feedEl.addEventListener("scroll", () => {
