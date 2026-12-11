@@ -1505,7 +1505,11 @@ daily_checkin_flow() {
 }
 
 is_blind_rewards_screen() {
-  [ "${UI_OK:-0}" = "1" ] && return 1
+  if [ "${UI_OK:-0}" = "1" ]; then
+    if ui_has "홈" exact || ui_has "팔로잉" exact || ui_has "추천" exact || ui_has "친구" exact || ui_has "프로필" exact || ui_has "검색" exact; then
+      return 1
+    fi
+  fi
   case "${UI_RAW:-}" in
     *"$PKG"*)
       case "$UI_RAW" in
