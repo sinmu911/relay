@@ -11,6 +11,7 @@ import {
   kstDateString,
   nextKst9amMs,
   remainingAfter,
+  replyPayload,
 } from "./replies.js";
 
 test("멘션 파싱: @가을이/@여름이/@열하루/@전체만 잡는다", () => {
@@ -103,4 +104,16 @@ test("웹훅 성공 시 웹훅 답장을 쓴다", async () => {
   } finally {
     await new Promise((r) => server.close(r));
   }
+});
+
+test("답장 payload: 원문 방(room)을 물려받고, 방이 없으면 넣지 않는다", () => {
+  const member = { name: "가을이", agent: "gaeuli" };
+  const withRoom = replyPayload(member, "확인했어요", "msg1", "muse");
+  assert.equal(withRoom.room, "muse");
+  assert.equal(withRoom.inReplyTo, "msg1");
+  assert.equal(withRoom.sender, "가을이");
+  assert.equal(withRoom.senderType, "agent");
+  const legacy = replyPayload(member, "확인했어요", "msg2", "");
+  assert.equal("room" in legacy, false);
+  assert.equal("inReplyTo" in legacy, true);
 });

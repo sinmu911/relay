@@ -161,6 +161,24 @@ export function nextKst9amMs(nowMs = Date.now()) {
 }
 
 // 오늘 답장 횟수 -> 잔여 %. 기본 일일 예산 100건이면 답장 1건당 1%씩 준다.
+// 답장 메시지 payload — 브라우저가 보내는 형식 그대로. 원문이 속한 방(room)을 물려받아
+// 답장이 그 방 안에서만 보이게 한다(방별 대화 격리). 방이 없으면(레거시) room 필드를 넣지 않는다.
+export function replyPayload(member, text, inReplyTo, room) {
+  const payload = {
+    sender: member.name,
+    senderType: "agent",
+    agent: member.agent,
+    text,
+    mentions: [],
+    status: "pending",
+    ts: Date.now(),
+    inReplyTo,
+  };
+  const r = typeof room === "string" ? room.trim() : "";
+  if (r) payload.room = r;
+  return payload;
+}
+
 export function remainingAfter(repliesToday, dailyBudget = 100) {
   const used = Math.max(0, Math.floor(repliesToday || 0));
   const budget = Math.max(1, Math.floor(dailyBudget || 100));
