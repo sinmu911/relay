@@ -1514,6 +1514,7 @@ reward_flow() {
   ensure_screen || return 2
   ensure_tiktok || { log WARN "틱톡을 앞으로 못 가져옴"; fb_send "REWARD_SKIP:NO_TIKTOK"; return 2; }
   close_popups
+  local _feed_diag="ok=${UI_OK:-0}:len=${#UI_RAW}:nt=$(printf '%s' "$UI_TABLE" | head -n 2 | cut -f2 | tr '\n' ',' | cut -c1-35)"
   if ! on_rewards; then
     tap_rewards_tab; sleep 4; close_popups
     ui_refresh || { sleep 2; ui_refresh || true; }
@@ -1538,7 +1539,7 @@ reward_flow() {
         local _foc _act
         _foc=$(ash "dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 2 | tr '\n\r\t' '   '" 2>/dev/null | cut -c1-90)
         _act=$(ash "dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -n 2 | tr '\n\r\t' '   '" 2>/dev/null | cut -c1-120)
-        fb_send "DUMP_DIAG ${LAST_DUMP_DIAG:-none} foc=${_foc:-none} act=${_act:-none}"
+        fb_send "DUMP_DIAG ${LAST_DUMP_DIAG:-none} feed=${_feed_diag:-none} foc=${_foc:-none} act=${_act:-none}"
       fi
       if [ "$DUMP_FAIL_STREAK" -ge 2 ]; then
         DUMP_FAIL_STREAK=0
