@@ -54,7 +54,7 @@ AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-180}" # 광고 버튼 없음/쿨다운 �
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
 AD_MODE="${AD_MODE:-on}"                   # on | once | off (매일 광고 시청)
-AD_PRIORITY="${AD_PRIORITY:-0}"            # 0=영상 120분 완료 후 매일 광고 40회, 1=매일 광고 우선
+AD_PRIORITY="${AD_PRIORITY:-1}"            # 0=영상 120분 완료 후 매일 광고 40회, 1=매일 광고 우선
 AD_PER_CYCLE="${AD_PER_CYCLE:-2}"          # AD_PRIORITY=0일 때 사이클당 광고 시도 횟수
 AD_WATCH="${AD_WATCH:-42}"                 # 광고 시청 대기(초) — 30초 광고 + 로딩/보상확정 여유
 WAKE="${WAKE:-1}"                          # 화면 꺼져 있으면 깨우기
@@ -1729,6 +1729,31 @@ guard_screen() { # 스와이프 사이 화면 점검
   return 0
 }
 
+sync_pickle_usage() {
+  local now pct used body
+  now=$(now_s)
+  [ $(( now - ${LAST_USAGE_SYNC:-0} )) -lt 300 ] && return 0
+  ui_refresh || return 0
+  pct=$(printf '%s\n' "$UI_TABLE" | $AWK -F'\t' '
+    {
+      s = $2 " " $3
+      if (s ~ /사용량|남은|크레딧|무료|리셋|플랜/ || s ~ /^[[:space:]]*[0-9]{1,3}%[[:space:]]*$/) {
+        if (match(s, /[0-9]{1,3}%/)) {
+          v = substr(s, RSTART, RLENGTH-1) + 0
+          if (v >= 0 && v <= 100) { print v; exit }
+        }
+      }
+    }')
+  [ -n "$pct" ] || return 0
+  LAST_USAGE_SYNC="$now"
+  used=$((100 - pct))
+  [ -z "$FB_TOKEN" ] && { fb_login || return 0; }
+  body="{\"remaining_pct\":$pct,\"used_pct\":$used,\"updatedAt\":$(now_ms)}"
+  curl -s --max-time 6 -o /dev/null -X PATCH "$FB_DB/usage/gyeouri.json?auth=$FB_TOKEN" \
+    -H 'Content-Type: application/json' -d "$body" 2>/dev/null || true
+  log INFO "비서실 사용량 동기화: 남은 ${pct}% (사용 ${used}%)"
+}
+
 # ---------------------------------------------------------------- 사용자 개입
 pause_for_user() { # pause_for_user "패키지"
   local why="$1" waited=0 fg
@@ -1736,6 +1761,7 @@ pause_for_user() { # pause_for_user "패키지"
   set_phase paused
   log WARN "다른 앱 사용 중($why) — 일시 정지. 틱톡으로 돌아오면 자동 재개"
   fb_send "PAUSE user_app=$why swipes=$SWIPES"
+  case "$why" in *pickle*) sync_pickle_usage ;; esac
   : >"$PAUSE_FILE" 2>/dev/null
   while :; do
     [ -f "$STOP_FILE" ] && { rm -f "$PAUSE_FILE"; return 1; }
@@ -1751,6 +1777,7 @@ pause_for_user() { # pause_for_user "패키지"
     if [ $((waited % 300)) -eq 0 ]; then
       log INFO "일시 정지 중 (${waited}초) fg=${fg:-?}"
       fb_send "PAUSE_HOLD ${waited}s fg=${fg:-?}"
+      case "$fg" in *pickle*) sync_pickle_usage ;; esac
       save_state
     fi
     if [ "$RUN_MINUTES" != "0" ] && [ -n "$RUN_MINUTES" ]; then
