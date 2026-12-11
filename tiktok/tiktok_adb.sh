@@ -777,10 +777,11 @@ nap() { # nap 초 — 중지 파일을 보며 1초씩
 UI_TABLE=""; UI_OK=0; UI_RAW=""; LAST_DUMP_DIAG=""
 
 dump_ui() {
-  local f=/data/local/tmp/tiktok_ui.xml xml="" i=0 out=""
+  local mode="${1:-compressed}" f=/data/local/tmp/tiktok_ui.xml xml="" i=0 out="" flag="--compressed"
+  [ "$mode" = "raw" ] && flag=""
   ash "rm -f $f" >/dev/null 2>&1          # 옛 파일을 읽지 않도록 먼저 지운다
   while [ "$i" -lt 3 ]; do
-    out=$(ash "uiautomator dump --compressed $f 2>&1" 2>&1)
+    out=$(ash "uiautomator dump $flag $f 2>&1" 2>&1)
     xml=$(ash "cat $f 2>/dev/null" 2>/dev/null)
     case "$xml" in
       *"<hierarchy"*) LAST_DUMP_DIAG=""; printf '%s' "$xml"; return 0 ;;
@@ -792,15 +793,8 @@ dump_ui() {
   return 1
 }
 
-ui_refresh() {
-  local xml
-  if ! xml=$(dump_ui); then
-    UI_OK=0; UI_TABLE=""; UI_RAW=""
-    dbg "uiautomator dump 실패 (영상 재생 중일 수 있음)"
-    return 1
-  fi
-  UI_RAW="$xml"
-  [ -n "$AWK" ] || { UI_OK=0; UI_TABLE=""; return 1; }
+_parse_ui_table() {
+  local xml="$1"
   UI_TABLE=$(printf '%s' "$xml" | sed 's/<node /\n<node /g' | $AWK '
     {
       if ($0 !~ /^<node /) next
@@ -816,12 +810,32 @@ ui_refresh() {
   case "$UI_TABLE" in
     *"&amp;"*) UI_TABLE=$(printf '%s\n' "$UI_TABLE" | sed 's/&amp;/\&/g; s/&quot;/"/g; s/&lt;/</g; s/&gt;/>/g') ;;
   esac
+}
+
+ui_refresh() {
+  local xml pkgs
+  if ! xml=$(dump_ui compressed); then
+    UI_OK=0; UI_TABLE=""; UI_RAW=""
+    dbg "uiautomator dump 실패 (영상 재생 중일 수 있음)"
+    return 1
+  fi
+  UI_RAW="$xml"
+  [ -n "$AWK" ] || { UI_OK=0; UI_TABLE=""; return 1; }
+  _parse_ui_table "$xml"
+  if [ -z "$UI_TABLE" ]; then
+    # --compressed 가 WebView/커스텀 뷰를 생략해 빈 껍데기만 줄 때 비압축 1회 폴백
+    if xml=$(dump_ui raw); then
+      UI_RAW="$xml"
+      _parse_ui_table "$xml"
+    fi
+  fi
   if [ -n "$UI_TABLE" ]; then
     UI_OK=1
     return 0
   fi
   UI_OK=0
-  LAST_DUMP_DIAG="empty_table xml_len=${#UI_RAW} head=$(printf '%s' "$UI_RAW" | tr '\n\r\t' '   ' | cut -c1-100)"
+  pkgs=$(printf '%s' "$UI_RAW" | grep -oE 'package="[^"]+"|resource-id="[^"]+"' | sort -u | tr '\n' ' ' | cut -c1-130)
+  LAST_DUMP_DIAG="empty_table raw_len=${#UI_RAW} $pkgs"
   return 1
 }
 
