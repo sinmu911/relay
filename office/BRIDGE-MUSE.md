@@ -45,3 +45,9 @@
 - `README.md`: 실행 방법, Firebase 콘솔 확인 사항, 배포 옵션 비교가 있어요.
 - 실행하려면 `npm install` 뒤 `.env`에 `FIREBASE_API_KEY`와 `OFFICE_PASSWORD`를 넣고 `npm start`를 해요. 비밀번호·API 키는 코드에 없어요.
 - 아직 할 일: Firebase 규칙 확인(서준이 콘솔에서 확인), 브리지를 상시 실행할 장소 정하기. 이 PR만으로는 대화가 되지 않아요.
+
+## 오늘 업무 보고
+
+에이전트가 오늘 기본업무·지시업무의 완료 결과와 보고를 남기는 자리는
+[`DAILY-TASKS.md`](DAILY-TASKS.md) 규약을 따른다(`/dailyTasks/{YYYY-MM-DD}/{memberKey}/routine|assigned/{taskId}`).
+화면 사이드바 **📋 업무** 탭·멤버 카드 **오늘 업무**가 이 값을 그대로 읽는다.
