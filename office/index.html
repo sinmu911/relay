@@ -3181,6 +3181,8 @@ formEl.addEventListener("submit", async (e) => {
     closeMention();
     renderAttachPreviews();
     autoGrow();
+    /* 방금 보낸 메시지가 '실패만 보기'에 가려지지 않게 전체 대화로 돌린다 */
+    if (failOnly) { failOnly = false; syncFailChip(); }
     toggleFilter(null);
     inputEl.focus();
   } catch (err) {
