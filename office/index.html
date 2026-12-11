@@ -196,22 +196,115 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .mcard-x{margin-left:auto;flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;
   width:28px;height:28px;font-size:15px;line-height:1;color:var(--muted);cursor:pointer;padding:0}
 .mcard-x:hover{background:var(--sunk)}
-.mcard-state{display:flex;align-items:center;gap:6px;margin:12px 0 0;font-size:11.5px;color:var(--ink2);
-  background:var(--sunk);border:1px solid var(--line2);border-radius:11px;padding:6px 10px}
+.mcard-state{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-size:11.5px;color:var(--ink2);
+  background:var(--sunk);border:1px solid var(--line2);border-radius:11px;padding:5px 10px}
 .mcard-state .dot{width:7px;height:7px;background:#ada596}
-.mcard-sec{margin:13px 0 0}
+.mcard-sec{margin:11px 0 0}
 .mcard-sec h3{margin:0 0 6px;font-size:10.5px;font-weight:800;letter-spacing:.01em;color:var(--muted)}
 .mcard-duties{list-style:none;display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0}
 .mcard-duties li{font-size:11.5px;font-weight:700;line-height:1.5;border-radius:999px;padding:2px 9px;
   background:color-mix(in srgb,var(--c) 13%,#fff);border:1px solid color-mix(in srgb,var(--c) 30%,#fff);color:var(--ink2)}
 .mcard-live{margin:0;font-size:11.5px;line-height:1.55;color:var(--ink2);background:#fffdf7;border:1px solid var(--line2);
-  border-radius:11px;padding:7px 10px;word-break:keep-all}
-.mcard-act{display:flex;gap:6px;margin:15px 0 0}
+  border-radius:11px;padding:6px 10px;word-break:keep-all}
+.mcard-act{display:flex;gap:6px;margin:12px 0 0}
 .mcard-act button{flex:1 1 0;min-width:0;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 8px;
   font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;transition:background .16s}
 .mcard-act button:hover{background:var(--sunk)}
 .mcard-act button.primary{background:var(--dark);border-color:var(--dark);color:#fff}
 .mcard-act button.primary:hover{filter:brightness(1.08)}
+.mcard-live.is-empty{color:var(--muted);background:var(--sunk)}
+
+/* ---------- 채팅방 선택 칩 · 왼쪽 사이드바 ---------- */
+.room-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;
+  border-radius:999px;padding:3px 9px 3px 8px;font-size:11px;font-weight:800;color:var(--ink2);cursor:pointer;
+  white-space:nowrap;max-width:150px;transition:background .16s,border-color .16s,color .16s}
+.room-chip .ri{font-size:11px;line-height:1}
+.room-chip #roomChipTxt{overflow:hidden;text-overflow:ellipsis}
+.room-chip .cv{font-size:8px;color:var(--muted);line-height:1}
+.room-chip:hover{background:var(--sunk)}
+.room-chip[aria-expanded="true"]{border-color:#d9cdb4;background:#fffdf7;color:var(--ink)}
+.chips .chip.inroom{box-shadow:inset 0 0 0 1.5px currentColor}
+.chips .chip.dim{opacity:.45}
+
+.side-head{display:flex;align-items:center;gap:7px;position:sticky;top:-17px;z-index:3;background:var(--card);
+  padding:2px 0 9px;border-bottom:1px solid var(--line2)}
+.side-ttl{font-size:14px;font-weight:800;letter-spacing:-.02em}
+.side-now{font-size:10.5px;font-weight:800;color:#6a53a8;background:var(--lilac-l);border:1px solid var(--lilac-b);
+  border-radius:999px;padding:1px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.side-x{margin-left:auto;flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;
+  width:28px;height:28px;font-size:15px;line-height:1;color:var(--muted);cursor:pointer;padding:0}
+.side-x:hover{background:var(--sunk)}
+.roomlist{display:flex;flex-direction:column;gap:4px;margin:10px 0 0}
+.roomitem{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid var(--line);
+  background:#fff;border-radius:13px;padding:6px 10px;cursor:pointer;
+  transition:background .16s,border-color .16s,box-shadow .16s}
+.roomitem:hover{background:var(--sunk)}
+.roomitem[aria-pressed="true"]{background:#fffdf7;border-color:#e2d3ae;box-shadow:inset 0 0 0 1.5px #eadcb8}
+.roomitem .ri{width:27px;height:27px;border-radius:9px;display:grid;place-items:center;font-size:13px;flex:0 0 auto;
+  background:var(--sunk);border:1px solid var(--line2)}
+.roomitem[data-room="main"] .ri{background:var(--dark);border-color:var(--dark)}
+.roomitem[data-room="leaders"] .ri{background:var(--butter);border-color:var(--butter-b)}
+.roomitem[data-room="ai"] .ri{background:var(--mint-l);border-color:var(--mint-b)}
+.roomitem[data-room="pickle"] .ri{background:var(--lilac-l);border-color:var(--lilac-b)}
+.roomitem[data-room="muse"] .ri{background:var(--muse-l);border-color:var(--muse-b)}
+.roomitem[data-room="keyring"] .ri{background:var(--keyring-l);border-color:var(--keyring-b)}
+.roomitem .rn{min-width:0;display:flex;flex-direction:column;gap:0}
+.roomitem .rn b{font-size:12.5px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.roomitem .rn small{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roomitem .rtail{margin-left:auto;flex:0 0 auto;display:flex;align-items:center;gap:4px}
+.roomitem .rc{margin-left:0;flex:0 0 auto;font-size:10px;color:var(--muted);background:var(--sunk);border:1px solid var(--line2);
+  border-radius:999px;padding:0 7px;line-height:1.7;font-variant-numeric:tabular-nums}
+.roomitem[aria-pressed="true"] .rc{background:#fff;color:var(--ink2);border-color:#e6d8b6}
+.roomitem .rdec{font-size:9.5px;font-weight:800;color:#8a5c0c;background:#fbeec4;border:1px solid #f0dfa3;
+  border-radius:999px;padding:0 6px;line-height:1.7;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ---------- 결정할 것(체크리스트) ---------- */
+.dec-block{margin:12px 0 0}
+.dec-block h3{display:flex;align-items:center;gap:6px}
+.dec-count{font-size:9.5px;font-weight:800;color:#8a5c0c;background:#fbeec4;border:1px solid #f0dfa3;
+  border-radius:999px;padding:0 6px;line-height:1.7;font-variant-numeric:tabular-nums}
+.dec-list{display:flex;flex-direction:column;gap:5px}
+.dec-item{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--line);background:#fff;
+  border-radius:12px;padding:6px 9px;cursor:pointer;transition:background .16s}
+.dec-item:hover{background:var(--sunk)}
+.dec-item input{flex:0 0 auto;margin:2px 0 0;width:15px;height:15px;accent-color:#b06f2e;cursor:pointer}
+.dec-body{min-width:0;display:flex;flex-direction:column;gap:1px}
+.dec-title{font-size:12px;font-weight:700;line-height:1.4;color:var(--ink);word-break:keep-all}
+.dec-detail{font-size:10.5px;color:var(--muted);line-height:1.45;word-break:keep-all}
+.dec-item.done .dec-title{text-decoration:line-through;color:var(--muted);font-weight:600}
+.dec-item.done .dec-detail{color:#b5aea3}
+.dec-owner{margin-left:auto;flex:0 0 auto;font-size:9.5px;font-weight:800;border:1px solid var(--line2);
+  border-radius:999px;padding:0 7px;line-height:1.8;white-space:nowrap}
+.dec-room{align-self:flex-start;font-size:9px;font-weight:800;color:#6a53a8;background:var(--lilac-l);
+  border:1px solid var(--lilac-b);border-radius:999px;padding:0 6px;line-height:1.6}
+.dec-empty{margin:0;font-size:11px;color:var(--muted);padding:4px 2px}
+.dec-done{margin:2px 0 0}
+.dec-done summary{font-size:10.5px;color:var(--muted);cursor:pointer;padding:2px}
+.dec-add{display:flex;gap:5px;margin:6px 0 0}
+.dec-add input{flex:1 1 auto;min-width:0;border:1px solid var(--line);background:var(--sunk);border-radius:11px;
+  padding:7px 10px;font:inherit;font-size:12px;color:var(--ink)}
+.dec-add input:focus{outline:0;background:#fff;border-color:#d8cdb6;box-shadow:0 0 0 3px rgba(200,178,120,.14)}
+.dec-add input::placeholder{color:#a9a29a}
+.dec-add button{flex:0 0 auto;width:34px;border:0;border-radius:11px;background:var(--dark);color:#fff;
+  font-size:16px;font-weight:800;line-height:1;cursor:pointer}
+.dec-add button:disabled{background:#ddd6cb;cursor:default}
+.side-sep{height:1px;background:var(--line2);margin:15px -2px 0}
+.side-member{margin:15px 0 0}
+.side-empty{display:grid;justify-items:center;gap:5px;padding:12px 12px;text-align:center;
+  border:1px dashed #e3dacb;border-radius:15px;background:var(--sunk)}
+.side-empty .ei{font-size:16px;line-height:1}
+.side-empty b{font-size:12.5px;color:var(--ink2)}
+.side-empty p{margin:0;font-size:11px;line-height:1.6;color:var(--muted);word-break:keep-all}
+.side-block{margin:13px 0 0}
+.side-block h3{margin:0 0 6px;font-size:10.5px;font-weight:800;letter-spacing:.01em;color:var(--muted)}
+.side-mempick{display:flex;flex-wrap:wrap;gap:4px}
+.mempick{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;
+  border-radius:999px;padding:2px 10px 2px 2px;cursor:pointer;transition:background .16s,border-color .16s}
+.mempick:hover{background:var(--sunk)}
+.mempick[aria-pressed="true"]{background:#fffdf7;border-color:#e2d3ae;box-shadow:inset 0 0 0 1.5px #eadcb8}
+.mempick .av{width:22px;height:22px;box-shadow:none}
+.mempick b{font-size:11px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.mempick[aria-pressed="true"] b{color:var(--ink)}
 
 /* ---------- 대화 ---------- */
 .feed{flex:1 1 auto;min-height:0;position:relative}
@@ -423,8 +516,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .panel-usage{overflow-y:auto;min-height:0;padding-bottom:14px}
   /* 멤버 카드는 아래에서 올라오는 시트로 */
   .mcard-wrap{place-items:end center;padding:0}
+  .side-head{top:-15px}
   .mcard{width:100%;border-radius:20px 20px 0 0;padding:15px 15px calc(13px + env(safe-area-inset-bottom));
-    animation:mcardUp .18s ease-out}
+    max-height:82dvh;animation:mcardUp .18s ease-out}
 }
 @media (max-width:620px){
   .ugrid{grid-template-columns:minmax(0,1fr)}
@@ -434,6 +528,20 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .lock-card{padding:22px 18px 18px}
   .la-row .c{width:30px;height:30px}
   .uc-foot{flex-wrap:wrap}
+}
+/* 데스크톱(>900px): 멤버 카드 대신 왼쪽에서 슬라이드해 열리는 사이드바 */
+@keyframes mcardLeft{from{transform:translateX(-18px);opacity:.5}to{transform:none;opacity:1}}
+@media (min-width:901px){
+  .mcard-wrap{place-items:stretch start;padding:0;background:transparent;backdrop-filter:none;pointer-events:none;animation:none}
+  .mcard-wrap::before{content:"";position:fixed;inset:0;pointer-events:none;
+    background:linear-gradient(90deg,rgba(38,32,26,.17),rgba(38,32,26,.10) 28%,rgba(38,32,26,.03) 48%,rgba(38,32,26,0) 58%);
+    animation:mcardIn .16s ease-out}
+  .mcard{pointer-events:auto;position:relative;z-index:1;width:min(392px,33vw);height:100dvh;max-height:none;border-radius:0 22px 22px 0;
+    border-left:0;box-shadow:14px 0 42px rgba(38,32,26,.16);padding:18px 18px 22px;animation:mcardLeft .2s ease-out}
+  .side-head{top:-18px}
+  .mcard-head .av{width:46px;height:46px}
+  .mcard-id b{font-size:16px}
+  .side-empty{padding:22px 14px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
@@ -534,6 +642,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
       <section class="card feed" aria-label="최근 활동 기록">
         <div class="feed-head">
           <b>활동 · 대화</b>
+          <button class="room-chip" id="roomChip" type="button" aria-haspopup="dialog" aria-expanded="false" title="채팅방 바꾸기"><span class="ri" id="roomChipIcon" aria-hidden="true">💬</span><span id="roomChipTxt">전체</span><span class="cv" aria-hidden="true">▾</span></button>
           <span class="cnt" id="feedCnt">0</span>
           <span class="filt" id="filt" hidden><span id="filtName"></span><button type="button" id="filtClear" aria-label="필터 해제">×</button></span>
           <span class="grow"></span>
@@ -640,7 +749,7 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
   setPersistence, browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, onValue, push, get, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, onValue, push, get, query, limitToLast, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD_BhK_JIHXq7o0iK_9EFT0rXbMzbjoqI4",
@@ -672,6 +781,31 @@ const TEAM = [
 ];
 const KEYS = TEAM.map((t) => t.key);
 const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
+
+/* ---------- 채팅방 ---------- */
+/* 방은 RTDB messages의 room 필드로 나뉜다. room이 없는 옛 메시지는 'main'(전체)로 본다.
+   답장(inReplyTo)은 원문이 속한 방을 따라가서, 브리지가 room을 안 붙여도 방에서 주고받은 답장이 그 방에 보인다. */
+const ROOMS = [
+  { key: "main", name: "전체", icon: "💬", sub: "12명 모두", members: KEYS.slice() },
+  { key: "leaders", name: "팀장방", icon: "👑", sub: "열매달 · 클로드 · 가을이 · 슈봉이", members: ["yeolmaedal", "claude", "gaeuli", "shubongi"] },
+  { key: "ai", name: "AI팀", icon: "🤖", sub: "클로드 · 제미나이 · 코덱스", members: ["claude", "gemini", "codex"] },
+  { key: "pickle", name: "피클팀", icon: "🥒", sub: "열매달 · 겨울이 · 맥모닝", members: ["yeolmaedal", "gyeouri", "macmorning"] },
+  { key: "muse", name: "뮤즈팀", icon: "🎵", sub: "가을이 · 여름이 · 열하루", members: ["gaeuli", "yeoreumi", "yeolharu"] },
+  { key: "keyring", name: "키링팀", icon: "🔑", sub: "슈봉이 · 봄이 · 치즈", members: ["shubongi", "bomi", "chijeu"] }
+];
+const ROOM_MAP = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
+const ROOM_STORE = "pickle-office-room";
+let currentRoom = "main";
+function roomMembers(key) { return (ROOM_MAP[key] || ROOM_MAP.main).members; }
+/* 메시지가 속한 방 — 명시된 room → (답장이면) 원문 메시지의 방 → main. 모르는 room 값은 main으로 본다. */
+function messageRoom(m, index, depth) {
+  if (!m || typeof m !== "object") return "main";
+  const raw = String(m.room || "").trim().toLowerCase();
+  if (raw) return ROOM_MAP[raw] ? raw : "main";
+  const parent = m.inReplyTo && index ? index.get(m.inReplyTo) : null;
+  if (!parent || (depth || 0) > 6) return "main";
+  return messageRoom(parent, index, (depth || 0) + 1);
+}
 const NAME_TO_KEY = {
   "열매달": "yeolmaedal", "겨울이": "gyeouri", "맥모닝": "macmorning",
   /* 클로드 1석 — 비서실장(claude)과 블로그(claude_blog)는 한 자리로 묶는다(과거 메시지 발신자 표기 호환) */
@@ -977,6 +1111,7 @@ const feedEls = new Map();   // 메시지 key → DOM(스트리밍 청크 시 �
 const feedSigs = new Map();  // 메시지 key → 내용 지문
 let feedKeys = "";           // 목록 구조(순서·구성) 지문
 let feedFilterKey = null;    // 마지막 전체 렌더 때의 필터(빈 화면 문구가 필터 따라 바뀌게)
+let feedRoomKey = null;      // 마지막 전체 렌더 때의 채팅방(방을 바꾸면 다시 그린다)
 const liveEl = $("#live"), liveTxt = $("#liveTxt"), live2 = $("#live2");
 const officePanel = $("#officePanel"), collapseBtn = $("#collapse"), toastEl = $("#toast");
 const sumPickle = $("#sumPickle"), sumAi = $("#sumAi"), sumMuse = $("#sumMuse"), sumKeyring = $("#sumKeyring");
@@ -987,6 +1122,12 @@ const formEl = $("#form"), inputEl = $("#input"), sendBtn = $("#send"), chipsEl 
 /* ---------- state ---------- */
 let detach = [];
 let msgs = [];
+let msgIndex = new Map();   // 메시지 key → 메시지(답장이 원문의 방을 따라가는 데 쓴다)
+/* /decisions — 방마다 "결정할 것" 체크리스트.
+   스키마(에이전트도 같은 모양으로 push하면 화면에 바로 뜼다):
+   { room:"leaders"|"main"|"ai"|"pickle"|"muse"|"keyring", title, detail, owner, done:false, createdAt:ms, doneAt:null }
+   완료는 PATCH(update)로 done·doneAt만 바꿔 쓴다. */
+let decisions = {};
 let rawMessages = null;
 let lastStatusVal = null;
 let lastUsageVal = null;
@@ -1074,10 +1215,14 @@ document.querySelectorAll(".seats").forEach((box) => {
 });
 $("#lockArt").innerHTML = KEYS.map((k) => `<span class="c" data-key="${k}" title="${M[k].name}" style="background:${M[k].color}1f">${ART[k]}</span>`).join("");
 
-/* ---------- 멤버 카드(팝업 · 모바일에서는 아래에서 올라오는 시트) ---------- */
-/* 좌석 카드에는 이름·배지·짧은 키워드·상태만 두고, 맡은 업무는 누를 때 이 카드에서만 보여 준다.
+/* ---------- 왼쪽 사이드바(채팅방 + 멤버 카드) ---------- */
+/* 좌석 카드에는 이름·배지·짧은 키워드·상태만 두고, 맡은 업무는 누를 때 이 패널에서만 보여 준다.
+   위: 채팅방 목록(전체 · 팀장방 · AI팀 · 피클팀 · 뮤즈팀 · 키링팀)
+   아래: 누른 멤버의 이름·팀·상태·맡은 업무·지금 하는 일 + 멘션/대화만 보기.
+   데스크톱(>900px)은 왼쪽에서 슬라이드, 모바일(≤900px)은 아래에서 올라오는 시트.
    채팅·멘션·피드 스크롤은 건드리지 않는다(열고 닫아도 보던 자리 그대로). */
 const mcardEl = $("#mcard"), mcardInner = $("#mcardInner");
+let panelOpen = false;
 let mcardKey = null;
 let mcardReturnFocus = null;
 
@@ -1086,6 +1231,139 @@ function esc(s) {
 }
 function teamTitle(team) {
   return team === "pickle" ? "피클 팀" : team === "ai" ? "AI 팀" : team === "muse" ? "뮤즈 팀" : "키링 팀";
+}
+
+function roomCounts() {
+  const out = { main: msgs.length };
+  ROOMS.forEach((r) => { if (r.key !== "main") out[r.key] = 0; });
+  msgs.forEach((m) => {
+    const k = messageRoom(m, msgIndex, 0);
+    if (k !== "main") out[k] = (out[k] || 0) + 1;
+  });
+  return out;
+}
+function updateRoomCounts() {
+  if (!panelOpen) return;
+  const counts = roomCounts();
+  document.querySelectorAll("#roomList .rc").forEach((el) => {
+    el.textContent = String(counts[el.dataset.count] || 0);
+  });
+}
+function roomListHTML() {
+  const counts = roomCounts();
+  return ROOMS.map((r) => {
+    const dn = decisionOpenCount(r.key);
+    const dec = dn ? `결정 ${dn}` : "";
+    return `
+      <button class="roomitem" type="button" data-room="${r.key}" aria-pressed="${r.key === currentRoom ? "true" : "false"}" title="${esc(r.sub)}">
+        <span class="ri" aria-hidden="true">${r.icon}</span>
+        <span class="rn"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span>
+        <span class="rtail"><span class="rdec" data-dec="${r.key}"${dn ? "" : " hidden"}>${dec}</span><span class="rc" data-count="${r.key}">${counts[r.key] || 0}</span></span>
+      </button>`;
+  }).join("");
+}
+
+/* ---------- 결정할 것 (/decisions) ---------- */
+function decisionRoom(d) {
+  const raw = String((d && d.room) || "").trim().toLowerCase();
+  return ROOM_MAP[raw] ? raw : "main";
+}
+function decisionList(room) {
+  const rk = room || currentRoom;
+  return Object.entries(decisions || {})
+    .map(([id, d]) => ({ id, ...(d || {}) }))
+    .filter((d) => d && (d.title || d.detail))
+    .filter((d) => (rk === "main" ? true : decisionRoom(d) === rk))
+    .sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (b.createdAt || 0) - (a.createdAt || 0));
+}
+function decisionOpenCount(room) {
+  return decisionList(room).filter((d) => !d.done).length;
+}
+function decisionItemHTML(d) {
+  const ownerRaw = String(d.owner || "").trim();
+  const okey = ownerRaw ? (NAME_TO_KEY[ownerRaw] || (M[ownerRaw.toLowerCase()] ? ownerRaw.toLowerCase() : "")) : "";
+  const oname = okey ? M[okey].name : (ownerRaw || "미지정");
+  const ocolor = okey ? M[okey].color : "#8d867b";
+  const dr = decisionRoom(d);
+  const roomTag = currentRoom === "main" && dr !== "main" ? `<span class="dec-room">${esc((ROOM_MAP[dr] || {}).name || dr)}</span>` : "";
+  return `<label class="dec-item${d.done ? " done" : ""}">
+      <input type="checkbox" class="dec-check" data-id="${esc(d.id)}" ${d.done ? "checked" : ""} aria-label="${esc(d.title || "결정")} 완료">
+      <span class="dec-body"><span class="dec-title">${esc(d.title || "(제목 없음)")}</span>${d.detail ? `<span class="dec-detail">${esc(d.detail)}</span>` : ""}${roomTag}</span>
+      <span class="dec-owner" style="background:color-mix(in srgb,${ocolor} 14%,#fff);border-color:color-mix(in srgb,${ocolor} 28%,#fff);color:${ocolor}">${esc(oname)}</span>
+    </label>`;
+}
+function decisionListHTML() {
+  const list = decisionList();
+  const open = list.filter((d) => !d.done);
+  const done = list.filter((d) => d.done);
+  const rn = (ROOM_MAP[currentRoom] || ROOM_MAP.main).name;
+  const items = open.length
+    ? open.map(decisionItemHTML).join("")
+    : `<p class="dec-empty">${currentRoom === "main" ? "결정할 것이 없어요." : esc(rn) + "에 결정할 것이 없어요."}</p>`;
+  const dblock = done.length ? `<details class="dec-done"><summary>완료 ${done.length}건</summary>${done.map(decisionItemHTML).join("")}</details>` : "";
+  return items + dblock;
+}
+function decisionsSectionHTML() {
+  const rn = (ROOM_MAP[currentRoom] || ROOM_MAP.main).name;
+  return `<div class="side-block dec-block" id="decSection">
+      <h3>결정할 것 <span class="dec-count" id="decCount">${decisionOpenCount()}</span></h3>
+      <div class="dec-list" id="decList">${decisionListHTML()}</div>
+      <form class="dec-add" id="decForm" autocomplete="off">
+        <input id="decInput" type="text" maxlength="120" placeholder="${esc(rn)}에 결정할 안건 추가" aria-label="결정할 안건 추가">
+        <button type="submit" id="decAdd" disabled aria-label="안건 추가">+</button>
+      </form>
+    </div>`;
+}
+/* 목록만 다시 그린다 — 아래 추가 입력창과 포커스는 건드리지 않는다. */
+function refreshDecisions() {
+  const list = $("#decList");
+  if (list) list.innerHTML = decisionListHTML();
+  const cnt = $("#decCount");
+  if (cnt) cnt.textContent = String(decisionOpenCount());
+  document.querySelectorAll("#roomList .rdec").forEach((el) => {
+    const n = decisionOpenCount(el.dataset.dec);
+    el.hidden = !n;
+    el.textContent = n ? "결정 " + n : "";
+  });
+  const inp = $("#decInput");
+  if (inp) inp.placeholder = (ROOM_MAP[currentRoom] || ROOM_MAP.main).name + "에 결정할 안건 추가";
+}
+async function toggleDecision(id, done) {
+  if (!id) return;
+  const before = decisions[id] ? { ...decisions[id] } : null;
+  if (decisions[id]) { decisions[id].done = !!done; decisions[id].doneAt = done ? Date.now() : null; }
+  refreshDecisions();
+  try {
+    await update(ref(db, "decisions/" + id), { done: !!done, doneAt: done ? Date.now() : null });
+  } catch (e) {
+    if (before) decisions[id] = before;
+    refreshDecisions();
+    toast("결정 상태를 저장하지 못했어요. 연결을 확인해 주세요.");
+  }
+}
+async function addDecision() {
+  const el = $("#decInput");
+  if (!el) return;
+  const title = el.value.trim();
+  if (!title) return;
+  const btn = $("#decAdd");
+  if (btn) btn.disabled = true;
+  el.value = "";
+  try {
+    await push(ref(db, "decisions"), {
+      room: currentRoom,
+      title,
+      detail: "",
+      owner: "서준",
+      done: false,
+      createdAt: Date.now(),
+      doneAt: null
+    });
+  } catch (e) {
+    el.value = title;
+    if (btn) btn.disabled = false;
+    toast("안건을 올리지 못했어요. 연결을 확인해 주세요.");
+  }
 }
 function memberCardHTML(key) {
   const t = M[key];
@@ -1103,66 +1381,222 @@ function memberCardHTML(key) {
         <span class="nm"><b id="mcardName">${esc(t.name)}</b>${t.badge ? `<span class="badge">${esc(t.badge)}</span>` : ""}</span>
         <span class="team">${teamTitle(t.team)}${sess}</span>
       </div>
-      <button class="mcard-x" type="button" id="mcardX" aria-label="닫기">×</button>
     </div>
     <p class="mcard-state" data-state="${state}"><i class="dot" id="mcardDot" style="background:${stateDot(state)}"></i><span id="mcardStateTxt">${STATE_TXT[state]}${g.ts ? " · " + rel(g.ts) : ""}</span></p>
     <div class="mcard-sec">
       <h3>맡은 업무</h3>
       <ul class="mcard-duties" id="mcardDuties">${duties}</ul>
     </div>
-    ${live ? `<div class="mcard-sec"><h3>지금</h3><p class="mcard-live">${esc(live)}</p></div>` : ""}
+    <div class="mcard-sec">
+      <h3>지금 하고 있는 일</h3>
+      <p class="mcard-live${live ? "" : " is-empty"}" id="mcardLive">${live ? esc(live) : "지금 보고된 작업이 없어요."}</p>
+    </div>
     <div class="mcard-act">
       <button type="button" class="primary" id="mcardMention">@${esc(t.name)} 멘션</button>
       <button type="button" id="mcardFilter">${filterKey === key ? "대화 전체 보기" : "대화만 보기"}</button>
     </div>`;
 }
+function emptyMemberHTML() {
+  return `<div class="side-empty"><b>멤버를 눌러 보세요</b><p>위 좌석이나 이 방 멤버를 누르면 맡은 업무와 지금 하는 일이 여기에 떠요.</p></div>`;
+}
+/* 이 방 멤버 — 사이드바가 열리면 왼쪽 좌석이 가려지므로 여기서 바로 골라 볼 수 있게 한다. */
+function roomMemberChipsHTML() {
+  const chips = roomMembers(currentRoom).map((k) => `
+      <button class="mempick" type="button" data-member="${k}" aria-pressed="${k === mcardKey ? "true" : "false"}" title="${esc(M[k].name)} 맡은 업무 보기">
+        <span class="av" aria-hidden="true">${ART[k]}</span><b>${esc(M[k].name)}</b>
+      </button>`).join("");
+  return `<div class="side-block"><h3>이 방 멤버</h3><div class="side-mempick">${chips}</div></div>`;
+}
+function memberSectionHTML() {
+  return roomMemberChipsHTML() + (mcardKey ? memberCardHTML(mcardKey) : emptyMemberHTML());
+}
+function renderPanel() {
+  const key = mcardKey;
+  mcardInner.style.setProperty("--c", key && M[key] ? M[key].color : "#b8a4e3");
+  mcardInner.innerHTML = `
+    <div class="side-head">
+      <span class="side-ttl">채팅방</span>
+      <span class="side-now" id="sideNow">${esc((ROOM_MAP[currentRoom] || ROOM_MAP.main).name)}</span>
+      <button class="side-x" type="button" id="sideX" aria-label="사이드바 닫기">×</button>
+    </div>
+    <div class="roomlist" id="roomList" role="group" aria-label="채팅방 목록">${roomListHTML()}</div>
+    ${decisionsSectionHTML()}
+    <div class="side-sep"></div>
+    <div class="side-member" id="sideMember">${memberSectionHTML()}</div>`;
+  mcardEl.hidden = false;
+  mcardEl.classList.add("open");
+  panelOpen = true;
+  const chip = $("#roomChip");
+  if (chip) chip.setAttribute("aria-expanded", "true");
+}
 function syncMemberState() {
-  if (!mcardKey) return;
+  if (!panelOpen || !mcardKey) return;
   const t = M[mcardKey];
   const g = statusOf(t, lastStatusVal || {});
   const txt = $("#mcardStateTxt"), dot = $("#mcardDot"), box = mcardInner.querySelector(".mcard-state");
   if (txt) txt.textContent = STATE_TXT[g.state] + (g.ts ? " · " + rel(g.ts) : "");
   if (dot) dot.style.background = stateDot(g.state);
   if (box) box.dataset.state = g.state;
-}
-function bindMemberCard() {
-  const x = $("#mcardX");
-  if (x) x.addEventListener("click", closeMember);
-  const m = $("#mcardMention");
-  if (m) m.addEventListener("click", () => {
-    const t = M[mcardKey];
-    closeMember();
-    if (t) insertMention(t.name);
-  });
-  const f = $("#mcardFilter");
-  if (f) f.addEventListener("click", () => {
-    const key = mcardKey;
-    closeMember();
-    toggleFilter(filterKey === key ? null : key);
-  });
+  const liveEl = $("#mcardLive");
+  if (liveEl) {
+    const live = ((g.node && g.node.task) || "").toString().trim();
+    liveEl.textContent = live || "지금 보고된 작업이 없어요.";
+    liveEl.classList.toggle("is-empty", !live);
+  }
 }
 function openMember(key) {
   if (!M[key]) return;
   mcardKey = key;
-  mcardReturnFocus = document.querySelector('.seat[data-key="' + key + '"]');
+  mcardReturnFocus = document.querySelector('.seat[data-key="' + key + '"]') || mcardReturnFocus;
   mcardInner.style.setProperty("--c", M[key].color);
-  mcardInner.innerHTML = memberCardHTML(key);
-  bindMemberCard();
-  mcardEl.hidden = false;
-  const x = $("#mcardX");
+  if (panelOpen) {
+    const box = $("#sideMember");
+    if (box) box.innerHTML = memberSectionHTML();
+    else renderPanel();
+    ensureMemberVisible();
+    return;
+  }
+  renderPanel();
+  const x = $("#sideX");
+  if (x) x.focus({ preventScroll: true });
+  ensureMemberVisible();
+}
+/* 멤버 상세가 사이드바 아래로 잘렸으면 패널 안에서만 살짝 올려 보여 준다(페이지 스크롤은 그대로). */
+function ensureMemberVisible() {
+  const box = $("#sideMember");
+  if (!box || !panelOpen) return;
+  const pr = mcardInner.getBoundingClientRect(), br = box.getBoundingClientRect();
+  if (br.bottom > pr.bottom - 10) {
+    mcardInner.scrollTop = Math.max(0, mcardInner.scrollTop + (br.bottom - pr.bottom) + 12);
+  }
+}
+function openRooms() {
+  if (panelOpen) { closeMember(); return; }
+  mcardKey = null;
+  renderPanel();
+  const x = $("#sideX");
   if (x) x.focus({ preventScroll: true });
 }
 function closeMember() {
-  if (!mcardKey) return;
+  if (!panelOpen) return;
+  panelOpen = false;
   mcardKey = null;
   mcardEl.hidden = true;
+  mcardEl.classList.remove("open");
   mcardInner.textContent = "";
+  const chip = $("#roomChip");
+  if (chip) chip.setAttribute("aria-expanded", "false");
   const back = mcardReturnFocus;
   mcardReturnFocus = null;
   if (back && back.isConnected) back.focus({ preventScroll: true });
 }
+/* 방을 고르면 그 방 대화만 보여 주고, 다음 전송은 그 방(room)으로 저장된다. */
+function selectRoom(key) {
+  if (!ROOM_MAP[key]) return;
+  const changed = key !== currentRoom;
+  currentRoom = key;
+  try { localStorage.setItem(ROOM_STORE, key); } catch (e) {}
+  if (filterKey && !roomMembers(key).includes(filterKey)) toggleFilter(null, true);
+  paintRoomUI();
+  /* 보던 멤버가 이 방 소속이 아니면 상세를 비우고, 어느 경우든 '이 방 멤버' 줄을 이 방에 맞춰 다시 그린다. */
+  if (mcardKey && !roomMembers(key).includes(mcardKey)) mcardKey = null;
+  if (panelOpen) {
+    const box = $("#sideMember");
+    if (box) box.innerHTML = memberSectionHTML();
+    mcardInner.style.setProperty("--c", mcardKey ? M[mcardKey].color : "#b8a4e3");
+  }
+  if (changed) {
+    feedStickOnce = true;   // 방을 바꾸면 그 방의 마지막 대화로 내려간다
+    renderFeed(rawMessages);
+  }
+}
+/* 하단 멘션 칩: 그 방 멤버를 앞세우고 테두리로 강조한다(다른 멤버는 흐리게 남긴다). */
+function applyRoomChips() {
+  const inRoom = new Set(roomMembers(currentRoom));
+  const chips = [...chipsEl.querySelectorAll(".chip")];
+  if (!chips.length) return;
+  const order = [];
+  const all = chips.find((c) => c.dataset.name === "전체");
+  if (all) order.push(all);
+  roomMembers(currentRoom).forEach((k) => {
+    const c = chips.find((x) => NAME_TO_KEY[x.dataset.name] === k);
+    if (c) order.push(c);
+  });
+  chips.forEach((c) => { if (!order.includes(c)) order.push(c); });
+  chips.forEach((c) => {
+    const k = NAME_TO_KEY[c.dataset.name];
+    const inside = !!(k && inRoom.has(k));
+    c.classList.toggle("inroom", inside && currentRoom !== "main");
+    c.classList.toggle("dim", !!k && !inside);
+  });
+  order.forEach((c) => chipsEl.append(c));
+}
+function paintRoomUI() {
+  const r = ROOM_MAP[currentRoom] || ROOM_MAP.main;
+  const txt = $("#roomChipTxt"), ic = $("#roomChipIcon"), now = $("#sideNow");
+  if (txt) txt.textContent = r.name;
+  if (ic) ic.textContent = r.icon;
+  if (now) now.textContent = r.name;
+  document.querySelectorAll("#roomList .roomitem").forEach((b) => {
+    b.setAttribute("aria-pressed", b.dataset.room === currentRoom ? "true" : "false");
+  });
+  applyRoomChips();
+  if (chipsEl) chipsEl.scrollLeft = 0;
+  if (inputEl) inputEl.placeholder = currentRoom === "main" ? "태그 없으면 전체에게 갑니다" : r.name + " · 태그 없으면 전체에게";
+  updateRoomCounts();
+  refreshDecisions();
+}
+
+mcardInner.addEventListener("click", (e) => {
+  /* 사이드바 안에서 누른 것은 바깥 클릭으로 치지 않는다(누른 버튼이 다시 그려져도 닫히지 않게). */
+  e.stopPropagation();
+  const t = e.target;
+  if (!t || !t.closest) return;
+  const rm = t.closest(".roomitem");
+  if (rm) { selectRoom(rm.dataset.room); return; }
+  const mp = t.closest(".mempick");
+  if (mp) { openMember(mp.dataset.member); return; }
+  if (t.closest("#decAdd")) { addDecision(); return; }
+  if (t.closest("#sideX")) { closeMember(); return; }
+  if (t.closest("#mcardMention")) {
+    const m = mcardKey ? M[mcardKey] : null;
+    closeMember();
+    if (m) insertMention(m.name);
+    return;
+  }
+  if (t.closest("#mcardFilter")) {
+    const on = mcardKey && filterKey === mcardKey;
+    const key = mcardKey;
+    closeMember();
+    toggleFilter(on ? null : key);
+  }
+});
 mcardEl.addEventListener("click", (e) => { if (e.target === mcardEl) closeMember(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && mcardKey) closeMember(); });
+mcardInner.addEventListener("change", (e) => {
+  const c = e.target.closest && e.target.closest(".dec-check");
+  if (c) toggleDecision(c.dataset.id, c.checked);
+});
+mcardInner.addEventListener("submit", (e) => {
+  if (e.target && e.target.id === "decForm") { e.preventDefault(); addDecision(); }
+});
+mcardInner.addEventListener("input", (e) => {
+  const t = e.target;
+  if (t && t.id === "decInput") {
+    const b = $("#decAdd");
+    if (b) b.disabled = !t.value.trim();
+  }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panelOpen) closeMember(); });
+/* 데스크톱은 바탕이 비치는 팝오버형이라 바깥을 누르면 닫고, 좌석을 누르면 사이드바는 열린 채
+   다른 멤버로 갈아 끼운다. */
+document.addEventListener("click", (e) => {
+  if (!panelOpen) return;
+  if (!window.matchMedia("(min-width:901px)").matches) return;
+  const t = e.target;
+  if (!t || !t.closest) return;
+  if (t.closest("#mcard") || t.closest(".seat") || t.closest("#roomChip")) return;
+  closeMember();
+});
 
 function tsNum(v) {
   if (typeof v === "number" && isFinite(v)) return v;
@@ -1173,16 +1607,22 @@ function nodeTs(n, tsField) {
   if (!n || typeof n !== "object") return 0;
   return tsNum(n[tsField]) || tsNum(n.updatedAt) || tsNum(n.updated_at) || tsNum(n.ts) || 0;
 }
+/* RTDB 옛 값이 객체가 아니고 문자열("online")로 남아 있어도 상태를 읽을 수 있게 정규화한다. */
+function asStatusNode(raw) {
+  if (!raw) return {};
+  if (typeof raw === "string") return { state: raw };
+  return typeof raw === "object" ? raw : {};
+}
 /* 표준 키가 있으면 구 키(별칭)와 섞지 않고 표준 키만 본다(중복 키가 화면을 덮어쓰지 않게). */
 function pickNode(src, keys, tsField) {
   if (!src || typeof src !== "object") return {};
-  const list = [].concat(keys).filter((k) => src[k] && typeof src[k] === "object");
+  const list = [].concat(keys).filter((k) => src[k]);
   if (!list.length) return {};
-  const canon = src[list[0]];
-  if (canon && typeof canon === "object" && Object.keys(canon).length) return canon;
+  const canon = asStatusNode(src[list[0]]);
+  if (Object.keys(canon).length) return canon;
   let best = null, bestTs = -1;
   list.forEach((k) => {
-    const n = src[k];
+    const n = asStatusNode(src[k]);
     const ts = nodeTs(n, tsField);
     if (best === null || ts > bestTs) { best = n; bestTs = ts; }
   });
@@ -1497,17 +1937,20 @@ function renderFeed(val, opts) {
   }
   arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   msgs = arr.slice(-120);
+  msgIndex = new Map(msgs.map((m) => [m.key, m]));
+  /* 지금 보고 있는 방 대화만 센다(전체는 전부). 방↔피드가 같은 기준을 쓰게 scope 하나로 묶는다. */
+  const scope = currentRoom === "main" ? msgs : msgs.filter((m) => messageRoom(m, msgIndex, 0) === currentRoom);
 
-  const latest = msgs.reduce((mx, m) => Math.max(mx, m.ts || 0), 0);
+  const latest = scope.reduce((mx, m) => Math.max(mx, m.ts || 0), 0);
   const hasNew = latest > maxTs && maxTs > 0;
   if (hasNew && !wasNearBottom && !stick) {
-    unread += msgs.filter((m) => (m.ts || 0) > maxTs).length;
+    unread += scope.filter((m) => (m.ts || 0) > maxTs).length;
     jumpEl.hidden = false;
     paintTitle();
   }
   maxTs = Math.max(maxTs, latest);
 
-  const list = filterKey ? msgs.filter((m) => senderKey(m) === filterKey) : msgs;
+  const list = filterKey ? scope.filter((m) => senderKey(m) === filterKey) : scope;
   const keysNow = list.map((m) => m.key).join(",");
 
   /* 스크롤 마무리: 따라 내려가기 → 저장된 위치 복원 → 읽던 위치 유지 */
@@ -1532,7 +1975,7 @@ function renderFeed(val, opts) {
   // 목록 구조가 그대로면 내용이 바뀐 항목만 제자리에서 갈아 끼운다.
   // (맥모닝이 codex app-server 청크를 같은 메시지의 text에 PATCH로 덮어쓸 때 화면 전체를 다시 그리지 않게)
   // 필터가 바뀌면 빈 화면 문구도 바뀌어야 해서, 필터까지 같을 때만 이 빠른 경로를 탄다.
-  if (keysNow === feedKeys && list.length === feedEls.size && filterKey === feedFilterKey) {
+  if (keysNow === feedKeys && list.length === feedEls.size && filterKey === feedFilterKey && currentRoom === feedRoomKey) {
     let touched = 0;
     list.forEach((m) => {
       const sig = msgSig(m);
@@ -1546,6 +1989,7 @@ function renderFeed(val, opts) {
       touched++;
     });
     feedCnt.textContent = list.length + "건";
+    updateRoomCounts();
     if (touched || restoring) applyScroll();
     return;
   }
@@ -1556,9 +2000,12 @@ function renderFeed(val, opts) {
   if (!list.length) {
     const e = document.createElement("div");
     e.className = "f-empty";
+    const roomName = (ROOM_MAP[currentRoom] || ROOM_MAP.main).name;
     e.innerHTML = filterKey
       ? "<div><b>아직 기록이 없어요</b>" + (M[filterKey] ? M[filterKey].name : "이 사람") + "의 활동이 올라오면 여기에 보여요.</div>"
-      : "<div><b>아직 기록이 없어요</b>아래에 @로 불러 보거나 하고 싶은 말을 적어 주세요.</div>";
+      : currentRoom !== "main"
+        ? "<div><b>" + roomName + "에는 아직 대화가 없어요</b>여기서 보내면 이 방으로 기록되고, 이 방 대화만 모아 보여요.</div>"
+        : "<div><b>아직 기록이 없어요</b>아래에 @로 불러 보거나 하고 싶은 말을 적어 주세요.</div>";
     feedEl.append(e);
   } else {
     let lastDay = "";
@@ -1579,7 +2026,9 @@ function renderFeed(val, opts) {
   }
   feedKeys = keysNow;
   feedFilterKey = filterKey;
+  feedRoomKey = currentRoom;
   feedCnt.textContent = list.length + "건";
+  updateRoomCounts();
   applyScroll();
 }
 
@@ -1587,7 +2036,7 @@ function paintTitle() {
   document.title = (unread ? "(" + unread + ") " : "") + "피클 합동 비서실";
 }
 
-function toggleFilter(key) {
+function toggleFilter(key, silent) {
   filterKey = key;
   document.querySelectorAll(".seat").forEach((s) => {
     s.setAttribute("aria-pressed", s.dataset.key === key ? "true" : "false");
@@ -1598,7 +2047,7 @@ function toggleFilter(key) {
   } else {
     filtEl.hidden = true;
   }
-  renderFeed(rawMessages, { keep: true });
+  if (!silent) renderFeed(rawMessages, { keep: true });
 }
 filtClear.addEventListener("click", () => toggleFilter(null));
 
@@ -1745,6 +2194,9 @@ chipsEl.addEventListener("click", (e) => {
   if (!c) return;
   insertMention(c.dataset.name);
 });
+/* 채팅방 고르기: 피드 머리의 방 칩을 누르면 왼쪽 사이드바(방 목록)가 열린다. */
+const roomChipEl = $("#roomChip");
+if (roomChipEl) roomChipEl.addEventListener("click", openRooms);
 inputEl.addEventListener("input", () => { autoGrow(); updateSendState(); });
 inputEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
@@ -1775,6 +2227,7 @@ formEl.addEventListener("submit", async (e) => {
       senderType: "user",
       text,
       mentions,
+      room: currentRoom,
       status: "pending",
       ts: now
     };
@@ -2353,6 +2806,7 @@ function startListeners() {
   detach.push(onValue(ref(db, "status"), (s) => renderStatus(s.val()), () => toast("상태를 읽지 못했어요.")));
   detach.push(onValue(query(ref(db, "messages"), limitToLast(150)), (s) => renderFeed(s.val()), () => toast("활동 기록을 읽지 못했어요.")));
   detach.push(onValue(ref(db, "usage"), (s) => renderUsage(s.val()), () => toast("사용량을 읽지 못했어요.")));
+  detach.push(onValue(ref(db, "decisions"), (s) => { decisions = s.val() || {}; refreshDecisions(); }, () => console.warn("[office] /decisions 읽기 실패 — Firebase 규칙 확인 필요")));
   detach.push(onValue(ref(db, ".info/connected"), (s) => setLive(!!s.val())));
 }
 function stopListeners() {
@@ -2365,19 +2819,27 @@ function enter() {
   setScreen("app");
   let saved = "office";
   try { saved = localStorage.getItem("pickle-office-tab") || "office"; } catch (e) {}
+  /* 마지막에 보던 채팅방을 그대로 연다 */
+  let savedRoom = "main";
+  try { savedRoom = localStorage.getItem(ROOM_STORE) || "main"; } catch (e) {}
+  currentRoom = ROOM_MAP[savedRoom] ? savedRoom : "main";
   showTab(saved === "usage" ? "usage" : "office");
+  paintRoomUI();
   startListeners();
   /* 첫 렌더는 renderFeed가 저장된 자리(바닥/offset)로 돌려 놓는다 */
 }
 function leave() {
   stopListeners();
+  closeMember();
   msgs = [];
   rawMessages = null;
+  decisions = {};
   feedEl.textContent = "";
   feedEls.clear();
   feedSigs.clear();
   feedKeys = "";
   feedFilterKey = null;
+  feedRoomKey = null;
   feedCnt.textContent = "0건";
   maxTs = 0;
   feedPosRestored = false;
@@ -2551,11 +3013,41 @@ window.__office = {
     }));
   },
   get filter() { return filterKey; },
+  /* 채팅방 검수: 지금 방·방 목록(이름·멤버·건수)·사이드바 상태 */
+  get room() { return currentRoom; },
+  get rooms() {
+    const c = roomCounts();
+    return ROOMS.map((r) => ({ key: r.key, name: r.name, members: r.members, count: c[r.key] || 0 }));
+  },
+  selectRoom(key) { selectRoom(key); return this.room; },
+  /* 결정 체크리스트 검수 */
+  get decisions() { return decisionList().map((d) => ({ id: d.id, room: d.room, title: d.title, owner: d.owner, done: !!d.done })); },
+  get roomBadges() { return Object.fromEntries(ROOMS.map((r) => [r.name, decisionOpenCount(r.key)])); },
+  previewDecisions(v) {
+    decisions = v || {};
+    refreshDecisions();
+    return { open: decisionOpenCount(), badges: this.roomBadges, list: this.decisions };
+  },
+  openRooms() { openRooms(); return this.panel; },
+  get panel() {
+    return {
+      open: panelOpen, room: currentRoom, member: mcardKey,
+      rooms: document.querySelectorAll("#roomList .roomitem").length,
+      chip: ($("#roomChipTxt") || {}).textContent || "",
+      placeholder: inputEl ? inputEl.placeholder : "",
+      feedItems: [...document.querySelectorAll(".f-item")].length
+    };
+  },
+  /* 검수용: 메시지 데이터를 넣어 방 필터·빈 화면 모양만 확인한다(통신 없이 화면 표시만 바뀐다). */
+  previewMessages(v) {
+    renderFeed(v || {});
+    return { room: currentRoom, feed: this.feed, keys: [...feedEls.keys()] };
+  },
   /* 멤버 카드 검수: 좌석을 눌렀을 때 뜬 내용(맡은 업무·상태)을 그대로 돌려준다. */
   get memberCard() {
     if (!mcardKey) return null;
     return {
-      key: mcardKey, name: M[mcardKey].name, open: !mcardEl.hidden,
+      key: mcardKey, name: M[mcardKey].name, open: panelOpen && !mcardEl.hidden,
       duties: [...mcardInner.querySelectorAll("#mcardDuties li")].map((li) => li.textContent),
       state: (mcardInner.querySelector("#mcardStateTxt") || {}).textContent || "",
       live: (mcardInner.querySelector(".mcard-live") || {}).textContent || ""
@@ -2570,6 +3062,6 @@ const imgModalEl = $("#imgModal");
 if (imgModalEl) imgModalEl.addEventListener("click", () => { imgModalEl.hidden = true; });
 </script>
 <div class="img-modal" id="imgModal" hidden><img id="imgModalImg" alt="확대 이미지"></div>
-<div class="mcard-wrap" id="mcard" hidden><div class="mcard" id="mcardInner" role="dialog" aria-modal="true" aria-label="멤버 맡은 업무"></div></div>
+<div class="mcard-wrap" id="mcard" hidden><div class="mcard" id="mcardInner" role="dialog" aria-label="채팅방과 멤버"></div></div>
 </body>
 </html>
