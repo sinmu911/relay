@@ -41,7 +41,10 @@ button{font:inherit;color:inherit}
 ::-webkit-scrollbar-thumb:hover{background:#d3c9b9;border:3px solid transparent;background-clip:content-box}
 
 /* ---------- boot ---------- */
-#boot{position:fixed;inset:0;display:grid;place-items:center;gap:10px;z-index:20;background:var(--bg)}
+#boot{position:fixed;inset:0;display:grid;place-items:center;gap:10px;z-index:20;background:var(--bg);
+  transition:opacity .22s ease-out}
+/* 첫 화면이 제자리를 잡은 뒤에 문을 연다 — 빈 화면이 먼저 보였다가 대화가 툭 튀어나오던 것을 없앤다 */
+#boot.off{opacity:0;pointer-events:none}
 #boot .b-wrap{display:grid;justify-items:center;gap:14px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid #e6dfd2;border-top-color:#b9a06a;animation:spin .9s linear infinite}
 #boot p{margin:0;font-size:12.5px;color:var(--muted)}
@@ -484,8 +487,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .filt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .filt button{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:13px;line-height:1;padding:0 3px}
 
+/* scroll-behavior 는 auto 다. smooth 로 두면 새 응답이 한 줄씩 흘러 들어올 때마다
+   바닥 고정이 애니메이션으로 다시 시작돼 대화창이 계속 미끄러져 내려간다(사용자가 겪은 '내려가느라 바쁜' 현상).
+   스크롤을 옮기는 코드는 모두 즉시(instant) 옮기고, 사용자가 직접 누른 '원문으로 점프'만 smooth 를 쓴다. */
 .f-list{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;padding:18px 18px 12px;
-  display:flex;flex-direction:column;gap:14px;background:var(--sunk);overscroll-behavior:contain;scroll-behavior:smooth}
+  display:flex;flex-direction:column;gap:14px;background:var(--sunk);overscroll-behavior:contain;
+  scroll-behavior:auto;overflow-anchor:none}
+/* 첫 자리를 잡기 전에는 그리지 않는다 — 새로고침 때 위(0px)에서 시작해 아래로 내려가는 장면을 없앤다 */
+.f-list[data-hydrating="1"]{visibility:hidden}
 .day{align-self:center;font-size:10px;color:var(--muted);background:#fff;border:1px solid var(--line2);
   border-radius:999px;padding:3px 12px;margin:2px 0}
 .f-item{display:flex;gap:9px;align-items:flex-start;max-width:min(700px,88%)}
@@ -506,7 +515,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .f-who .tag.user{display:none}
 /* 클로드·코덱스 한 자리 안의 두 세션(블로그·GPT) 구분용 작은 꼬리표 */
 .f-who .tag.sess{background:var(--coral-l);color:#b9623f;border-color:var(--coral-b)}
-.f-who time{font-variant-numeric:tabular-nums}
+.f-who time{font-variant-numeric:tabular-nums;color:#7f786d}
 .f-who .f-live{font-size:9px;font-weight:800;color:#8a6a1f;background:#fdf6e0;border:1px solid #f0e0b0;
   border-radius:999px;padding:0 6px;line-height:1.6;animation:pulse 1.4s infinite}
 /* 실패 배지 — 완료 메시지와 색으로 구분하고, 누르면 이 방의 실패만 모아 본다 */
@@ -530,6 +539,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   background:#fff;color:var(--ink2);font-size:11px;font-weight:700;border-radius:999px;padding:6px 13px;cursor:pointer;
   box-shadow:0 6px 16px rgba(66,54,40,.12);z-index:3}
 .jump:hover{background:var(--sunk)}
+.jump .jn{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;
+  margin-right:6px;border-radius:999px;background:var(--dark);color:#fff;font-size:9.5px;font-weight:800;
+  font-variant-numeric:tabular-nums;vertical-align:1px}
+.jump .ja{margin-left:5px;opacity:.65}
 
 /* ---------- 지금 작업 중(라이브 바) ---------- */
 /* /status에 working이 하나라도 있고 그 갱신이 15분 안이면 피드 머리 아래에 한 줄로 뜬다. 없으면 자리를 차지하지 않는다. */
@@ -708,6 +721,28 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 @media (max-width:1100px){
   .ugrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* 넓은 화면: 좌석판은 왼쪽 기둥, 대화창은 오른쪽 전체 높이.
+   1440x900 에서 대화창이 304px(화면의 1/3)만 쓰던 것을 600px 이상으로 되돌린다(HIG: 주 화면이 화면의 절반 이상). */
+@media (min-width:1100px){
+  .panel-office{display:grid;grid-template-columns:minmax(300px,334px) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);column-gap:12px;row-gap:12px;height:100%}
+  .panel-office>.unread-bar{grid-column:1;grid-row:1}
+  .panel-office>#officePanel{grid-column:1;grid-row:2;overflow-y:auto;min-height:0}
+  /* 기둥 폭에서는 팀 블록을 세로로 쌓아 12명 이름이 잘리지 않게 한다 */
+  .panel-office>#officePanel .zones{grid-template-columns:minmax(0,1fr)}
+  .panel-office>#officePanel .zone+.zone{border-left:0;border-top:1px solid var(--line2)}
+  /* 기둥에서는 2차 정보(상태 문단·업무 키워드)를 덜어 12명이 스크롤 없이 다 보이게 한다(HIG 정보 위계) */
+  .panel-office>#officePanel .seat{padding:5px 4px 6px;gap:1px}
+  .panel-office>#officePanel .av{width:38px;height:38px}
+  .panel-office>#officePanel .seat .task{display:none}
+  .panel-office>.card.feed{grid-column:2;grid-row:1 / span 2;height:100%}
+  /* 좌석판을 접으면 대화창이 폭 전체를 쓴다 */
+  .panel-office:has(>#officePanel.collapsed){grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+  .panel-office:has(>#officePanel.collapsed)>#officePanel{grid-column:1;grid-row:2}
+  .panel-office:has(>#officePanel.collapsed)>.card.feed{grid-column:1;grid-row:3}
+  /* 기둥이 있어 대화 폭이 좁아진 만큼 말풍선 최대 폭을 조금 넓힌다 */
+  .f-item{max-width:min(760px,88%)}
+}
 /* 낮은 화면(노트북·작은 창): 스트립을 줄여 대화창 자리를 지킨다 */
 @media (max-height:820px) and (min-width:901px){
   .people-head{padding:8px 14px}
@@ -725,7 +760,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .topbar{padding:9px 12px;padding-top:calc(9px + env(safe-area-inset-top))}
   .brand small{display:none}
   .tabs{padding:9px 10px 0}
-  .tab{padding:6px 12px;font-size:12px}
+  .tab{padding:8px 13px;font-size:12px;min-height:40px;display:inline-flex;align-items:center}
   .tabs .tabnote{display:none}
   main{padding:10px;overflow:hidden;display:flex;flex-direction:column}
   .tab-panel{flex:1 1 auto;min-height:0}
@@ -756,7 +791,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .side-top{position:sticky;top:-15px;z-index:5;margin:-15px 0 0;padding:15px 0 0;background:var(--card)}
   .side-head{position:static;top:auto}
   .sidetabs{display:flex;gap:4px;margin:2px 0 4px;padding:0 0 8px;border-bottom:1px solid var(--line2)}
-  .stab{flex:1 1 0;min-width:0;min-height:38px;border:1px solid var(--line);background:#fff;border-radius:11px;
+  .stab{flex:1 1 0;min-width:0;min-height:44px;border:1px solid var(--line);background:#fff;border-radius:11px;
     padding:7px 4px;font-size:12px;font-weight:800;color:var(--muted);cursor:pointer;white-space:nowrap;
     display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:background .16s,color .16s,border-color .16s}
   .stab[aria-pressed="true"]{background:var(--dark);border-color:var(--dark);color:#fff;box-shadow:var(--sh)}
@@ -793,7 +828,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .unread-bar{min-height:0;padding:4px 7px 4px 10px;gap:6px;border-radius:12px}
   .unread-bar[data-n="0"]{display:none}
   .ub-label{font-size:10.5px}
-  .ub-chip{font-size:11px;padding:2px 4px 2px 7px;min-height:28px}
+  .ub-chip{font-size:11px;padding:3px 5px 3px 8px;min-height:32px}
   .ub-chip .ubn{font-size:9.5px;padding:0 5px}
   .ub-all{padding:3px 9px;font-size:10.5px}
 
@@ -815,20 +850,25 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   /* 피드 머리: 방 칩 + 결정 배지 + 건수 */
   .feed-head{padding:8px 10px;gap:6px}
   .feed-head b{font-size:12px}
-  .room-chip{max-width:108px;min-height:34px;padding:4px 9px;font-size:11.5px}
-  .dec-chip{max-width:112px;min-height:34px;padding:4px 8px;font-size:11.5px}
-  .fail-chip{max-width:94px;min-height:34px;padding:4px 8px;font-size:11.5px}
+  .room-chip{max-width:112px;min-height:40px;padding:4px 10px;font-size:11.5px}
+  .dec-chip{max-width:116px;min-height:40px;padding:4px 9px;font-size:11.5px}
+  .fail-chip{max-width:98px;min-height:40px;padding:4px 9px;font-size:11.5px}
   .livebar{padding:4px 12px;font-size:11px}
   .mention-pop{left:8px;right:8px;width:auto;max-height:min(34vh,240px)}
   .f-list{padding:12px 12px 10px;gap:11px}
   .f-item{max-width:94%}
-  .f-txt{font-size:13px;line-height:1.65;padding:9px 12px}
+  .f-txt{font-size:13.5px;line-height:1.66;padding:10px 13px}
+  /* 손가락으로 누르는 보조 버튼도 최소 40px 안팍을 준다 */
+  #send{width:44px;height:44px}
+  #attachBtn{width:44px;height:44px}
+  .f-reply{min-height:32px;padding:0 8px;display:inline-flex;align-items:center;font-size:11px}
+  .people-head .mini{min-height:36px;padding:4px 13px}
   .mn{padding:1px 6px;border-radius:7px}
   .f-who b{font-size:12.5px}
   .chips{gap:7px;padding:9px 12px 2px}
-  .chip{min-height:36px;display:inline-flex;align-items:center;padding:8px 13px;font-size:12px}
+  .chip{min-height:40px;display:inline-flex;align-items:center;padding:9px 14px;font-size:12px}
   .composer{padding:8px 10px calc(11px + env(safe-area-inset-bottom))}
-  .jump{bottom:136px}
+  .jump{bottom:132px;min-height:38px;padding:8px 15px;font-size:11.5px}
 }
 @media (max-width:620px){
   .ugrid{grid-template-columns:minmax(0,1fr)}
@@ -865,7 +905,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .ap-item{position:relative;width:58px;height:58px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--sunk)}
 .ap-item img{width:100%;height:100%;object-fit:cover;display:block}
 .ap-del{position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;border:0;background:rgba(30,24,20,.72);color:#fff;font-size:11px;line-height:1;cursor:pointer;display:grid;place-items:center}
-#attachBtn{flex:0 0 auto;width:40px;height:42px;border-radius:14px;border:1px solid var(--line);background:#fff;
+#attachBtn{flex:0 0 auto;width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:#fff;
   color:var(--ink2);font-size:18px;cursor:pointer;display:grid;place-items:center;transition:background .14s,transform .12s}
 #attachBtn:hover{background:var(--sunk)}
 #attachBtn:active{transform:scale(.95)}
@@ -2883,12 +2923,46 @@ function writeRoomScroll(room, rec) {
   map[room] = rec;
   try { localStorage.setItem(SCROLL_STORE_KEY, JSON.stringify(map)); } catch (e) {}
 }
-/* 애니메이션 없이 바로 옮긴다(CSS scroll-behavior:smooth 를 이 순간만 끈다) */
+/* 애니메이션 없이 바로 옮긴다(CSS scroll-behavior 를 이 순간만 끈다 — 다른 규칙이 smooth 를 넣어도 안전하게) */
 function setFeedScrollTop(top) {
   feedEl.style.scrollBehavior = "auto";
   feedEl.scrollTop = top;
   void feedEl.offsetHeight;
   feedEl.style.scrollBehavior = "";
+}
+/* 바닥 고정은 언제나 즉시. 새 응답이 한 줄씩 흘러 들어올 때마다 애니메이션을 다시 시작하면
+   대화창이 계속 미끄러져 내려간다(새로고침·스트리밍에서 보이던 증상). */
+function stickBottom() {
+  if (!feedEl || !feedEl.clientHeight) return;
+  setFeedScrollTop(feedEl.scrollHeight);
+}
+/* 화면 맨 위에 걸친 메시지를 기준점으로 잡아 둔다. 이미지·배지·창 크기 때문에 위쪽 높이가
+   나중에 바뀌어도, 읽던 메시지가 같은 자리에 남도록 그 차이만큼만 다시 맞춘다. */
+let viewAnchor = null;
+let tabFeedPos = null;   // 사용량 탭으로 갈 때의 대화창 자리(돌아올 때 그 자리로)
+function placeAtAnchor(anc) {
+  if (!anc || !anc.key || !feedEl || !feedEl.clientHeight) return false;
+  const safe = window.CSS && CSS.escape ? CSS.escape(anc.key) : String(anc.key).replace(/"/g, "\\\"");
+  const el = feedEl.querySelector('.f-item[data-msg-key="' + safe + '"]');
+  if (!el) return false;
+  const delta = (el.getBoundingClientRect().top - feedEl.getBoundingClientRect().top) - (anc.offset || 0);
+  setFeedScrollTop(Math.max(0, feedEl.scrollTop + delta));
+  return true;
+}
+function captureViewAnchor() {
+  if (!feedEl || !feedEl.clientHeight || nearBottom()) { viewAnchor = null; return; }
+  const el = feedAnchorItem();
+  if (el && el.dataset.msgKey) {
+    viewAnchor = {
+      key: el.dataset.msgKey,
+      offset: Math.round(el.getBoundingClientRect().top - feedEl.getBoundingClientRect().top)
+    };
+  } else viewAnchor = null;
+}
+function reapplyViewAnchor() {
+  if (!viewAnchor || !feedEl || !feedEl.clientHeight) return;
+  if (feedPosLocked || performance.now() < scrollQuietUntil) return;
+  placeAtAnchor(viewAnchor);
 }
 /* 화면 맨 위에 걸친 메시지 항목 — 새 메시지가 와도 이 항목이 자리를 잡아 준다. */
 function feedAnchorItem() {
@@ -2935,13 +3009,15 @@ function restoreRoomScroll(rec) {
   }
   top = Math.max(0, Math.min(Math.round(top), maxTop));
   if (Math.abs(feedEl.scrollTop - top) > 1) {
-    /* 새로고침 직후엔 애니메이션 없이 바로 그 자리에 놓는다(CSS scroll-behavior:smooth 무시) */
+    /* 새로고침 직후엔 애니메이션 없이 바로 그 자리에 놓는다 */
     setFeedScrollTop(top);
   }
   scrollQuietUntil = Math.max(scrollQuietUntil, performance.now() + 250);
   feedPosLocked = wantTop && !nearBottom();
   feedPinned = !feedPosLocked && nearBottom();
   if (feedPinned) clearUnread();
+  captureViewAnchor();   /* 복원한 자리를 기준점으로 삼아 이후 레이아웃 변화에도 흘러가지 않게 한다 */
+  paintJump();
   syncUnreadFromView();   /* 바닥에 복원됐다면 그 방을 읽음으로, 위쪽이면 안 본 글을 남긴다 */
   return wantTop;
 }
@@ -2957,16 +3033,41 @@ function applyRoomRestore() {
   restoreRoomScroll(restoreTarget.rec);
 }
 function startRoomRestore(rec) {
-  const target = { room: currentRoom, rec, deadline: performance.now() + 1200 };
+  const target = { room: currentRoom, rec, deadline: performance.now() + 1600 };
   restoreTarget = target;
   requestAnimationFrame(() => { if (restoreTarget === target) applyRoomRestore(); });
   setTimeout(() => {
     if (restoreTarget !== target) return;   // 그 사이 새 복원·사용자 스크롤로 바뀌었으면 넘긴다
     restoreTarget = null;
+    captureViewAnchor();
     saveFeedPos(true);   // 레이아웃이 잡힌 뒤의 진짜 자리를 남긴다
   }, 1300);
 }
-function clearUnread() { unread = 0; jumpEl.hidden = true; paintTitle(); }
+/* 첫 화면이 제자리에 놓이기 전에는 피드를 감춰 둔다(data-hydrating).
+   새로고침 때 0px 에서 시작해 아래로 내려가는 장면이 아예 보이지 않는다. */
+let feedHydrated = false;
+let bootHoldTimer = 0;
+function markFeedHydrated() {
+  if (feedHydrated) return;
+  feedHydrated = true;
+  feedEl.removeAttribute("data-hydrating");
+  clearTimeout(bootHoldTimer);
+  bootHoldTimer = 0;
+  if (bootEl && !bootEl.hidden) {
+    bootEl.classList.add("off");
+    setTimeout(() => { if (bootEl.classList.contains("off")) { bootEl.hidden = true; bootEl.classList.remove("off"); } }, 240);
+  }
+}
+function clearUnread() { unread = 0; paintJump(); paintTitle(); }
+/* 바닥으로 내려가는 버튼 — 위를 읽고 있을 때만 뜨고, 새 글이 오면 숫자를 답는다(HIG: 지금 보는 것을 가리지 않는 보조 동작). */
+function paintJump() {
+  if (!jumpEl) return;
+  if (nearBottom()) { jumpEl.hidden = true; return; }
+  jumpEl.hidden = false;
+  jumpEl.innerHTML = (unread ? '<span class="jn">' + unread + '</span>' : '') +
+    '<span>맨 아래로</span><span class="ja" aria-hidden="true">↓</span>';
+  jumpEl.title = unread ? "안 본 글 " + unread + "건 · 눌러서 맨 아래로" : "맨 아래로";
+}
 
 /* ---------- 방별 안 본 글(읽음 표시) ---------- */
 /* 방마다 '여기까지 읽었다'는 시각만 남기고(localStorage pickle_office_read_v1),
@@ -3166,7 +3267,7 @@ function renderFeed(val, opts) {
   const hasNew = latest > maxTs && maxTs > 0;
   if (hasNew && !wasNearBottom && !stick) {
     unread += scope.filter((m) => (m.ts || 0) > maxTs).length;
-    jumpEl.hidden = false;
+    paintJump();
     paintTitle();
   }
   maxTs = Math.max(maxTs, latest);
@@ -3190,6 +3291,7 @@ function renderFeed(val, opts) {
       /* 숨은 탭에서 그린 렌더는 자리를 잡을 수 없으니 복원 예약을 남겨 둔다 */
       if (list.length && feedEl.clientHeight) pendingRestoreRoom = null;
       startRoomRestore(restoreRec);
+      if (feedEl.clientHeight) markFeedHydrated();
       return;   // 저장은 복원이 끝난 뒤(startRoomRestore)에 한다 — 아직 0인 자리를 덮어쓰지 않게
     }
     if (restoreTarget && restoreTarget.room === currentRoom) {
@@ -3198,15 +3300,19 @@ function renderFeed(val, opts) {
       return;
     }
     if (stick) {
-      setFeedScrollTop(feedEl.scrollHeight);
+      stickBottom();
       feedStickOnce = false;
       feedPinned = true;
+      viewAnchor = null;
       clearUnread();
     } else {
       /* 읽던 자리 그대로: 위에 붙은 내용은 그대로이므로 같은 offset을 되돌린다 */
       feedEl.scrollTop = Math.min(prevScrollTop, Math.max(0, feedEl.scrollHeight - feedEl.clientHeight));
       feedPinned = nearBottom();
+      captureViewAnchor();
     }
+    paintJump();
+    markFeedHydrated();
     saveFeedPos();
     syncUnreadFromView();
   };
@@ -3692,10 +3798,10 @@ feedEl.addEventListener("scroll", () => {
     if (feedPinned) {
       feedStickOnce = false;
       if (unread) clearUnread();
-      else jumpEl.hidden = true;
-      markRoomReadIfBottom(true);   /* 바닥으로 내려오면 그 방을 읽음으로 */
-      refreshUnread();
     }
+    captureViewAnchor();
+    paintJump();
+    if (feedPinned) { markRoomReadIfBottom(true); refreshUnread(); }
   }
   /* 스크롤이 멈추길 기다려 그 방의 마지막 자리를 남겨 둔다(새로고침·방 전환 때 그 자리로) */
   clearTimeout(feedPosTimer);
@@ -3710,14 +3816,16 @@ function pinFeedBottom() {
   if (feedPinRaf) return;
   feedPinRaf = requestAnimationFrame(() => {
     feedPinRaf = 0;
-    if (feedPinned) feedEl.scrollTop = feedEl.scrollHeight;
+    if (feedPinned) stickBottom();
   });
 }
-feedEl.addEventListener("load", pinFeedBottom, true);   // 첨부 이미지가 늦게 그려져도
-/* 복원 중이면(레이아웃이 늦게 잡히는 동안) 바닥 고정 대신 복원한 자리를 다시 맞춘다 */
+feedEl.addEventListener("load", (e) => { pinFeedBottom(); afterLayoutChange(); }, true);   // 첨부 이미지가 늦게 그려져도
+/* 복원 중이면(레이아웃이 늦게 잡히는 동안) 바닥 고정 대신 복원한 자리를 다시 맞춘다.
+   위를 읽는 중이면 기준점(맨 위 메시지)이 제자리에 있도록 높이 차이만큼만 따라간다. */
 function afterLayoutChange() {
-  if (restoreTarget) applyRoomRestore();
-  else pinFeedBottom();
+  if (restoreTarget) { applyRoomRestore(); return; }
+  if (feedPinned) { pinFeedBottom(); return; }
+  reapplyViewAnchor();
 }
 if (typeof ResizeObserver === "function") {
   new ResizeObserver(afterLayoutChange).observe(feedEl);
@@ -3728,18 +3836,24 @@ if (typeof MutationObserver === "function") {
   new MutationObserver(afterLayoutChange).observe(feedEl, { childList: true, subtree: true, characterData: true });
 }
 jumpEl.addEventListener("click", () => {
-  setFeedScrollTop(feedEl.scrollHeight);
+  /* 사용자가 직접 누른 동작이므로 여기만 부드럽게 내려간다(움직임이 결과를 확인시켜 준다) */
+  scrollQuietUntil = performance.now() + 700;
   feedPinned = true;
   feedPosLocked = false;
+  viewAnchor = null;
+  try { feedEl.scrollTo({ top: feedEl.scrollHeight, behavior: "smooth" }); }
+  catch (e) { stickBottom(); }
+  setTimeout(() => { if (feedPinned) stickBottom(); }, 650);
   clearUnread();
   markRoomReadIfBottom(true);
   refreshUnread();
-  saveFeedPos();
+  saveFeedPos(true);
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { saveFeedPos(); return; }
   /* 돌아왔을 때도 바닥에 붙어 있던 경우에만 안 읽음 표시를 지운다 */
-  if (feedPinned) { feedEl.scrollTop = feedEl.scrollHeight; clearUnread(); markRoomReadIfBottom(true); refreshUnread(); }
+  if (feedPinned) { stickBottom(); clearUnread(); markRoomReadIfBottom(true); refreshUnread(); }
+  else reapplyViewAnchor();
 });
 /* 새로고침·닫기 직전에도 그 방의 마지막 자리를 남긴다 */
 function flushFeedPos() { clearTimeout(feedPosTimer); saveFeedPos(); }
@@ -4212,6 +4326,17 @@ function renderUsage(val) {
 const tabBtns = [...document.querySelectorAll(".tab")];
 const panels = { office: $("#panel-office"), usage: $("#panel-usage") };
 function showTab(name, save) {
+  const leavingOffice = activeTab === "office" && name !== "office";
+  if (leavingOffice && feedEl.clientHeight) {
+    /* 사용량 탭으로 가면 이 패널이 display:none 이 되어 스크롤 위치가 0 으로 날아간다.
+       돌아올 때 그 자리로 정확히 놓을 수 있게 먼저 적어 둔다. */
+    captureViewAnchor();
+    tabFeedPos = {
+      atBottom: feedPinned || nearBottom(),
+      top: Math.round(feedEl.scrollTop),
+      anchor: viewAnchor ? { key: viewAnchor.key, offset: viewAnchor.offset } : null
+    };
+  }
   activeTab = name;
   tabBtns.forEach((b) => {
     const on = b.dataset.tab === name;
@@ -4227,7 +4352,22 @@ function showTab(name, save) {
       /* 숨은 탭에서 첫 렌더가 돌아 자리를 못 잡았을 때 — 이제 저장된 자리로 되돌린다 */
       pendingRestoreRoom = null;
       startRoomRestore(readRoomScroll(currentRoom));
-    } else if (feedPinned) { feedEl.scrollTop = feedEl.scrollHeight; clearUnread(); markRoomReadIfBottom(true); refreshUnread(); }
+    } else if (tabFeedPos) {
+      const p = tabFeedPos;
+      tabFeedPos = null;
+      if (p.atBottom) {
+        feedPinned = true; feedPosLocked = false; viewAnchor = null;
+        stickBottom(); clearUnread(); markRoomReadIfBottom(true); refreshUnread();
+      } else if (p.anchor ? placeAtAnchor(p.anchor) : false) {
+        feedPinned = nearBottom(); feedPosLocked = false; captureViewAnchor();
+      } else {
+        setFeedScrollTop(p.top);
+        feedPinned = nearBottom(); feedPosLocked = false; captureViewAnchor();
+      }
+      paintJump();
+    } else if (feedPinned) { stickBottom(); clearUnread(); markRoomReadIfBottom(true); refreshUnread(); }
+    else reapplyViewAnchor();
+    if (feedEl.querySelector(".f-item")) markFeedHydrated();
   }
   if (name === "usage" && lastUsageVal) fillUsage();
   if (save) { try { localStorage.setItem("pickle-office-tab", name); } catch (e) {} }
@@ -4270,6 +4410,13 @@ function stopListeners() {
 function enter() {
   booting = false;
   setScreen("app");
+  /* 첫 화면이 제자리를 잡을 때까지 스피너를 덮어 둔다 — 로그인 직후 빈 대화창·빈 좌석판이
+     한 박자 보였다가 데이터가 툭 들어오던 깜박임을 없앤다. 2.6초 안에 못 그리면 그냥 열어 준다. */
+  feedHydrated = false;
+  feedEl.setAttribute("data-hydrating", "1");
+  if (bootEl) { bootEl.hidden = false; bootEl.classList.remove("off"); }
+  clearTimeout(bootHoldTimer);
+  bootHoldTimer = setTimeout(() => markFeedHydrated(), 2600);
   let saved = "office";
   try { saved = localStorage.getItem("pickle-office-tab") || "office"; } catch (e) {}
   /* 마지막에 보던 채팅방을 그대로 연다 */
@@ -4281,6 +4428,7 @@ function enter() {
   restoreTarget = null;
   feedStickOnce = false;
   feedPosLocked = false;
+  viewAnchor = null;
   showTab(saved === "usage" ? "usage" : "office");
   paintRoomUI();
   startListeners();
@@ -4308,6 +4456,11 @@ function leave() {
   feedStickOnce = false;
   feedPinned = true;
   feedPosLocked = false;
+  viewAnchor = null;
+  tabFeedPos = null;
+  feedHydrated = false;
+  clearTimeout(bootHoldTimer);
+  bootHoldTimer = 0;
   unread = 0;
   paintTitle();
   toggleFilter(null);
@@ -4495,6 +4648,8 @@ window.__office = {
       gap: Math.round(feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight),
       pinned: feedPinned, locked: feedPosLocked, pending: pendingRestoreRoom,
       topKey: (feedAnchorItem() || { dataset: {} }).dataset.msgKey || null,
+      hydrated: feedHydrated, anchor: viewAnchor ? Object.assign({}, viewAnchor) : null,
+      jump: { hidden: jumpEl.hidden, text: jumpEl.textContent },
       saved: map[currentRoom] || null,
       rooms: Object.keys(map)
     };
