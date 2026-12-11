@@ -1505,6 +1505,7 @@ daily_checkin_flow() {
 }
 
 is_blind_rewards_screen() {
+  [ "${UI_OK:-0}" = "1" ] && return 1
   case "${UI_RAW:-}" in
     *"$PKG"*)
       case "$UI_RAW" in
@@ -1595,7 +1596,7 @@ PY
 
 reward_blind_flow() {
   local scan="" ban="-1" btns="" _i=0 ad_y="" rew_y="" res_y=""
-  while [ "$_i" -lt 10 ]; do
+  while [ "$_i" -lt 3 ]; do
     scan=$(screencap_scan_rewards) || scan="$scan"
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
     btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([0-9,]*\).*/\1/p')
@@ -1607,7 +1608,7 @@ reward_blind_flow() {
   if [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; then
     case "$scan" in ERR=*) : ;; *)
       _i=0
-      while [ "$_i" -lt 6 ]; do
+      while [ "$_i" -lt 2 ]; do
         scroll_content_down; sleep 1
         scan=$(screencap_scan_rewards) || scan="$scan"
         ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
