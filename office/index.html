@@ -274,6 +274,42 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .roomitem[aria-pressed="true"] .rc{background:#fff;color:var(--ink2);border-color:#e6d8b6}
 .roomitem .rdec{font-size:9.5px;font-weight:800;color:#8a5c0c;background:#fbeec4;border:1px solid #f0dfa3;
   border-radius:999px;padding:0 6px;line-height:1.7;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* 안 본 글 배지 — 결정(노랑)·건수(회색)와 구분되게 붉은 점으로 */
+.roomitem .runread{flex:0 0 auto;font-size:9.5px;font-weight:800;line-height:1.7;color:#fff;background:#c4583f;
+  border:1px solid #b34b33;border-radius:999px;padding:0 6px;min-width:16px;text-align:center;
+  font-variant-numeric:tabular-nums}
+.roomitem[aria-pressed="true"] .runread{background:#a83f28;border-color:#983820}
+
+/* ---------- 안 본 글 요약(좌석판 위 · 열매달 위쪽) ---------- */
+.unread-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:38px;overflow:hidden;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);padding:6px 10px 6px 13px}
+.ub-label{flex:0 0 auto;font-size:11px;font-weight:800;letter-spacing:.02em;color:var(--muted);white-space:nowrap}
+.unread-bar[data-n="0"] .ub-label{color:#a9a29a}
+.ub-chips{display:flex;align-items:center;gap:5px;min-width:0;flex:1 1 auto;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+.ub-chips::-webkit-scrollbar{display:none}
+.ub-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;
+  border-radius:999px;padding:3px 4px 3px 8px;font-size:11.5px;font-weight:800;color:var(--ink2);cursor:pointer;
+  white-space:nowrap;transition:background .16s,border-color .16s,transform .12s}
+.ub-chip:hover{background:var(--sunk);border-color:#e3d8c2}
+.ub-chip:active{transform:scale(.97)}
+.ub-chip .ubi{font-size:11px;line-height:1}
+.ub-chip .ubn{flex:0 0 auto;font-size:10px;font-weight:800;line-height:1.7;border-radius:999px;padding:0 6px;
+  min-width:17px;text-align:center;font-variant-numeric:tabular-nums;background:#f1ece2;color:#6c604a}
+.ub-chip[data-room="main"]{border-color:#ded7cb}
+.ub-chip[data-room="main"] .ubn{background:var(--dark);color:#fff}
+.ub-chip[data-room="leaders"] .ubn{background:var(--butter);border:1px solid var(--butter-b);color:#6b4c00}
+.ub-chip[data-room="ai"] .ubn{background:var(--mint-l);border:1px solid var(--mint-b);color:#1f7a62}
+.ub-chip[data-room="pickle"] .ubn{background:var(--lilac-l);border:1px solid var(--lilac-b);color:#6a53a8}
+.ub-chip[data-room="muse"] .ubn{background:var(--muse-l);border:1px solid var(--muse-b);color:#8a3a68}
+.ub-chip[data-room="keyring"] .ubn{background:var(--keyring-l);border:1px solid var(--keyring-b);color:#9c2b2b}
+.ub-empty{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#9aa295;white-space:nowrap}
+.ub-all{margin-left:auto;flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--ink2);
+  border-radius:999px;padding:4px 11px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;transition:background .16s}
+.ub-all:hover{background:var(--sunk)}
+.ub-all[disabled]{opacity:.42;cursor:default}
+.stab .stabn.un{color:#8f2a22;background:#fdeceb;border-color:#f6cfcb}
+.stab[aria-pressed="true"] .stabn.un{background:#f7d9d4;border-color:#efc4bd;color:#7d251d}
 
 /* ---------- 결정할 것(체크리스트) ---------- */
 .dec-block{margin:12px 0 0}
@@ -574,6 +610,15 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .roomitem .rtail{grid-area:tail;gap:3px}
   .roomitem .rc{font-size:9px;padding:0 5px;line-height:1.7}
   .roomitem .rdec{font-size:9px;padding:0 5px;line-height:1.7}
+  .roomitem .runread{font-size:9px;padding:0 5px;line-height:1.7;min-width:15px}
+
+  /* 안 본 글 요약 바: 모바일은 한 줄로 낮게, 안 본 글이 없으면 자리를 비운다 */
+  .unread-bar{min-height:0;padding:4px 7px 4px 10px;gap:6px;border-radius:12px}
+  .unread-bar[data-n="0"]{display:none}
+  .ub-label{font-size:10.5px}
+  .ub-chip{font-size:11px;padding:2px 4px 2px 7px;min-height:28px}
+  .ub-chip .ubn{font-size:9.5px;padding:0 5px}
+  .ub-all{padding:3px 9px;font-size:10.5px}
 
   /* 12인 스트립은 한 줄 컴팩트(얼굴·이름·점만) — 대화창 높이를 지킨다 */
   .people-head{padding:7px 10px;gap:6px}
@@ -696,6 +741,12 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 
   <main>
     <section class="tab-panel panel-office" id="panel-office" role="tabpanel" aria-labelledby="tab-office">
+      <!-- 열매달(좌석판) 위쪽 안 본 글 요약 — 방마다 몇 건 안 봤는지, 누르면 그 방으로 -->
+      <div class="unread-bar" id="unreadBar" data-n="0" role="group" aria-label="방별 안 본 글">
+        <span class="ub-label">안 본 글</span>
+        <div class="ub-chips" id="unreadChips"><span class="ub-empty">✓ 모두 읽음</span></div>
+        <button class="ub-all" id="unreadAll" type="button" title="모든 방을 읽음으로 표시" disabled>모두 읽음</button>
+      </div>
       <section class="card people" id="officePanel" aria-label="비서실 현황">
         <div class="people-head">
           <span class="t">함께 있는 12명</span>
@@ -1341,14 +1392,16 @@ function updateRoomCounts() {
 }
 function roomListHTML() {
   const counts = roomCounts();
+  const un = unreadCounts();
   return ROOMS.map((r) => {
     const dn = decisionOpenCount(r.key);
     const dec = dn ? `결정 ${dn}` : "";
+    const unread = un[r.key] || 0;
     return `
       <button class="roomitem" type="button" data-room="${r.key}" aria-pressed="${r.key === currentRoom ? "true" : "false"}" title="${esc(r.sub)}">
         <span class="ri" aria-hidden="true">${r.icon}</span>
         <span class="rn"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span>
-        <span class="rtail"><span class="rdec" data-dec="${r.key}"${dn ? "" : " hidden"}>${dec}</span><span class="rc" data-count="${r.key}">${counts[r.key] || 0}</span></span>
+        <span class="rtail"><span class="runread" data-unread="${r.key}"${unread ? "" : " hidden"}>${unread || ""}</span><span class="rdec" data-dec="${r.key}"${dn ? "" : " hidden"}>${dec}</span><span class="rc" data-count="${r.key}">${counts[r.key] || 0}</span></span>
       </button>`;
   }).join("");
 }
@@ -1510,8 +1563,9 @@ function memberSectionHTML() {
 }
 function sideTabsHTML() {
   const n = decisionOpenCount();
+  const un = unreadTotal();
   return `<div class="sidetabs" role="group" aria-label="비서실 시트 보기">
-      <button class="stab" type="button" data-stab="rooms" aria-pressed="${sideTab === "rooms"}">💬 채팅방</button>
+      <button class="stab" type="button" data-stab="rooms" aria-pressed="${sideTab === "rooms"}">💬 채팅방 <span class="stabn un" id="stabRoomUnread"${un ? "" : " hidden"}>${un || ""}</span></button>
       <button class="stab" type="button" data-stab="dec" aria-pressed="${sideTab === "dec"}">☑️ 결정 <span class="stabn" id="stabDecCount"${n ? "" : " hidden"}>${n}</span></button>
       <button class="stab" type="button" data-stab="member" aria-pressed="${sideTab === "member"}">👤 멤버</button>
     </div>`;
@@ -1690,6 +1744,7 @@ function paintRoomUI() {
   if (inputEl) inputEl.placeholder = currentRoom === "main" ? "태그 없으면 전체에게 갑니다" : r.name + " · 태그 없으면 전체에게";
   updateRoomCounts();
   refreshDecisions();
+  refreshUnread();
 }
 
 mcardInner.addEventListener("click", (e) => {
@@ -2120,6 +2175,7 @@ function restoreRoomScroll(rec) {
   feedPosLocked = wantTop && !nearBottom();
   feedPinned = !feedPosLocked && nearBottom();
   if (feedPinned) clearUnread();
+  syncUnreadFromView();   /* 바닥에 복원됐다면 그 방을 읽음으로, 위쪽이면 안 본 글을 남긴다 */
   return wantTop;
 }
 /* 복원된 자리를 짧은 동안 계속 지킨다 — 첫 렌더 때는 피드 높이가 아직 최종이 아니라
@@ -2144,6 +2200,156 @@ function startRoomRestore(rec) {
   }, 1300);
 }
 function clearUnread() { unread = 0; jumpEl.hidden = true; paintTitle(); }
+
+/* ---------- 방별 안 본 글(읽음 표시) ---------- */
+/* 방마다 '여기까지 읽었다'는 시각만 남기고(localStorage pickle_office_read_v1),
+   서준님 본인 글이 아닌 메시지 중 그 시각 뒤에 온 것을 '안 본 글'로 센다.
+   - 처음 보는 방은 지금 있는 최고 시각으로 시작한다 — 과거 글을 안 본 글로 세지 않는다.
+   - 보고 있는 방에서 바닥(40px)에 있을 때만 그 방을 읽음으로 올린다.
+     위로 올려 과거 글을 읽는 동안 새 메시지가 와도 읽음 처리하지 않고 안 본 글로 센다.
+   - 전체(main) 방은 모든 메시지를 보여주지만 집계는 메시지가 실제 속한 방별로 나눈다. */
+const READ_STORE_KEY = "pickle_office_read_v1";
+let readMap = null;                 // { [room]: lastReadTs }
+const unreadBarEl = $("#unreadBar"), unreadChipsEl = $("#unreadChips"), unreadAllBtn = $("#unreadAll");
+function readStore() {
+  if (readMap) return readMap;
+  readMap = {};
+  try {
+    const v = JSON.parse(localStorage.getItem(READ_STORE_KEY) || "{}");
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      Object.keys(v).forEach((k) => {
+        const n = Number(v[k]);
+        if (ROOM_MAP[k] && isFinite(n) && n > 0) readMap[k] = n;
+      });
+    }
+  } catch (e) { readMap = {}; }
+  return readMap;
+}
+function readTsOf(room) { return readStore()[room] || 0; }
+function writeReadMap() {
+  try { localStorage.setItem(READ_STORE_KEY, JSON.stringify(readStore())); } catch (e) {}
+}
+/* 그 방에서 가장 최근 메시지 시각(없으면 0) */
+function roomLatestTs(room) {
+  let mx = 0;
+  msgs.forEach((m) => {
+    const ts = m.ts || 0;
+    if (ts > mx && messageRoom(m, msgIndex, 0) === room) mx = ts;
+  });
+  return mx;
+}
+/* 처음 보는 방(값이 없는 방)은 지금 있는 최고 시각으로 초기화한다 */
+function seedRoomReads() {
+  let latest = 0;
+  msgs.forEach((m) => { latest = Math.max(latest, m.ts || 0); });
+  if (!latest) return false;
+  const map = readStore();
+  let changed = false;
+  ROOMS.forEach((r) => { if (!map[r.key]) { map[r.key] = latest; changed = true; } });
+  Object.keys(map).forEach((k) => { if (!ROOM_MAP[k]) { delete map[k]; changed = true; } });
+  if (changed) writeReadMap();
+  return changed;
+}
+/* 방별 안 본 글 수 — 서준님 본인 글은 빼고, 메시지가 실제 속한 방으로 나눠 센다 */
+function unreadCounts() {
+  const out = {};
+  ROOMS.forEach((r) => { out[r.key] = 0; });
+  msgs.forEach((m) => {
+    if (senderKey(m) === "user") return;
+    const k = messageRoom(m, msgIndex, 0);
+    if (!(k in out)) return;
+    if ((m.ts || 0) > readTsOf(k)) out[k] += 1;
+  });
+  return out;
+}
+function unreadTotal() {
+  const c = unreadCounts();
+  return ROOMS.reduce((s, r) => s + (c[r.key] || 0), 0);
+}
+/* 그 방을 '여기까지 읽음'으로 올린다(뒤로 되돌리지 않는다). 실제로 바뀌었으면 true */
+function markRoomRead(room, ts) {
+  if (!ROOM_MAP[room]) return false;
+  const map = readStore();
+  const next = Math.max(ts || 0, roomLatestTs(room));
+  if (!next) return false;
+  if ((map[room] || 0) >= next) return false;
+  map[room] = next;
+  writeReadMap();
+  return true;
+}
+/* 지금 보고 있는 방이 바닥이면 읽음으로 올린다. 숨은 탭(높이 0)에서는 건드리지 않는다. */
+function markRoomReadIfBottom(force) {
+  if (!feedEl || !feedEl.clientHeight) return false;
+  if (!force && !nearBottom()) return false;
+  return markRoomRead(currentRoom);
+}
+/* 화면(바닥 여부)을 반영해 그 방 읽음 표시와 배지를 함께 맞춘다 */
+function syncUnreadFromView() {
+  markRoomReadIfBottom();
+  refreshUnread();
+}
+function markAllRead() {
+  let latest = 0;
+  msgs.forEach((m) => { latest = Math.max(latest, m.ts || 0); });
+  if (!latest) return;
+  const map = readStore();
+  ROOMS.forEach((r) => { map[r.key] = Math.max(map[r.key] || 0, latest); });
+  writeReadMap();
+  refreshUnread();
+  toast("모든 방을 읽음으로 표시했어요.");
+}
+/* 좌석판 위 요약 바 · 사이드바/모바일 방 목록 배지 · 시트 탭 숫자를 한 번에 그린다 */
+let unreadSig = "";
+function refreshUnread() {
+  const counts = unreadCounts();
+  let total = 0;
+  ROOMS.forEach((r) => { total += counts[r.key] || 0; });
+  if (unreadBarEl) unreadBarEl.dataset.n = String(total);
+  /* 배지 숫자가 그대로면 칩 버튼을 다시 만들지 않는다(스크롤 중 클릭·호버가 끊기지 않게) */
+  const sig = ROOMS.map((r) => counts[r.key] || 0).join(",");
+  if (unreadChipsEl && sig !== unreadSig) {
+    unreadSig = sig;
+    const parts = [];
+    ROOMS.forEach((r) => {
+      const n = counts[r.key] || 0;
+      if (!n) return;   // 0건인 방은 뺀다
+      parts.push('<button class="ub-chip" type="button" data-room="' + r.key + '" title="' +
+        esc(r.name) + '에서 안 본 글 ' + n + '건 · 눌러서 바로 보기">' +
+        '<span class="ubi" aria-hidden="true">' + r.icon + '</span><span>' + esc(r.name) + '</span>' +
+        '<span class="ubn">' + n + '</span></button>');
+    });
+    unreadChipsEl.innerHTML = parts.length ? parts.join("") : '<span class="ub-empty">✓ 모두 읽음</span>';
+  }
+  if (unreadAllBtn) unreadAllBtn.disabled = !total;
+  document.querySelectorAll("#roomList .runread").forEach((el) => {
+    const n = counts[el.dataset.unread] || 0;
+    el.hidden = !n;
+    el.textContent = n ? String(n) : "";
+  });
+  const stabUn = $("#stabRoomUnread");
+  if (stabUn) { stabUn.textContent = total ? String(total) : ""; stabUn.hidden = !total; }
+}
+if (unreadChipsEl) {
+  unreadChipsEl.addEventListener("click", (e) => {
+    const chip = e.target.closest(".ub-chip");
+    if (!chip) return;
+    const room = chip.dataset.room;
+    if (!ROOM_MAP[room]) return;
+    if (room === currentRoom) {
+      /* 지금 보는 방의 안 본 글 — 바닥으로 내려 읽음 처리한다 */
+      setFeedScrollTop(feedEl.scrollHeight);
+      feedPinned = true;
+      feedPosLocked = false;
+      clearUnread();
+      markRoomReadIfBottom(true);
+      refreshUnread();
+      saveFeedPos();
+      return;
+    }
+    selectRoom(room);   // 바로 그 방으로 전환(그 방 대화만 보인다)
+  });
+}
+if (unreadAllBtn) unreadAllBtn.addEventListener("click", markAllRead);
 
 function msgSig(m) {
   return [
@@ -2179,6 +2385,7 @@ function renderFeed(val, opts) {
   arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   msgs = arr.slice(-120);
   msgIndex = new Map(msgs.map((m) => [m.key, m]));
+  seedRoomReads();   /* 처음 보는 방은 과거 글을 안 본 글로 세지 않는다 */
   /* 지금 보고 있는 방 대화만 센다(전체는 전부). 방↔피드가 같은 기준을 쓰게 scope 하나로 묶는다. */
   const scope = currentRoom === "main" ? msgs : msgs.filter((m) => messageRoom(m, msgIndex, 0) === currentRoom);
 
@@ -2220,6 +2427,7 @@ function renderFeed(val, opts) {
       feedPinned = nearBottom();
     }
     saveFeedPos();
+    syncUnreadFromView();
   };
 
   // 목록 구조가 그대로면 내용이 바뀐 항목만 제자리에서 갈아 끼운다.
@@ -2240,6 +2448,7 @@ function renderFeed(val, opts) {
     });
     feedCnt.textContent = list.length + "건";
     updateRoomCounts();
+    refreshUnread();
     if (touched || restoring || restoreWanted) applyScroll();
     return;
   }
@@ -2279,6 +2488,7 @@ function renderFeed(val, opts) {
   feedRoomKey = currentRoom;
   feedCnt.textContent = list.length + "건";
   updateRoomCounts();
+  refreshUnread();
   applyScroll();
 }
 
@@ -2516,6 +2726,8 @@ feedEl.addEventListener("scroll", () => {
       feedStickOnce = false;
       if (unread) clearUnread();
       else jumpEl.hidden = true;
+      markRoomReadIfBottom(true);   /* 바닥으로 내려오면 그 방을 읽음으로 */
+      refreshUnread();
     }
   }
   /* 스크롤이 멈추길 기다려 그 방의 마지막 자리를 남겨 둔다(새로고침·방 전환 때 그 자리로) */
@@ -2553,12 +2765,14 @@ jumpEl.addEventListener("click", () => {
   feedPinned = true;
   feedPosLocked = false;
   clearUnread();
+  markRoomReadIfBottom(true);
+  refreshUnread();
   saveFeedPos();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { saveFeedPos(); return; }
   /* 돌아왔을 때도 바닥에 붙어 있던 경우에만 안 읽음 표시를 지운다 */
-  if (feedPinned) { feedEl.scrollTop = feedEl.scrollHeight; clearUnread(); }
+  if (feedPinned) { feedEl.scrollTop = feedEl.scrollHeight; clearUnread(); markRoomReadIfBottom(true); refreshUnread(); }
 });
 /* 새로고침·닫기 직전에도 그 방의 마지막 자리를 남긴다 */
 function flushFeedPos() { clearTimeout(feedPosTimer); saveFeedPos(); }
@@ -3046,7 +3260,7 @@ function showTab(name, save) {
       /* 숨은 탭에서 첫 렌더가 돌아 자리를 못 잡았을 때 — 이제 저장된 자리로 되돌린다 */
       pendingRestoreRoom = null;
       startRoomRestore(readRoomScroll(currentRoom));
-    } else if (feedPinned) { feedEl.scrollTop = feedEl.scrollHeight; clearUnread(); }
+    } else if (feedPinned) { feedEl.scrollTop = feedEl.scrollHeight; clearUnread(); markRoomReadIfBottom(true); refreshUnread(); }
   }
   if (name === "usage" && lastUsageVal) fillUsage();
   if (save) { try { localStorage.setItem("pickle-office-tab", name); } catch (e) {} }
@@ -3315,6 +3529,30 @@ window.__office = {
   /* 결정 체크리스트 검수 */
   get decisions() { return decisionList().map((d) => ({ id: d.id, room: d.room, title: d.title, owner: d.owner, done: !!d.done })); },
   get roomBadges() { return Object.fromEntries(ROOMS.map((r) => [r.name, decisionOpenCount(r.key)])); },
+  /* 방별 안 본 글 검수: 방별 건수·저장된 읽음 시각·요약 바 모양·방 목록 배지 */
+  get unread() {
+    const c = unreadCounts();
+    const out = {};
+    ROOMS.forEach((r) => { out[r.key] = c[r.key] || 0; });
+    out.total = ROOMS.reduce((s, r) => s + (c[r.key] || 0), 0);
+    return out;
+  },
+  get readMap() { return Object.assign({}, readStore()); },
+  get unreadBar() {
+    return {
+      n: unreadBarEl ? unreadBarEl.dataset.n : null,
+      visible: !!(unreadBarEl && unreadBarEl.offsetParent !== null),
+      empty: !!document.querySelector("#unreadChips .ub-empty"),
+      allDisabled: unreadAllBtn ? unreadAllBtn.disabled : null,
+      chips: [...document.querySelectorAll("#unreadChips .ub-chip")].map((b) => ({
+        room: b.dataset.room, name: b.children[1] ? b.children[1].textContent : "", n: Number(b.querySelector(".ubn").textContent)
+      }))
+    };
+  },
+  get roomListUnread() {
+    return Object.fromEntries([...document.querySelectorAll("#roomList .runread")].map((e) => [e.dataset.unread, e.hidden ? 0 : Number(e.textContent)]));
+  },
+  markAllRead() { markAllRead(); return this.unread; },
   previewDecisions(v) {
     decisions = v || {};
     refreshDecisions();
