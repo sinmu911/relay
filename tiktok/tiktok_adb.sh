@@ -1903,9 +1903,9 @@ reward_blind_flow() {
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
   fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
-  if [ "$kind" != "REWARD_MAIN" ] && [ "$kind" != "REWARD_SCROLL" ]; then
-    sleep 2
-    scan=$(ensure_reward_main)
+  if [ "$kind" = "POPUP_MODAL" ]; then
+    back; sleep 1.5
+    scan=$(analyze_screen) || scan="$scan"
     kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
     slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
