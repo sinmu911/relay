@@ -1564,7 +1564,7 @@ gray_btns = scan_col_runs(is_gray_pill)
 # 야구공 하늘색 배너
 mx = int(w * 0.22)
 ban_y, in_ban, bst = -1, False, 0
-for y in range(int(h * 0.40), int(h * 0.92), 3):
+for y in range(int(h * 0.35), int(h * 0.94), 3):
     r, g, b = im.getpixel((mx, y))
     ok = (r < 90 and g > 155 and b > 190)
     if ok and not in_ban:
@@ -1573,7 +1573,7 @@ for y in range(int(h * 0.40), int(h * 0.92), 3):
         in_ban = False
         if y - bst >= 30 and ban_y < 0:
             ban_y = bst; break
-if in_ban and int(h * 0.92) - bst >= 30 and ban_y < 0:
+if in_ban and int(h * 0.94) - bst >= 30 and ban_y < 0:
     ban_y = bst
 
 # 슬롯(주황+회색) 정렬 및 간격 검증
@@ -1753,7 +1753,7 @@ with open(sys.argv[1], "rb") as f:
 
     mx = int(w * 0.22)
     ban_y, in_ban, bst = -1, False, 0
-    for y in range(int(h * 0.40), int(h * 0.92), 3):
+    for y in range(int(h * 0.35), int(h * 0.94), 3):
         r, g, b = px(mx, y)
         ok = (r < 90 and g > 155 and b > 190)
         if ok and not in_ban:
@@ -1762,7 +1762,7 @@ with open(sys.argv[1], "rb") as f:
             in_ban = False
             if y - bst >= 30 and ban_y < 0:
                 ban_y = bst; break
-    if in_ban and int(h * 0.92) - bst >= 30 and ban_y < 0:
+    if in_ban and int(h * 0.94) - bst >= 30 and ban_y < 0:
         ban_y = bst
 
     all_slots = sorted([(y, "O") for y in orange_btns] + [(y, "G") for y in gray_btns], key=lambda x: x[0])
@@ -1912,10 +1912,23 @@ reward_blind_flow() {
     fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
   fi
 
-  # 실제 하늘색 배너가 화면에 나올 때까지 아래로 최대 8회 스크롤 (맨 위 원판/돼지저금통 회피)
-  while [ "$_i" -lt 8 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
+  # 이미 지나쳤을 수 있으므로 먼저 위로 최대 2회 복귀 후, 아래로 최대 5회 스크롤하며 하늘색 배너 탐색
+  if [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; then
+    local _up=0
+    while [ "$_up" -lt 2 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
+      case "$scan" in ERR=*) break ;; esac
+      swipe $((W * 50 / 100)) $((H * 30 / 100)) $((W * 50 / 100)) $((H * 75 / 100)) 300; sleep 1.2
+      scan=$(analyze_screen) || scan="$scan"
+      kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+      ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+      slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+      fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+      _up=$((_up + 1))
+    done
+  fi
+  while [ "$_i" -lt 5 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
     case "$scan" in ERR=*) break ;; esac
-    swipe $((W * 50 / 100)) $((H * 68 / 100)) $((W * 50 / 100)) $((H * 32 / 100)) 350; sleep 1.5
+    swipe $((W * 50 / 100)) $((H * 66 / 100)) $((W * 50 / 100)) $((H * 34 / 100)) 400; sleep 1.5
     scan=$(analyze_screen) || scan="$scan"
     kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
@@ -2109,6 +2122,10 @@ reward_flow() {
   if ! on_rewards; then
     tap_rewards_tab; sleep 4; close_popups
     ui_refresh || { sleep 2; ui_refresh || true; }
+    if ! on_rewards && is_blind_rewards_screen; then
+      DUMP_FAIL_STREAK=0; NOT_ON_REWARDS_STREAK=0
+      reward_blind_flow; return $?
+    fi
   fi
   if ! on_rewards; then
     back; sleep 1
@@ -2116,6 +2133,10 @@ reward_flow() {
     ui_refresh || true
     tap_rewards_tab; sleep 4; close_popups
     ui_refresh || { sleep 2; ui_refresh || true; }
+    if ! on_rewards && is_blind_rewards_screen; then
+      DUMP_FAIL_STREAK=0; NOT_ON_REWARDS_STREAK=0
+      reward_blind_flow; return $?
+    fi
   fi
   if ! on_rewards; then
     recover_wrong_screen
@@ -2128,6 +2149,15 @@ reward_flow() {
       reward_blind_flow
       return $?
     fi
+    local _bscan=""
+    _bscan=$(analyze_screen || true)
+    case "$_bscan" in
+      *KIND=REWARD_MAIN*|*KIND=REWARD_SCROLL*|*KIND=POPUP_MODAL*)
+        DUMP_FAIL_STREAK=0; NOT_ON_REWARDS_STREAK=0
+        reward_blind_flow
+        return $?
+        ;;
+    esac
     if [ "$UI_OK" != "1" ]; then
       DUMP_FAIL_STREAK=$(( ${DUMP_FAIL_STREAK:-0} + 1 ))
       log WARN "화면을 읽지 못함(uiautomator dump 실패 streak=$DUMP_FAIL_STREAK) — ${REWARD_RETRY}초 뒤 다시"
