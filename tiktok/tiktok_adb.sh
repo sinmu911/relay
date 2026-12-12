@@ -2023,10 +2023,39 @@ for y in range(int(h * 0.10), int(h * 0.90), 3):
             cards.append((cst, y))
 cards_str = ",".join(f"{a}:{b}" for a, b in cards)
 
+# 카드 안의 연한 회색 박스(내일 리워드 예약 카드의 '지금 예약하고 내일 받으세요')
+gboxes = []
+for _a, _b in cards:
+    rows = 0
+    for yy in range(_a, _b, 3):
+        hit = 0
+        for xx in (int(w * 0.20), int(w * 0.35), int(w * 0.50), int(w * 0.65)):
+            r, g, b = im.getpixel((xx, yy))
+            lv = (r + g + b) // 3
+            if 243 <= lv <= 252:
+                hit += 1
+        if hit >= 2:
+            rows += 1
+    if rows * 3 >= int(h * 0.025):
+        gboxes.append((_a, _b))
+gbox_str = ",".join(f"{a}:{b}" for a, b in gboxes)
+# 예약 페이지 판별 신호 (DOTCHK: 포인트 예약 단계 체크 여부, BTNBLK: 아래 검은 긴 버튼)
+_r, _g, _b = im.getpixel((int(w * 0.219), int(h * 0.727)))
+dotchk = 1 if ((_r + _g + _b) // 3) >= 200 else 0
+bdark = 0; btot = 0
+for yy in range(int(h * 0.845), int(h * 0.875), 4):
+    for xx in range(int(w * 0.30), int(w * 0.70), 8):
+        r, g, b = im.getpixel((xx, yy))
+        btot += 1
+        if (r + g + b) // 3 < 60:
+            bdark += 1
+btnblk = 1 if (btot and bdark * 100 // btot >= 90) else 0
+
+
 slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
 btns_str = ",".join(str(y) for y in orange_btns)
 grays_str = ",".join(str(y) for y in gray_btns)
-print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc}")
+print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk}")
 PY
 }
 
@@ -2341,6 +2370,38 @@ with open(sys.argv[1], "rb") as f:
                 cards.append((cst, y))
     cards_str = ",".join(f"{a}:{b}" for a, b in cards)
 
+    # 카드 안의 연한 회색 박스(예: '내일 리워드 미리 예약하기' 의 지금 예약하고 내일 받으세요).
+    # 글자 덤프가 막혀 있어 카드 내용을 글자로 못 읽으므로, 이 박스 + 주황 버튼 조합으로 예약 카드를 찾는다.
+    gboxes = []
+    for _a, _b in cards:
+        rows = 0
+        for yy in range(_a, _b, 3):
+            hit = 0
+            for xx in (int(w * 0.20), int(w * 0.35), int(w * 0.50), int(w * 0.65)):
+                r, g, b = px(xx, yy)
+                lv = (r + g + b) // 3
+                if 243 <= lv <= 252:
+                    hit += 1
+            if hit >= 2:
+                rows += 1
+        if rows * 3 >= int(h * 0.025):
+            gboxes.append((_a, _b))
+    gbox_str = ",".join(f"{a}:{b}" for a, b in gboxes)
+
+    # 내일 리워드 예약 페이지(깜짝 리워드 쇼룸) 판별용 실측 신호
+    #   DOTCHK=1 → '포인트 예약' 단계가 이미 체크(흰 체크) = 오늘 예약 완료
+    #   BTNBLK=1 → 화면 아래 가운데 검은 긴 버튼(지금 예약하기 / 알림 받기)
+    _r, _g, _b = px(int(w * 0.219), int(h * 0.727))
+    dotchk = 1 if ((_r + _g + _b) // 3) >= 200 else 0
+    bdark = 0; btot = 0
+    for yy in range(int(h * 0.845), int(h * 0.875), 4):
+        for xx in range(int(w * 0.30), int(w * 0.70), 8):
+            r, g, b = px(xx, yy)
+            btot += 1
+            if (r + g + b) // 3 < 60:
+                bdark += 1
+    btnblk = 1 if (btot and bdark * 100 // btot >= 90) else 0
+
     # 광고 화면(리워드 영상 광고) 판정 — 상태표시줄 바로 아래 오른쪽 띠가 검정이고 그 안에 흰 × 글리프.
     # 12-13 실측: 광고 × 는 1440x3120 에서 (1338,228) = 92.9%,7.3%. 예전 CLOSE 탐색은
     # y 2~15% 를 훑어 상태표시줄 아이콘(밝은 글리프)을 × 로 잡았고, 그래서 광고가 안 닫혔다.
@@ -2367,7 +2428,7 @@ with open(sys.argv[1], "rb") as f:
     slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
     btns_str = ",".join(str(y) for y in orange_btns)
     grays_str = ",".join(str(y) for y in gray_btns)
-    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc}")
+    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk}")
 PY
 }
 
@@ -2532,6 +2593,109 @@ ad_tap_button_text() {
   return 0
 }
 
+# ── 글자 덤프 없는 미션 (12-13 실측 경로) ─────────────────────────────────────
+# 내일 리워드 미리 예약: 리워드 페이지에서 '연한 회색 박스(GBOX)'가 있는 카드의 주황 버튼을 누르고,
+# 예약 페이지(검은 긴 버튼)에서 DOTCHK 로 이미 예약됐는지 확인한 뒤에만 실행한다.
+# 실측: 예약 카드 = 박스 y 592~628 / 버튼 (388,532)@480x1040 → 예약 페이지 = 아래 (240,887) '지금 예약하기'.
+reserve_blind_flow() { # 0=처리(했거나 이미 됨), 그 외=대상 없음
+  [ "${DAILY_RESERVE:-1}" = "1" ] || return 0
+  load_daily
+  [ "${RESERVE_DONE:-0}" = "1" ] && return 0
+  local scan gb btns c a b pill i=0 done_ok=0
+  while [ "$i" -lt 3 ]; do
+    i=$((i+1))
+    scan=$(analyze_screen || true)
+    case "$scan" in *KIND=REWARD*) : ;; *) return 0 ;; esac
+    gb=$(printf '%s\n' "$scan" | sed -n 's/.*GBOX=\([^ ]*\).*/\1/p')
+    [ -n "$gb" ] && [ "$gb" != "none" ] && break
+    gb=""
+    scroll_content_down; sleep 1.2
+  done
+  if [ -z "$gb" ]; then
+    log INFO "예약 카드(회색 박스) 못 찾음 — 건너뜀"
+    return 0
+  fi
+  btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p')
+  for c in $(printf '%s' "$gb" | tr ',' ' '); do
+    a=${c%:*}; b=${c#*:}
+    pill=$(printf '%s' "$btns" | tr ',' '\n' | awk -v lo="$a" -v hi="$b" '$1+0>lo && $1+0<hi { print; exit }')
+    [ -n "$pill" ] || continue
+    tap $((W * 81 / 100)) "$pill"
+    sleep 2.5
+    scan=$(analyze_screen || true)
+    case "$scan" in *KIND=REWARD*) log INFO "예약 후보 y=$pill → 변화 없음"; continue ;; esac
+    # 예약 페이지: 아래 가운데 검은 긴 버튼이 있으면 이 화면이 맞다
+    local dc bb
+    dc=$(printf '%s\n' "$scan" | sed -n 's/.*DOTCHK=\([01]\).*/\1/p')
+    bb=$(printf '%s\n' "$scan" | sed -n 's/.*BTNBLK=\([01]\).*/\1/p')
+    if [ "$bb" != "1" ]; then
+      log INFO "예약 페이지 아님 (y=$pill, btnblk=$bb) — 되돌림"
+      back; sleep 1.2; back; sleep 1.5
+      continue
+    fi
+    if [ "$dc" = "1" ]; then
+      RESERVE_DONE=1; save_daily
+      fb_send "RESERVE_ALREADY y=$pill"
+      back; sleep 1.5
+      return 0
+    fi
+    tap $((W * 50 / 100)) $((H * 853 / 1000)); sleep 3
+    scan=$(analyze_screen || true)
+    dc=$(printf '%s\n' "$scan" | sed -n 's/.*DOTCHK=\([01]\).*/\1/p')
+    if [ "$dc" = "1" ]; then
+      RESERVE_DONE=1; save_daily; done_ok=1
+      log INFO "내일 리워드 예약 완료 (y=$pill)"
+      fb_send "RESERVE_OK y=$pill"
+    else
+      log WARN "예약 확인 안 됨 (dotchk=$dc) — 되돌림"
+      fb_send "RESERVE_UNKNOWN y=$pill dotchk=$dc"
+    fi
+    back; sleep 1.5
+    [ "$done_ok" = "1" ] && return 0
+  done
+  return 0
+}
+
+# 검색 6회: 카드 글자를 못 읽으므로 피드 오른쪽 위 돋보기로 직접 검색한다(실측 92.9%,7.2% → 검색 93.3%,7.0%).
+# _실측: 이 경로로 검색하면 앱의 '2/6번 검색' 카운터가 실제로 올라간다(12-13 07:00 확인)._
+search6_blind_flow() { # 0=처리
+  [ "${SEARCH_MISSION:-1}" = "1" ] || return 0
+  load_daily
+  local n=${SEARCH_DONE:-0} i=0 fg
+  case "$n" in ''|*[!0-9]*) n=0 ;; esac
+  [ "$n" -lt 6 ] || return 0
+  [ -f "$STOP_FILE" ] && return 0
+  ensure_tiktok || return 0
+  back_to_feed
+  sleep 1
+  while [ "$i" -lt 6 ] && [ "$n" -lt 6 ]; do
+    i=$((i+1))
+    [ -f "$STOP_FILE" ] && return 0
+    local fgact
+    fgact=$(fg_act)
+    case "$fgact" in
+      *Search*) back; sleep 1.2; back; sleep 1.2 ;;
+    esac
+    tap $((W * 929 / 1000)) $((H * 72 / 1000)); sleep 3
+    fgact=$(fg_act)
+    case "$fgact" in
+      *Search*) : ;;
+      *) log WARN "검색 화면 아님($fgact) — 검색 미션 중단"; back; sleep 1; return 0 ;;
+    esac
+    ash "input text \"$SEARCH_WORD\"" >/dev/null 2>&1
+    sleep 1
+    tap $((W * 933 / 1000)) $((H * 70 / 1000)); sleep 4
+    n=$((n+1)); SEARCH_DONE="$n"; save_daily
+    log INFO "검색 $n/6 ($SEARCH_WORD)"
+    fb_send "SEARCH_BLIND n=$n/6"
+    back; sleep 1.2; back; sleep 1.5
+    fg=$(fg_pkg)
+    [ "$fg" = "$PKG" ] || ensure_tiktok || return 0
+  done
+  [ "$n" -ge 6 ] && { log INFO "오늘 검색 6회 완료"; fb_send "SEARCH6_DONE 6/6"; }
+  return 0
+}
+
 # 광고 카드 버튼 후보 y 목록. 배너가 보이면 배너 위 마지막 카드 버튼(매일 광고)이 1순위.
 # 잭팟 그림이 바뀌면 배너(하늘색) 판정이 흔들려 후보가 비는 일이 있어, 나머지 주황 버튼도
 # 후보로 올린다(탭 후 광고 화면인지 검증하고 아니면 되돌아온다).
@@ -2673,6 +2837,8 @@ reward_blind_flow() {
   # 글자 기반 미션 한 바퀴 (출석·내일 예약·20분 혜택·검색 6회·시간당 추가 보상).
   # 화면을 움직이므로 배너·슬롯 판정보다 먼저 돌리고, 광고 직전에 다시 스캔한다.
   rewards_text_pass || true
+  # 글자 덤프가 막혀 있으면(UI_OK=0) 내일 리워드 예약을 픽셀(회색 박스 + 주황 버튼)로 처리한다
+  if [ "${UI_OK:-0}" != "1" ]; then reserve_blind_flow || true; fi
   scan=$(analyze_screen || true)
   kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
   ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
@@ -3505,7 +3671,9 @@ run_loop() {
     now=$(now_s)
     if [ "$now" -ge "$next_reward" ]; then
       reward_flow
-      case $? in
+      local rrc=$?
+      if [ "${UI_OK:-0}" != "1" ]; then search6_blind_flow || true; fi
+      case $rrc in
         0) next_reward=$(now_s); next_reward=$((next_reward + REWARD_INTERVAL)) ;;
         1) next_reward=$(( $(now_s) + REWARD_RETRY )) ;;
         3) next_reward=$(( $(now_s) + AD_COOLDOWN_RETRY )) ;;
