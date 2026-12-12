@@ -2299,6 +2299,49 @@ ensure_reward_main() {
   analyze_screen || true
 }
 
+# 페이지 맨 위로 올린다 (위로 미는 손가락 동작 여러 번)
+rewards_scroll_top() {
+  local i=0
+  while [ "$i" -lt 4 ]; do
+    i=$((i+1))
+    swipe $((W * 50 / 100)) $((H * 25 / 100)) $((W * 50 / 100)) $((H * 80 / 100)) 300
+    sleep 0.7
+  done
+}
+
+# 리워드 페이지는 uiautomator 가 idle 을 안 줘서(ERROR: could not get idle state)
+# 글자 덤프가 막힌다. 그래서 맨 위 고정 레이아웃에서 '추천 리워드' 카드들의 주황 버튼을 픽셀로 눌러 받는다.
+PIXEL_SWEEP_TS=0
+pixel_reward_sweep() {
+  local res btns y i=0 n=0 lo hi
+  [ "${PIXEL_SWEEP:-1}" = "1" ] || return 0
+  [ $(( $(now_s) - ${PIXEL_SWEEP_TS:-0} )) -lt 600 ] && return 0
+  PIXEL_SWEEP_TS=$(now_s)
+  rewards_scroll_top
+  lo=$((H * 60 / 100)); hi=$((H * 86 / 100))
+  while [ "$i" -lt 3 ]; do
+    i=$((i+1))
+    res=$(analyze_screen || true)
+    btns=$(printf '%s\n' "$res" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p')
+    [ -n "$btns" ] || break
+    y=$(printf '%s' "$btns" | tr ',' '\n' | awk -v lo="$lo" -v hi="$hi" '$1+0>=lo && $1+0<=hi { print; exit }')
+    [ -n "$y" ] || break
+    tap $((W * 81 / 100)) "$y"
+    n=$((n+1))
+    sleep 2.2
+    close_popups
+    ui_refresh 2>/dev/null && { on_rewards || { back; sleep 1.2; }; }
+    log INFO "픽셀 리워드 탭 y=$y (${n}번째)"
+    fb_send "PIXEL_REWARD_TAP y=$y n=$n"
+  done
+  if [ "$n" -gt 0 ]; then
+    REWARDS=$((REWARDS + n))
+    LAST_BLIND_REW_TS=$(now_s)
+    fb_send "PIXEL_REWARD_SWEEP n=$n"
+  fi
+  return 0
+}
+
 # 화면에 '매일 광고' 카드가 있으면 그 카드의 시작/시청 버튼을 글자로 누른다 (오탭 방지)
 ad_tap_button_text() {
   local line ty ymin ymax btn
@@ -2504,7 +2547,7 @@ reward_blind_flow() {
         ad_y="text"
       fi
     fi
-    if [ "$used_text" != "1" ] && [ "${AD_BLIND_CANDIDATES:-0}" != "1" ]; then
+    if [ "$used_text" != "1" ] && [ "${AD_BLIND_CANDIDATES:-1}" != "1" ]; then
       # 글자로 카드 버튼을 못 찾으면 daily_ads(같은 글자 기반, 스크롤·검증 포함)로 넘긴다
       local ad_rc=0 ad_n=2
       [ "$AD_PRIORITY" = "1" ] && { ad_n=$((DAILY_AD_MAX - ADS_TODAY)); [ "$ad_n" -gt 3 ] && ad_n=3; }
@@ -2524,7 +2567,7 @@ reward_blind_flow() {
       [ -z "$cand" ] && { fb_send "AD_BLIND_NO_SLOT"; return 3; }
     fi
     for cy in $cand; do
-      [ "$c_i" -ge 3 ] && break
+      [ "$c_i" -ge 1 ] && break
       [ "$c_i" -ge 3 ] && break
       c_i=$((c_i + 1))
       cand_n=$((cand_n + 1))
@@ -2701,16 +2744,16 @@ reward_blind_flow() {
     # 20분 타임혜택: 슬롯이 'O'(주황)이고 18% 이상일 때만 병행 수령
     local _now_r; _now_r=$(now_s)
     if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null && [ $((_now_r - ${LAST_BLIND_REW_TS:-0})) -ge "$REWARD_INTERVAL" ]; then
-      # 수령은 글자 '받기'로만. 픽셀 슬롯 탭은 잭팟·상자·이벤트 카드를 열어 망가뜨려서 쓰지 않는다
-      [ "${UI_OK:-0}" = "1" ] && claim_time_benefit || true
+      # 글자 덤프가 되면 글자로, 안 되면 맨 위 주황 버튼 픽셀 스위프로 받는다
+      if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else pixel_reward_sweep || true; fi
     fi
     set_phase reward
     return 3
   fi
 
-  # 2) 광고 완료 후 20분 타임 혜택만 주황('O')일 때 수령 (글자 기준)
+  # 2) 광고 완료 후 20분 타임 혜택 (글자 우선, 안 되면 픽셀 스위프)
   if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null; then
-    [ "${UI_OK:-0}" = "1" ] && claim_time_benefit || true
+    if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else pixel_reward_sweep || true; fi
   fi
   return 0
 }
@@ -2856,6 +2899,8 @@ reward_flow() {
 
   # 글자 기반 미션 한 바퀴 (출석·내일 예약·20분 혜택·검색 6회·시간당 추가 보상)
   rewards_text_pass || true
+  # 리워드 페이지는 uiautomator idle 오류로 글자 덤프가 자주 막힌다 → 맨 위 레이아웃에서 주황 버튼 픽셀 스위프
+  if [ "${UI_OK:-0}" != "1" ]; then pixel_reward_sweep || true; fi
   if ui_has "120/120분" sub || ui_has "6/6" sub || ui_has "10/10" sub || ui_has_any "오늘 리워드 완료" "오늘의 리워드 완료" || { ui_has "120분 시청" sub && ui_has "750 받" sub; }; then
     if [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ]; then
       REWARDS_TODAY="$DAILY_REWARD_MAX"
