@@ -1626,7 +1626,7 @@ claim_time_benefit() {
     on_rewards || break
     line=$(find_reward_btn_on_screen)
   done
-  [ -n "$line" ] || return 1
+  [ -n "$line" ] || { log INFO "타임혜택 받기 버튼 없음 texts=$(ui_texts)"; return 1; }
   tap_line "$line"; sleep 2
   close_popups
   ui_refresh || true
@@ -1805,13 +1805,14 @@ rewards_text_pass() {
   fi
   TEXT_PASS_TS=$now
   TEXT_PASS_CLAIMED=0
+  log INFO "텍스트 패스 시작 texts=$(ui_texts)"
   # 추천 리워드(출석·20분 혜택·내일 예약)가 화면에 오도록 페이지 위로 올린다
   while [ "$_t" -lt 3 ]; do
     _t=$((_t + 1))
     scroll_content_down; sleep 0.7
   done
-  ui_refresh || return 0
-  on_rewards || return 0
+  if ! ui_refresh; then log INFO "텍스트 패스: 덤프 실패"; return 0; fi
+  if ! on_rewards; then log INFO "텍스트 패스: 리워드 아님 texts=$(ui_texts)"; return 0; fi
   if ! reward_sync_from_app; then
     fb_send "REWARD_SYNC_MISS texts=$(ui_texts)"
   fi
