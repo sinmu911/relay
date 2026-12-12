@@ -1063,9 +1063,6 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
         <button class="jump" id="jump" type="button" hidden>새 메시지 ↓</button>
         <div class="chips" id="chips">
           <button class="chip" type="button" data-name="전체">@전체</button>
-          <button class="chip room-all" type="button" data-room-all="pickle">@피클팀 전체</button>
-          <button class="chip room-all" type="button" data-room-all="muse">@뮤즈팀 전체</button>
-          <button class="chip room-all" type="button" data-room-all="keyring">@키링팀 전체</button>
           <button class="chip" type="button" data-name="열매달">@열매달</button>
           <button class="chip" type="button" data-name="겨울이">@겨울이</button>
           <button class="chip" type="button" data-name="맥모닝">@맥모닝</button>
@@ -2410,10 +2407,9 @@ function selectRoom(key) {
 function applyRoomChips() {
   const inRoom = new Set(roomMembers(currentRoom));
   const isolated = currentRoom !== "main";
-  const chips = [...chipsEl.querySelectorAll(".chip")];
+  const chips = [...chipsEl.querySelectorAll(".chip")].filter((c) => !c.dataset.roomAll);
   if (!chips.length) return;
   chips.forEach((c) => {
-    if (c.dataset.roomAll) { c.hidden = false; c.classList.remove("inroom", "dim"); return; }
     const k = NAME_TO_KEY[c.dataset.name];
     const inside = !!(k && inRoom.has(k));
     c.hidden = isolated && !inside;
@@ -2421,6 +2417,19 @@ function applyRoomChips() {
     c.classList.remove("dim");
   });
   const order = [];
+  /* 방 안에서는 '이 방 전체' 칩을 하나 만들어 맨 앞에 둔다 — 누르면 그 방 멤버 전원이 한 번에 멘션된다. */
+  const prevAll = chipsEl.querySelector(".chip.room-all");
+  if (prevAll) prevAll.remove();
+  if (isolated) {
+    const r = ROOM_MAP[currentRoom] || {};
+    const rc = document.createElement("button");
+    rc.type = "button";
+    rc.className = "chip room-all";
+    rc.dataset.roomAll = currentRoom;
+    rc.textContent = "@" + (r.name || "이 방") + " 전체";
+    rc.title = (r.name || "이 방") + " 멤버 " + roomMembers(currentRoom).length + "명을 한 번에 부릅니다";
+    order.push(rc);
+  }
   if (!isolated) {
     const all = chips.find((c) => c.dataset.name === "전체");
     if (all) order.push(all);
@@ -3825,11 +3834,21 @@ function insertMention(name) {
 chipsEl.addEventListener("click", (e) => {
   const c = e.target.closest(".chip");
   if (!c) return;
-  /* 방 전체 호출 — 그 방 멤버 전원을 한 번에 멘션한다 */
+  /* 방 전체 호출 — 그 방 멤버 전원을 @이름 형태로 한 번에 멘션한다 */
   if (c.dataset.roomAll) {
     const roomKey = c.dataset.roomAll;
-    const keys = roomMembers(roomKey);
-    insertMention(keys.map((k) => M[k].name).join(" "));
+    const names = roomMembers(roomKey).map((k) => "@" + M[k].name).join(" ") + " ";
+    const start = inputEl.selectionStart ?? inputEl.value.length;
+    const end = inputEl.selectionEnd ?? inputEl.value.length;
+    const v = inputEl.value;
+    const needSpace = start > 0 && !/\s$/.test(v.slice(0, start));
+    inputEl.value = v.slice(0, start) + (needSpace ? " " : "") + names + v.slice(end);
+    const pos = start + (needSpace ? 1 : 0) + names.length;
+    inputEl.focus();
+    try { inputEl.setSelectionRange(pos, pos); } catch (e2) {}
+    autoGrow();
+    updateSendState();
+    updateMention();
     return;
   }
   insertMention(c.dataset.name);
