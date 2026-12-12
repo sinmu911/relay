@@ -145,7 +145,7 @@ log() { # log LEVEL MESSAGE...
   [ -n "${RUN_LOG:-}" ] && printf '%s\n' "$line" >>"$RUN_LOG" 2>/dev/null
   return 0
 }
-dbg() { log DBG "$@"; fb_send "DBG $*" >/dev/null 2>&1; return 0; }
+dbg() { [ "$DEBUG" = "1" ] && log DBG "$@"; return 0; }
 
 save_state() { # 실행 중 상태를 파일로 (status 명령용)
   {
@@ -1986,9 +1986,24 @@ if is_modal:
                     if sum(1 for v in _nb if v < cavg + 20) >= 2:
                         close_c = f"{cmx},{cmy}"
 
+# 카드 경계(흰색 띠) — x 4.2% 는 카드 안쪽(255), 배경은 회색(242)
+cards = []
+in_c = False; cst = 0
+for y in range(int(h * 0.10), int(h * 0.90), 3):
+    r, g, b = im.getpixel((int(w * 0.042), y))
+    wht = (r >= 250 and g >= 250 and b >= 250)
+    if wht and not in_c:
+        in_c = True; cst = y
+    elif (not wht) and in_c:
+        in_c = False
+        if y - cst >= int(h * 0.03):
+            cards.append((cst, y))
+cards_str = ",".join(f"{a}:{b}" for a, b in cards)
+
 slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
 btns_str = ",".join(str(y) for y in orange_btns)
-print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c}")
+grays_str = ",".join(str(y) for y in gray_btns)
+print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c}")
 PY
 }
 
@@ -2212,9 +2227,24 @@ with open(sys.argv[1], "rb") as f:
                         if sum(1 for v in _nb if v < cavg + 20) >= 2:
                             close_c = f"{cmx},{cmy}"
 
+    # 카드 경계(흰색 띠) — x 4.2% 는 카드 안쪽(255), 배경은 회색(242)
+    cards = []
+    in_c = False; cst = 0
+    for y in range(int(h * 0.10), int(h * 0.90), 3):
+        r, g, b = px(int(w * 0.042), y)
+        wht = (r >= 250 and g >= 250 and b >= 250)
+        if wht and not in_c:
+            in_c = True; cst = y
+        elif (not wht) and in_c:
+            in_c = False
+            if y - cst >= int(h * 0.03):
+                cards.append((cst, y))
+    cards_str = ",".join(f"{a}:{b}" for a, b in cards)
+
     slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
     btns_str = ",".join(str(y) for y in orange_btns)
-    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c}")
+    grays_str = ",".join(str(y) for y in gray_btns)
+    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c}")
 PY
 }
 
@@ -2524,6 +2554,17 @@ reward_blind_flow() {
   # 1) 매일 광고 시청하기 — 글자(카드 수치·카드 버튼) 기반.
   #    슬롯 순서로 찍는 픽셀 후보 탭은 잭팟·상자·검색을 눌러 이벤트 화면을 여는 원인이라 기본 꺼둔다.
   if ui_refresh; then ad_sync_from_app || true; fi
+  # 앱 카드는 0/40식으로 다시 시작되는데 우리 카운터만 40에 머무를 수 있다(12-13 실제 발생).
+  # 배너 위 광고 카드 버튼이 주황이면 앱이 아직 받을 게 있다는 뜻이므로 오늘 광고를 다시 연다.
+  if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
+    local _ap
+    _ap=$(ad_card_pill "$scan")
+    if [ -n "$_ap" ]; then
+      log INFO "광고 카드 버튼이 살아 있음(y=$_ap) — 앱 카운터 재시작으로 보고 오늘 광고 다시 시작"
+      fb_send "AD_APP_RESET was=$ADS_TODAY/$DAILY_AD_MAX"
+      ADS_TODAY=0; save_daily
+    fi
+  fi
   if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
     log INFO "매일 광고 진행 ${ADS_TODAY}->$((ADS_TODAY + 1))/${DAILY_AD_MAX}"
     local used_text=0 _sc=0
@@ -2561,10 +2602,15 @@ reward_blind_flow() {
     if [ "$used_text" = "1" ]; then
       local cand="" cand_n=1 c_i=0 cy=0 started=1 wrong=0
     else
-      # (옵트인) 예전 픽셀 후보 탭: 배너 위 주황 버튼을 배너에 가까운 쪽부터 탭하며 검증
-      local cand cand_n=0 c_i cy=0 started=0 wrong=0
-      cand=$(printf '%s\n' "$above" | awk -F: '$2 == "O" { print $1 }' | sort -rn)
-      [ -z "$cand" ] && { fb_send "AD_BLIND_NO_SLOT"; return 3; }
+      local cand cand_n=1 c_i=0 cy=0 started=0 wrong=0
+      # 1) 배너 카드 바로 위 카드(매일 광고)의 주황 버튼 — 구조 기반 1순위
+      cand=$(ad_card_pill "$scan")
+      if [ -z "$cand" ]; then
+        # 2) 배너 바로 위 주황 버튼(가장 가까운 하나만)
+        cand=$(printf '%s\n' "$above" | awk -F: '$2 == "O" { print $1 }' | sort -rn | head -1)
+        [ -z "$cand" ] && { fb_send "AD_BLIND_NO_SLOT"; return 3; }
+      fi
+      started=0
     fi
     for cy in $cand; do
       [ "$c_i" -ge 1 ] && break
@@ -3722,11 +3768,11 @@ d	e')
 
   # 7) Firebase (네트워크 있을 때)
   if command -v curl >/dev/null 2>&1; then
-    if FB_ON=1 fb_login; then
+    if [ "$FB_ON" = "1" ] && fb_login; then
       echo "✔ 비서실 로그인"
       if [ -r "$FB_TOKEN_FILE" ] && [ -n "$FB_C_REFRESH" ]; then
         fb_cache_drop_id
-        if FB_ON=1 fb_login; then
+        if [ "$FB_ON" = "1" ] && fb_login; then
           echo "✔ refresh_token 갱신 (비밀번호 로그인 없이)"
         else
           echo "✘ refresh_token 갱신"; fail=1
@@ -3734,7 +3780,7 @@ d	e')
       else
         echo "△ refresh_token 없음 — 캐시 파일 확인"
       fi
-      if FB_ON=1 fb_send "SELFTEST $APP_VER $(date '+%H:%M:%S')"; then
+      if [ "$FB_ON" = "1" ] && fb_send "SELFTEST $APP_VER $(date '+%H:%M:%S')"; then
         echo "✔ 로그 전송"
       else
         echo "△ 로그 전송 실패(네트워크?)"; fail=1
