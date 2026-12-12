@@ -2372,6 +2372,27 @@ pixel_reward_sweep() {
   return 0
 }
 
+# 배너(잭팟 카드 그림) 바로 위에서 끝나는 마지막 카드 = 매일 광고 시청하기 카드.
+# 카드 경계로 찾으므로 카드 순서·슬롯 개수가 바뀌어도 안 흔들린다.
+ad_card_pill() { # ad_card_pill "<scan>" → 그 카드의 주황 버튼 y
+  local scan="$1" cards ban c a b prev="" pill
+  cards=$(printf '%s\n' "$scan" | sed -n 's/.*CARDS=\([^ ]*\).*/\1/p')
+  ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+  case "$ban" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$ban" -gt 0 ] || return 1
+  [ -n "$cards" ] && [ "$cards" != "none" ] || return 1
+  for c in $(printf '%s' "$cards" | tr ',' ' '); do
+    a=${c%:*}; b=${c#*:}
+    case "$a$b" in ''|*[!0-9]*) continue ;; esac
+    [ "$b" -lt "$ban" ] || break
+    prev="$c"
+  done
+  [ -n "$prev" ] || return 1
+  pill=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v lo="$(( ${prev%:*} + 20 ))" -v hi="${prev#*:}" '$1+0>=lo && $1+0<=hi { print; exit }')
+  [ -n "$pill" ] && { printf '%s\n' "$pill"; return 0; }
+  return 1
+}
+
 # 화면에 '매일 광고' 카드가 있으면 그 카드의 시작/시청 버튼을 글자로 누른다 (오탭 방지)
 ad_tap_button_text() {
   local line ty ymin ymax btn
