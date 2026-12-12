@@ -43,11 +43,15 @@ CFG_FILE="$STATE_DIR/config"
 
 SWIPE_WAIT="${SWIPE_WAIT:-20}"            # 영상 1편당 대기(초) — 20초
 REWARD_INTERVAL="${REWARD_INTERVAL:-1200}" # 20분마다 포인트 받기
-DAILY_REWARD_MAX="${DAILY_REWARD_MAX:-6}"  # 하루 20분 리워드 최대 횟수 (120분 = 6회)
+DAILY_REWARD_MAX="${DAILY_REWARD_MAX:-10}" # 하루 20분 리워드 최대 횟수 (앱 카드 '현재 N/10번' 기준)
 DAILY_CHECKIN="${DAILY_CHECKIN:-1}"        # 하루 1회 출석체크 (1=사용, 0=끔)
 DAILY_RESERVE="${DAILY_RESERVE:-1}"        # 하루 1회 내일 리워드 미리 예약 (1=사용, 0=끔)
 DAILY_AD_MAX="${DAILY_AD_MAX:-40}"         # 하루 매일 광고 최대 횟수
 DAILY_DONE_STOP="${DAILY_DONE_STOP:-0}"    # 일일 목표 완료 후 1=종료, 0=다음 날까지 대기
+IDLE_COLLECT="${IDLE_COLLECT:-1}"         # 목표 완료 뒤에도 10분마다 앱 카운터를 다시 읽어 새 리워드 수집
+SEARCH_MISSION="${SEARCH_MISSION:-1}"     # 하루 '검색 6회' 미션 (1=사용, 0=끔)
+SEARCH_WORD="${SEARCH_WORD:-travel}"       # 검색 미션에 넣을 영문 키워드
+BONUS_AD_MODE="${BONUS_AD_MODE:-1}"       # '광고 보면 추가 보상' 시간당 1회 (1=사용, 0=끔)
 REWARD_RETRY="${REWARD_RETRY:-180}"        # 아직 안 열렸을 때 재시도 간격
 REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 시
 AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-25}" # 광고 버튼 없음/쿨다운 시 재시도 간격
@@ -168,6 +172,11 @@ CHECKIN_DONE=0
 RESERVE_DONE=0
 REWARDS_TODAY=0
 ADS_TODAY=0
+SEARCH_DONE=0
+REWARD_APP_MAX=0        # 앱 카드가 알려준 하루 20분 리워드 상한 (예: 10)
+AD_FULL_APP=0           # 앱 카드가 40/40 이라고 한 상태
+DAILY_PROBE=0           # 목표 완료 대기 중 재확인 플래그
+LAST_BLIND_REW_TS=0
 
 load_daily() {
   local today f
@@ -179,17 +188,20 @@ load_daily() {
     RESERVE_DONE=0
     REWARDS_TODAY=0
     ADS_TODAY=0
+    SEARCH_DONE=0
   fi
   if [ -r "$f" ]; then
-    local c rv r a
+    local c rv r a s
     c=$(sed -n 's/^CHECKIN_DONE=//p' "$f" | tail -1)
     rv=$(sed -n 's/^RESERVE_DONE=//p' "$f" | tail -1)
     r=$(sed -n 's/^REWARDS_TODAY=//p' "$f" | tail -1)
     a=$(sed -n 's/^ADS_TODAY=//p' "$f" | tail -1)
+    s=$(sed -n 's/^SEARCH_DONE=//p' "$f" | tail -1)
     case "$c" in 0|1) CHECKIN_DONE="$c" ;; esac
     case "$rv" in 0|1) RESERVE_DONE="$rv" ;; esac
     case "$r" in ''|*[!0-9]*) : ;; *) REWARDS_TODAY="$r" ;; esac
     case "$a" in ''|*[!0-9]*) : ;; *) ADS_TODAY="$a" ;; esac
+    case "$s" in ''|*[!0-9]*) : ;; *) SEARCH_DONE="$s" ;; esac
   fi
   # 오탐된 ADS_TODAY 리셋 (STATE_DIR/ad_fix_v4 없을 때만 1회)
   if [ ! -f "$STATE_DIR/ad_fix_v4" ]; then
@@ -212,6 +224,7 @@ save_daily() {
     printf 'RESERVE_DONE=%s\n' "$RESERVE_DONE"
     printf 'REWARDS_TODAY=%s\n' "$REWARDS_TODAY"
     printf 'ADS_TODAY=%s\n' "$ADS_TODAY"
+    printf 'SEARCH_DONE=%s\n' "$SEARCH_DONE"
     printf 'UPDATED=%s\n' "$(now_s)"
   } >"$f.tmp" 2>/dev/null && mv -f "$f.tmp" "$f" 2>/dev/null
   return 0
@@ -1270,6 +1283,8 @@ daily_reserve_flow() {
 daily_ads() {
   [ "$AD_MODE" = "off" ] && return 0
   load_daily
+  # 앱 카드 수치가 진실 — 우리 카운터가 40이어도 앱이 0/40회면 다시 받는다
+  [ "${UI_OK:-0}" = "1" ] && { ad_sync_from_app || true; }
   [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ] && return 0
 
   local batch_max="${1:-$AD_PER_CYCLE}"
@@ -1509,6 +1524,273 @@ daily_checkin_flow() {
     local j=0
     while [ "$j" -lt "$i" ]; do scroll_content_down; sleep 1; j=$((j + 1)); done
   fi
+  return 0
+}
+
+# ---------------------------------------------------------------- 글자(=앱 카드) 기반 미션
+# 앱 화면 글자가 진행 수치의 진실이다. 픽셀 슬롯 순서는 카드가 바뀔 때마다 틀리므로
+# 수치·버튼은 글자로 찾고, 픽셀은 '이게 리워드 화면인가/광고인가' 판정에만 쓴다.
+TEXT_PASS_TS=0
+TEXT_PASS_CLAIMED=0
+BONUS_AD_TS=0
+
+# ui_pair <글자조각> [ymin%] [ymax%] → "N MAX" (그 글자가 든 텍스트의 첫 'N/M' 쌍)
+ui_pair() {
+  local q="$1" ymin="${2:-0}" ymax="${3:-100}" t
+  [ -n "$UI_TABLE" ] && [ -n "$AWK" ] || return 1
+  t=$(printf '%s\n' "$UI_TABLE" | $AWK -F'\t' -v q="$q" -v ymin="$ymin" -v ymax="$ymax" -v H="${H:-1000}" '
+    index($2, q) > 0 {
+      b = $4; if (b == "") next
+      gsub(/[][]/, " ", b); gsub(/,/, " ", b); gsub(/ +/, " ", b); split(b, p, " ")
+      if (p[4] == "") next
+      cy = int((p[2] + p[4]) / 2); r = (cy * 100) / H
+      if (r < ymin || r > ymax) next
+      print $2; exit
+    }')
+  [ -n "$t" ] || return 1
+  printf '%s' "$t" | sed -n 's/.*\(^\|[^0-9]\)\([0-9][0-9]*\)[^0-9]*\/[[:space:]]*\([0-9][0-9]*\).*/\2 \3/p'
+}
+
+# 앱 카드의 (N/40회)를 읽어 ADS_TODAY 를 앱 값으로 맞춘다.
+# 12-13: 우리 카운터는 40/40인데 앱 카드는 0/40회로 리셋돼 있어 하루치 광고를 통째로 놓쳤다.
+ad_sync_from_app() {
+  local pair n mx
+  load_daily
+  pair=$(ui_pair "광고 시청하기") || pair=$(ui_pair "/40회") || return 1
+  n=${pair% *}; mx=${pair#* }
+  case "$n" in ''|*[!0-9]*) return 1 ;; esac
+  case "$mx" in ''|*[!0-9]*|0) mx="$DAILY_AD_MAX" ;; esac
+  [ "$mx" -ge 5 ] && [ "$mx" -le 200 ] || return 1
+  if [ "$n" -ne "$ADS_TODAY" ]; then
+    log INFO "앱 광고 카운터 동기화 ${ADS_TODAY}→${n}/${mx}"
+    fb_send "AD_SYNC app=$n/$mx was=$ADS_TODAY"
+    ADS_TODAY="$n"; save_daily
+  fi
+  AD_FULL_APP=$([ "$n" -ge "$mx" ] && echo 1 || echo 0)
+  return 0
+}
+
+# 앱 카드의 '현재 N/10번 놓았어요'를 읽어 REWARDS_TODAY 를 앱 값으로 맞춘다.
+reward_sync_from_app() {
+  local pair n mx
+  load_daily
+  pair=$(ui_pair "번 놓았어요") || return 1
+  n=${pair% *}; mx=${pair#* }
+  case "$n" in ''|*[!0-9]*) return 1 ;; esac
+  case "$mx" in ''|*[!0-9]*|0) return 1 ;; esac
+  [ "$mx" -ge 2 ] && [ "$mx" -le 24 ] || return 1
+  REWARD_APP_MAX="$mx"
+  if [ "$n" -ne "$REWARDS_TODAY" ]; then
+    log INFO "앱 20분 리워드 동기화 ${REWARDS_TODAY}→${n}/${mx}"
+    fb_send "REWARD_SYNC app=$n/$mx was=$REWARDS_TODAY"
+    REWARDS_TODAY="$n"; save_daily
+  fi
+  return 0
+}
+
+# 20분 타임 혜택 '받기' — 카드 제목 기준으로 버튼을 찾아 누르고 앱 수치로 검증
+claim_time_benefit() {
+  local before after line i=0
+  [ "${DAILY_REWARD_MAX:-0}" -gt 0 ] || return 1
+  ui_refresh || return 1
+  on_rewards || return 1
+  reward_sync_from_app || true
+  before="$REWARDS_TODAY"
+  line=$(find_reward_btn_on_screen)
+  while [ -z "$line" ] && [ "$i" -lt 3 ]; do
+    i=$((i + 1))
+    scroll_content_up; sleep 1.2
+    ui_refresh || break
+    on_rewards || break
+    line=$(find_reward_btn_on_screen)
+  done
+  [ -n "$line" ] || return 1
+  tap_line "$line"; sleep 2
+  close_popups
+  ui_refresh || true
+  reward_sync_from_app || true
+  after="$REWARDS_TODAY"
+  if [ "$after" = "$before" ]; then
+    log INFO "20분 타임 혜택 탭함 — 앱 카운터 변화 미확인 (${after}/${DAILY_REWARD_MAX})"
+    fb_send "REWARD_TAP_UNVERIFIED today=$after/$DAILY_REWARD_MAX"
+  else
+    REWARDS=$((REWARDS + 1))
+    TEXT_PASS_CLAIMED=1
+    log INFO "20분 타임 혜택 수령 (오늘 ${after}/${DAILY_REWARD_MAX})"
+    fb_send "REWARD_OK src=text today=$after/$DAILY_REWARD_MAX n=$REWARDS"
+  fi
+  return 0
+}
+
+# 검색 결과 화면에서 한 번 검색하고 돌아온다
+search_one_query() {
+  [ -n "$W" ] && [ -n "$H" ] || return 1
+  # 상단 검색 입력창을 눌러 포커스 → 키워드 입력 → 엔터
+  tap $((W * 45 / 100)) $((H * 72 / 1000)); sleep 1
+  ash "input text \"$SEARCH_WORD\"" >/dev/null 2>&1
+  sleep 1
+  key KEYCODE_ENTER
+  sleep 3.5
+  ui_refresh || return 1
+  if ui_has "$SEARCH_WORD" sub 0 18; then return 0; fi
+  if ui_has_any "동영상" "사용자" "사운드" "검색 결과"; then return 0; fi
+  return 1
+}
+
+# 검색 화면에서 리워드 화면으로 복귀 (최대 5회 뒤로가기)
+search_exit_to_rewards() {
+  local i=0
+  while [ "$i" -lt 5 ]; do
+    i=$((i + 1))
+    if ui_refresh && on_rewards; then return 0; fi
+    back; sleep 1.4
+  done
+  ui_refresh && on_rewards
+}
+
+# 하루 '검색 6회' 미션 — 카드의 N/6 을 읽고, 앱이 올려줄 때만 다음 회차로 넘어간다
+search6_flow() {
+  [ "${SEARCH_MISSION:-1}" = "1" ] || return 0
+  load_daily
+  local title ty ymin ymax btn pair n mx i=0 fail=0 sc=0 nn
+  ui_refresh || return 0
+  on_rewards || return 0
+  title=$(ui_match "오늘 검색 6회" sub 0 100 | head -1)
+  while [ -z "$title" ] && [ "$sc" -lt 4 ]; do
+    sc=$((sc + 1))
+    scroll_content_up; sleep 1.2
+    ui_refresh || break
+    on_rewards || break
+    title=$(ui_match "오늘 검색 6회" sub 0 100 | head -1)
+  done
+  [ -n "$title" ] || return 0
+  ty=$(( $(printf '%s' "$title" | cut -f3) * 100 / H ))
+  pair=$(ui_pair "번 검색" "$((ty - 2))" "$((ty + 16))")
+  [ -n "$pair" ] || pair="0 6"
+  n=${pair% *}; mx=${pair#* }
+  case "$n" in ''|*[!0-9]*) n=0 ;; esac
+  case "$mx" in ''|*[!0-9]*|0) mx=6 ;; esac
+  [ "$n" -eq "$SEARCH_DONE" ] || { SEARCH_DONE="$n"; save_daily; }
+  [ "$n" -lt "$mx" ] || return 0
+  log INFO "검색 미션 시작 (${n}/${mx})"
+  while [ "$i" -lt "$mx" ] && [ "$n" -lt "$mx" ] && [ "$fail" -lt 2 ]; do
+    [ -f "$STOP_FILE" ] && return 1
+    i=$((i + 1))
+    ui_refresh || break
+    on_rewards || break
+    title=$(ui_match "오늘 검색 6회" sub 0 100 | head -1)
+    if [ -z "$title" ]; then
+      scroll_content_up; sleep 1.2
+      ui_refresh || break
+      title=$(ui_match "오늘 검색 6회" sub 0 100 | head -1)
+    fi
+    [ -n "$title" ] || break
+    ty=$(( $(printf '%s' "$title" | cut -f3) * 100 / H ))
+    ymin=$((ty - 2)); [ "$ymin" -lt 0 ] && ymin=0
+    ymax=$((ty + 16)); [ "$ymax" -gt 100 ] && ymax=100
+    btn=$(ui_match "검색" exact "$ymin" "$ymax" | head -1)
+    [ -n "$btn" ] || break
+    tap_line "$btn"; sleep 3.5
+    if ! search_one_query; then
+      fail=$((fail + 1))
+      log WARN "검색 미션 시도 실패 ($fail/2)"
+      fb_send "SEARCH6_FAIL n=$n try=$i"
+      search_exit_to_rewards || true
+      continue
+    fi
+    search_exit_to_rewards || true
+    ui_refresh || true
+    title=$(ui_match "오늘 검색 6회" sub 0 100 | head -1)
+    if [ -n "$title" ]; then
+      ty=$(( $(printf '%s' "$title" | cut -f3) * 100 / H ))
+      pair=$(ui_pair "번 검색" "$((ty - 2))" "$((ty + 16))")
+      if [ -n "$pair" ]; then
+        nn=${pair% *}
+        case "$nn" in ''|*[!0-9]*) nn="$n" ;; esac
+        if [ "$nn" = "$n" ]; then fail=$((fail + 1)); else fail=0; n="$nn"; fi
+      fi
+    fi
+    SEARCH_DONE="$n"; save_daily
+    log INFO "검색 미션 ${n}/${mx}"
+    fb_send "SEARCH6 n=$n/$mx"
+  done
+  if [ "$n" -ge "$mx" ]; then
+    log INFO "오늘 검색 ${mx}회 미션 완료"
+    fb_send "SEARCH6_DONE $n/$mx"
+  fi
+  return 0
+}
+
+# '광고 보면 추가 보상' — 시간당 1회, 카드에 시청하기가 살아 있을 때만
+bonus_ad_flow() {
+  [ "${BONUS_AD_MODE:-1}" = "1" ] || return 0
+  [ "${AD_MODE:-on}" = "off" ] && return 0
+  local now title ty btn sc=0 watched=3 fg
+  now=$(now_s)
+  [ $(( now - ${BONUS_AD_TS:-0} )) -lt 3600 ] && return 0
+  ui_refresh || return 0
+  on_rewards || return 0
+  title=$(ui_match "광고 보면 추가 보상" sub 0 100 | head -1)
+  while [ -z "$title" ] && [ "$sc" -lt 3 ]; do
+    sc=$((sc + 1))
+    scroll_content_up; sleep 1.2
+    ui_refresh || break
+    on_rewards || break
+    title=$(ui_match "광고 보면 추가 보상" sub 0 100 | head -1)
+  done
+  [ -n "$title" ] || return 0
+  ty=$(( $(printf '%s' "$title" | cut -f3) * 100 / H ))
+  btn=$(ui_match "시청하기" exact "$ty" "$((ty + 20))" | head -1)
+  [ -n "$btn" ] || return 0
+  tap_line "$btn"
+  log INFO "추가 보상 광고 시작"
+  fb_send "BONUS_AD_START"
+  while [ "$watched" -lt 45 ]; do
+    [ -f "$STOP_FILE" ] && return 1
+    sleep 3; watched=$((watched + 3))
+    fg=$(fg_pkg)
+    if [ "$fg" != "$PKG" ]; then
+      if is_ad_pkg "$fg" || is_launcher_pkg "$fg"; then
+        ensure_tiktok || return 1
+        sleep 2
+        continue
+      fi
+      return 1
+    fi
+    if [ "$watched" -ge 15 ] && ui_refresh && on_rewards; then break; fi
+  done
+  close_popups
+  ensure_reward_main >/dev/null || true
+  BONUS_AD_TS=$(now_s)
+  log INFO "추가 보상 광고 처리 (${watched}초)"
+  fb_send "BONUS_AD_DONE t=${watched}s"
+  return 0
+}
+
+# 리워드 화면 한 바퀴: 앱 수치 동기화 → 출석 → 내일 예약 → 20분 혜택 → 검색 6회 → 시간당 추가 보상
+# (60초 쿨다운: 같은 사이클에서 두 번 불려도 한 번만 돈다)
+rewards_text_pass() {
+  local now _t=0
+  now=$(now_s)
+  [ $(( now - ${TEXT_PASS_TS:-0} )) -lt 60 ] && return 0
+  ui_refresh || return 0
+  on_rewards || return 0
+  TEXT_PASS_TS=$now
+  TEXT_PASS_CLAIMED=0
+  # 추천 리워드(출석·20분 혜택·내일 예약)가 화면에 오도록 페이지 위로 올린다
+  while [ "$_t" -lt 3 ]; do
+    _t=$((_t + 1))
+    scroll_content_down; sleep 0.7
+  done
+  ui_refresh || return 0
+  on_rewards || return 0
+  reward_sync_from_app || true
+  ad_sync_from_app || true
+  daily_checkin_flow || true
+  daily_reserve_flow || true
+  claim_time_benefit || true
+  bonus_ad_flow || true
+  search6_flow || true
   return 0
 }
 
@@ -1984,6 +2266,30 @@ ensure_reward_main() {
   analyze_screen || true
 }
 
+# 픽셀로 찾은 타임혜택 슬롯을 눌러 받고, 앱 카드 수치로 확인한다
+blind_time_tap() {
+  local y="$1" before after
+  [ -n "$y" ] || return 1
+  reward_sync_from_app || true
+  before="$REWARDS_TODAY"
+  tap $((W * 81 / 100)) "$y"
+  sleep 2
+  ensure_reward_main >/dev/null || true
+  ui_refresh || true
+  reward_sync_from_app || true
+  after="$REWARDS_TODAY"
+  LAST_BLIND_REW_TS=$(now_s)
+  if [ "$after" != "$before" ]; then
+    REWARDS=$((REWARDS + 1))
+    log INFO "타임혜택 수령 y=$y (오늘 ${after}/${DAILY_REWARD_MAX})"
+    fb_send "REWARD_OK src=blind y=$y today=$after/$DAILY_REWARD_MAX"
+  else
+    log INFO "타임혜택 탭 y=$y — 앱 카운터 변화 미확인 (${after}/${DAILY_REWARD_MAX})"
+    fb_send "REWARD_BLIND_TAP y=$y today=$after/$DAILY_REWARD_MAX"
+  fi
+  return 0
+}
+
 reward_blind_flow() {
   local scan="" kind="" ban="-1" slots="" fhash="" _i=0
   scan=$(analyze_screen) || scan="$scan"
@@ -2007,22 +2313,40 @@ reward_blind_flow() {
   fi
 
   if [ "$kind" = "POPUP_MODAL" ]; then
-    # 모달은 back 으로 안 닫히는 경우가 많다(리워드 팝업). 중앙 아래 × → 실측 50%,69% → back 순서
-    local _pc
-    _pc=$(printf '%s\n' "$scan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
-    if [ -n "$_pc" ]; then tap ${_pc%,*} ${_pc#*,}; else tap $((W * 50 / 100)) $((H * 69 / 100)); fi
-    sleep 1.5
-    scan=$(analyze_screen) || scan="$scan"
-    kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-    if [ "$kind" = "POPUP_MODAL" ]; then
-      back; sleep 1.5
+    # 모달은 back 으로 안 닫히는 경우가 많다(리워드 팝업). 중앙 아래 × → 글자(나중에 하기/확인) → 실측 50%,70% → back 순서
+    local _m=0
+    while [ "$kind" = "POPUP_MODAL" ] && [ "$_m" -lt 3 ]; do
+      _m=$((_m + 1))
+      _pc=$(printf '%s\n' "$scan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
+      if [ -n "$_pc" ]; then
+        tap ${_pc%,*} ${_pc#*,}
+      elif ui_refresh && { tap_text "나중에 하기" exact || tap_text "확인" exact || tap_text "닫기" exact; }; then
+        :
+      else
+        tap $((W * 50 / 100)) $((H * 703 / 1000))
+      fi
+      sleep 1.5
       scan=$(analyze_screen) || scan="$scan"
       kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-    fi
+      if [ "$kind" = "POPUP_MODAL" ]; then
+        back; sleep 1.2
+        scan=$(analyze_screen) || scan="$scan"
+        kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+      fi
+    done
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
     slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
     fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
   fi
+
+  # 글자 기반 미션 한 바퀴 (출석·내일 예약·20분 혜택·검색 6회·시간당 추가 보상).
+  # 화면을 움직이므로 배너·슬롯 판정보다 먼저 돌리고, 광고 직전에 다시 스캔한다.
+  rewards_text_pass || true
+  scan=$(analyze_screen || true)
+  kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+  ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+  slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+  fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
   # 이미 지나쳤을 수 있으므로 먼저 위로 최대 2회 복귀 후, 아래로 최대 5회 스크롤하며 하늘색 배너 탐색
   if [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; then
@@ -2050,9 +2374,29 @@ reward_blind_flow() {
   done
 
   if [ "$kind" != "REWARD_MAIN" ] || [ -z "$slots" ] || [ "$slots" = "none" ]; then
-    log WARN "리워드 메인 화면 확인 실패 ($scan) — 재시작 복귀"
+    log WARN "배너·슬롯 미검출 ($scan) — 글자 기반으로 계속"
     fb_send "BLIND_SCAN_FAIL ${scan:-none}"
     fb_upload_live_screen "BLIND_SCAN_FAIL ${scan:-none}" &
+    # 카드가 바뀌어 배너가 화면에 없어도, 글자로 리워드 화면임이 확인되면 돌아가 앱 재시작 없이 계속한다
+    if ui_refresh && on_rewards; then
+      ad_sync_from_app || true
+      if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+        local ad_rc=0 ad_batch
+        ad_batch=$((DAILY_AD_MAX - ADS_TODAY)); [ "$ad_batch" -gt 5 ] && ad_batch=5
+        daily_ads "$ad_batch"; ad_rc=$?
+        back_to_feed; set_phase feed
+        [ "$ad_rc" -eq 1 ] && return 1
+        [ "$ad_rc" -eq 2 ] && return 3
+      fi
+      back_to_feed; set_phase feed
+      return 0
+    fi
+    ensure_reward_main >/dev/null || true
+    if ui_refresh && on_rewards; then
+      back_to_feed; set_phase feed
+      return 0
+    fi
+    log WARN "리워드 화면 복구 실패 — 앱 재시작"
     A shell am force-stop "$PKG" >/dev/null 2>&1 || true
     sleep 2
     launch_tiktok; sleep 4
@@ -2243,6 +2587,14 @@ reward_blind_flow() {
       cstreak=$((cstreak + 1))
       printf '%s' "$cstreak" >"$STATE_DIR/ad_fail_streak" 2>/dev/null || true
       if [ "$cstreak" -ge 3 ]; then
+        # 앱 카드가 아직 여유가 있으면(예: 앱 카운터가 따로 리셋됨) 오늘 광고를 끝내지 않는다
+        if ui_refresh && ad_sync_from_app && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+          printf '0' >"$STATE_DIR/ad_fail_streak" 2>/dev/null || true
+          log WARN "광고 ${cstreak}연속 실패지만 앱 카드가 ${ADS_TODAY}/${DAILY_AD_MAX} — 계속 시도"
+          fb_send "AD_STREAK_KEEP today=$ADS_TODAY/$DAILY_AD_MAX fails=$cstreak"
+          set_phase reward
+          return 3
+        fi
         ADS_TODAY="$DAILY_AD_MAX"; save_daily
         printf '0' >"$STATE_DIR/ad_fail_streak" 2>/dev/null || true
         log WARN "광고 닫기 ${cstreak}연속 실패 — 일일 한도/재고 소진으로 보고 오늘 광고 종료"
@@ -2260,6 +2612,7 @@ reward_blind_flow() {
     ADS_TODAY=$((ADS_TODAY + 1))
     save_daily
     printf '0' >"$STATE_DIR/ad_fail_streak" 2>/dev/null || true
+    [ "${UI_OK:-0}" = "1" ] && { ad_sync_from_app || true; }
     log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
     fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind"
     fb_upload_live_screen "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX" &
@@ -2267,12 +2620,7 @@ reward_blind_flow() {
     # 20분 타임혜택: 슬롯이 'O'(주황)이고 18% 이상일 때만 병행 수령
     local _now_r; _now_r=$(now_s)
     if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null && [ $((_now_r - ${LAST_BLIND_REW_TS:-0})) -ge "$REWARD_INTERVAL" ]; then
-      log INFO "타임혜택 20분 병행 수령 (y=$rew_y)"
-      tap $((W * 81 / 100)) "$rew_y"
-      sleep 2
-      ensure_reward_main >/dev/null || true
-      LAST_BLIND_REW_TS=$_now_r
-      fb_send "REWARD_BLIND_TAP y=$rew_y"
+      blind_time_tap "$rew_y"
     fi
     set_phase reward
     return 3
@@ -2280,11 +2628,7 @@ reward_blind_flow() {
 
   # 2) 광고 완료 후 20분 타임 혜택만 주황('O')일 때 수령
   if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null; then
-    log INFO "타임혜택 수령 (y=$rew_y)"
-    tap $((W * 81 / 100)) "$rew_y"
-    sleep 2
-    ensure_reward_main >/dev/null || true
-    fb_send "REWARD_BLIND_TAP y=$rew_y"
+    blind_time_tap "$rew_y"
   fi
   return 0
 }
@@ -2428,8 +2772,8 @@ reward_flow() {
   DUMP_FAIL_STREAK=0
   NOT_ON_REWARDS_STREAK=0
 
-  daily_checkin_flow || true
-  daily_reserve_flow || true
+  # 글자 기반 미션 한 바퀴 (출석·내일 예약·20분 혜택·검색 6회·시간당 추가 보상)
+  rewards_text_pass || true
   if ui_has "120/120분" sub || ui_has "6/6" sub || ui_has "10/10" sub || ui_has_any "오늘 리워드 완료" "오늘의 리워드 완료" || { ui_has "120분 시청" sub && ui_has "750 받" sub; }; then
     if [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ]; then
       REWARDS_TODAY="$DAILY_REWARD_MAX"
@@ -2442,14 +2786,8 @@ reward_flow() {
   if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ]; then
     log INFO "오늘 20분 리워드 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회 이미 완료"
     # 영상 120분 완료 뒤에도 타임 혜택 '받기' 버튼이 남아 있으면 먼저 챙김
-    local bonus_btn
-    bonus_btn=$(find_reward_btn_on_screen)
-    if [ -n "$bonus_btn" ]; then
-      tap_line "$bonus_btn"; sleep 2; close_popups
-      REWARDS=$((REWARDS + 1))
-      log INFO "타임 혜택 추가 수령 (누적 $REWARDS회)"
-      fb_send "REWARD_BONUS_OK n=$REWARDS"
-    fi
+    claim_time_benefit || true
+    bonus_ad_flow || true
     if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
       local ad_rc=0
       daily_ads $((DAILY_AD_MAX - ADS_TODAY)); ad_rc=$?
@@ -2468,12 +2806,16 @@ reward_flow() {
   [ "$AD_PRIORITY" = "1" ] && ad_target=$((DAILY_AD_MAX - ADS_TODAY))
 
   local rc
-  find_tap_reward_button; rc=$?
+  if [ "${TEXT_PASS_CLAIMED:-0}" = "1" ]; then
+    rc=0
+  else
+    find_tap_reward_button; rc=$?
+  fi
   if [ "$rc" -eq 0 ]; then
-    sleep 2
+    sleep 1
     close_popups
     REWARDS=$((REWARDS + 1))
-    REWARDS_TODAY=$((REWARDS_TODAY + 1))
+    reward_sync_from_app || REWARDS_TODAY=$((REWARDS_TODAY + 1))
     save_daily
     log INFO "포인트 받기 완료 (누적 $REWARDS회 · 오늘 ${REWARDS_TODAY}/${DAILY_REWARD_MAX}회)"
     fb_send "REWARD_OK n=$REWARDS today=$REWARDS_TODAY/$DAILY_REWARD_MAX t=$(ui_sig)"
@@ -2736,6 +3078,11 @@ run_loop() {
     fi
 
     load_daily
+    if [ "${DAILY_PROBE:-0}" = "1" ]; then
+      DAILY_PROBE=0
+      reward_flow
+      continue
+    fi
     if [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ] \
        && { [ "$DAILY_CHECKIN" != "1" ] || [ "$CHECKIN_DONE" = "1" ]; } \
        && { [ "$AD_MODE" = "off" ] || [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; }; then
@@ -2744,14 +3091,34 @@ run_loop() {
       if [ "$DAILY_DONE_STOP" = "1" ]; then
         return 0
       fi
-      local done_date="$DAILY_DATE"
+      local done_date="$DAILY_DATE" idle_t=0
       set_phase daily_wait
       stay_awake_off
       key KEYCODE_HOME
       while [ "$(date '+%Y%m%d')" = "$done_date" ]; do
         [ -f "$STOP_FILE" ] && { log INFO "중지 신호"; return 0; }
+        idle_t=$((idle_t + 1))
+        # 10분마다 앱 카드 수치를 다시 읽어 새로 생긴 리워드(시간당 추가 보상·카운터 리셋)를 챙긴다.
+        # 단, 사용자가 다른 앱을 쓰고 있으면 건드리지 않는다.
+        if [ "${IDLE_COLLECT:-1}" = "1" ] && [ "$idle_t" -ge 20 ]; then
+          idle_t=0
+          local ifg
+          ifg=$(fg_pkg)
+          if [ "$ifg" = "$PKG" ] || is_launcher_pkg "$ifg" || [ -z "$ifg" ]; then
+            log INFO "대기 중 재확인 — 앱 카드 수치 동기화"
+            fb_send "IDLE_PROBE"
+            stay_awake_on
+            DAILY_PROBE=1
+            set_phase feed
+            break
+          fi
+        fi
         sleep 30
       done
+      if [ "${DAILY_PROBE:-0}" = "1" ]; then
+        next_reward=$(now_s)
+        continue
+      fi
       load_daily
       stay_awake_on
       next_reward=$(now_s)
@@ -3178,6 +3545,22 @@ d	e')
   [ -n "$line" ] && echo "✔ 하단 탭 영역 필터" || { echo "✘ 하단 탭 영역 필터"; fail=1; }
   line=$(ui_match "포인트 받기" sub 88 100 | head -1)
   [ -z "$line" ] && echo "✔ 영역 밖 제외" || { echo "✘ 영역 밖 제외"; fail=1; }
+  UI_TABLE=""
+
+  # 3b) 앱 카드 수치 파싱 (광고 40회 / 20분 리워드 / 검색 6회)
+  local p
+  UI_TABLE=$(printf '%s\n' \
+    $'C\t매일 광고 시청하기(12/40회)\t\t[80,1500][1360,1600]' \
+    $'C\t현재 3/10번 놓았어요\t\t[80,2200][1360,2260]' \
+    $'C\t2/6번 검색\t\t[80,3000][600,3060]')
+  p=$(ui_pair "광고 시청하기")
+  [ "$p" = "12 40" ] && echo "✔ 광고 카운터 파싱 ($p)" || { echo "✘ 광고 카운터 파싱 ($p)"; fail=1; }
+  p=$(ui_pair "번 놓았어요")
+  [ "$p" = "3 10" ] && echo "✔ 20분 리워드 수치 파싱 ($p)" || { echo "✘ 20분 리워드 수치 파싱 ($p)"; fail=1; }
+  p=$(ui_pair "번 검색")
+  [ "$p" = "2 6" ] && echo "✔ 검색 미션 수치 파싱 ($p)" || { echo "✘ 검색 미션 수치 파싱 ($p)"; fail=1; }
+  p=$(ui_pair "광고 시청하기" 0 10)
+  [ -z "$p" ] && echo "✔ 영역 밖 수치 제외" || { echo "✘ 영역 밖 수치 제외 ($p)"; fail=1; }
   UI_TABLE=""
 
   # 4) 화면 크기 파싱
