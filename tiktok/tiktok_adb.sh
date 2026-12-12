@@ -1795,8 +1795,14 @@ rewards_text_pass() {
   local now _t=0
   now=$(now_s)
   [ $(( now - ${TEXT_PASS_TS:-0} )) -lt 60 ] && return 0
-  ui_refresh || return 0
-  on_rewards || return 0
+  if ! ui_refresh; then
+    sleep 1
+    ui_refresh || return 0
+  fi
+  if ! on_rewards; then
+    dbg "text_pass skip: not on rewards ($(ui_sig))"
+    return 0
+  fi
   TEXT_PASS_TS=$now
   TEXT_PASS_CLAIMED=0
   # 추천 리워드(출석·20분 혜택·내일 예약)가 화면에 오도록 페이지 위로 올린다
@@ -1806,8 +1812,12 @@ rewards_text_pass() {
   done
   ui_refresh || return 0
   on_rewards || return 0
-  reward_sync_from_app || true
-  ad_sync_from_app || true
+  if ! reward_sync_from_app; then
+    fb_send "REWARD_SYNC_MISS texts=$(ui_texts)"
+  fi
+  if ! ad_sync_from_app; then
+    fb_send "AD_SYNC_MISS texts=$(ui_texts)"
+  fi
   daily_checkin_flow || true
   daily_reserve_flow || true
   claim_time_benefit || true
@@ -3116,7 +3126,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE}"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1213a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
