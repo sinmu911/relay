@@ -1551,12 +1551,34 @@ ui_pair() {
   printf '%s' "$t" | sed -n 's/.*\(^\|[^0-9]\)\([0-9][0-9]*\)[^0-9]*\/[[:space:]]*\([0-9][0-9]*\).*/\2 \3/p'
 }
 
+# 카드 제목 아래(같은 카드 안)의 'N/M' 수치를 읽는다 — 글자가 여러 노드로 나뉘어도 찾는다
+ui_pair_below() { # ui_pair_below "<제목조각>" [offset%] → "N MAX"
+  local q="$1" off="${2:-18}" line ty t ymin ymax
+  [ -n "$UI_TABLE" ] && [ -n "$AWK" ] || return 1
+  line=$(ui_match "$q" sub 0 100 | head -1)
+  [ -n "$line" ] || return 1
+  ty=$(printf '%s' "$line" | cut -f3)
+  ymin=$(( ty * 100 / H - 2 )); [ "$ymin" -lt 0 ] && ymin=0
+  ymax=$(( ty * 100 / H + off )); [ "$ymax" -gt 100 ] && ymax=100
+  t=$(printf '%s\n' "$UI_TABLE" | $AWK -F'\t' -v ymin="$ymin" -v ymax="$ymax" -v H="${H:-1000}" '
+    $2 ~ /[0-9]+\/[0-9]+/ {
+      b = $4; if (b == "") next
+      gsub(/[][]/, " ", b); gsub(/,/, " ", b); gsub(/ +/, " ", b); split(b, p, " ")
+      if (p[4] == "") next
+      cy = int((p[2] + p[4]) / 2); r = (cy * 100) / H
+      if (r < ymin || r > ymax) next
+      print $2; exit
+    }')
+  [ -n "$t" ] || return 1
+  printf '%s' "$t" | sed -n 's/.*\(^\|[^0-9]\)\([0-9][0-9]*\)[^0-9]*\/[[:space:]]*\([0-9][0-9]*\).*/\2 \3/p'
+}
+
 # 앱 카드의 (N/40회)를 읽어 ADS_TODAY 를 앱 값으로 맞춘다.
 # 12-13: 우리 카운터는 40/40인데 앱 카드는 0/40회로 리셋돼 있어 하루치 광고를 통째로 놓쳤다.
 ad_sync_from_app() {
   local pair n mx
   load_daily
-  pair=$(ui_pair "광고 시청하기") || pair=$(ui_pair "/40회") || return 1
+  pair=$(ui_pair_below "매일 광고" 24) || pair=$(ui_pair "광고 시청하기") || pair=$(ui_pair "/40회") || return 1
   n=${pair% *}; mx=${pair#* }
   case "$n" in ''|*[!0-9]*) return 1 ;; esac
   case "$mx" in ''|*[!0-9]*|0) mx="$DAILY_AD_MAX" ;; esac
@@ -1574,7 +1596,7 @@ ad_sync_from_app() {
 reward_sync_from_app() {
   local pair n mx
   load_daily
-  pair=$(ui_pair "번 놓았어요") || return 1
+  pair=$(ui_pair_below "20분마다 찾아오는" 20) || pair=$(ui_pair_below "타임 혜택" 20) || pair=$(ui_pair "번 놓았어요") || return 1
   n=${pair% *}; mx=${pair#* }
   case "$n" in ''|*[!0-9]*) return 1 ;; esac
   case "$mx" in ''|*[!0-9]*|0) return 1 ;; esac
@@ -1665,7 +1687,7 @@ search6_flow() {
   done
   [ -n "$title" ] || return 0
   ty=$(( $(printf '%s' "$title" | cut -f3) * 100 / H ))
-  pair=$(ui_pair "번 검색" "$((ty - 2))" "$((ty + 16))")
+  pair=$(ui_pair_below "오늘 검색 6회" 16) || pair=$(ui_pair "번 검색" "$((ty - 2))" "$((ty + 16))")
   [ -n "$pair" ] || pair="0 6"
   n=${pair% *}; mx=${pair#* }
   case "$n" in ''|*[!0-9]*) n=0 ;; esac
@@ -1703,7 +1725,7 @@ search6_flow() {
     title=$(ui_match "오늘 검색 6회" sub 0 100 | head -1)
     if [ -n "$title" ]; then
       ty=$(( $(printf '%s' "$title" | cut -f3) * 100 / H ))
-      pair=$(ui_pair "번 검색" "$((ty - 2))" "$((ty + 16))")
+      pair=$(ui_pair_below "오늘 검색 6회" 16) || pair=$(ui_pair "번 검색" "$((ty - 2))" "$((ty + 16))")
       if [ -n "$pair" ]; then
         nn=${pair% *}
         case "$nn" in ''|*[!0-9]*) nn="$n" ;; esac
@@ -2266,6 +2288,22 @@ ensure_reward_main() {
   analyze_screen || true
 }
 
+# 화면에 '매일 광고' 카드가 있으면 그 카드의 시작/시청 버튼을 글자로 누른다 (오탭 방지)
+ad_tap_button_text() {
+  local line ty ymin ymax btn
+  [ -n "$UI_TABLE" ] && [ -n "$AWK" ] || return 1
+  line=$(ui_match "매일 광고" sub 0 100 | head -1)
+  [ -n "$line" ] || return 1
+  ty=$(printf '%s' "$line" | cut -f3)
+  ymin=$(( ty * 100 / H - 2 )); [ "$ymin" -lt 0 ] && ymin=0
+  ymax=$(( ty * 100 / H + 22 )); [ "$ymax" -gt 100 ] && ymax=100
+  btn=$(ui_match "시작" exact "$ymin" "$ymax" | head -1)
+  [ -z "$btn" ] && btn=$(ui_match "시청" exact "$ymin" "$ymax" | head -1)
+  [ -n "$btn" ] || return 1
+  tap_line "$btn"
+  return 0
+}
+
 # 픽셀로 찾은 타임혜택 슬롯을 눌러 받고, 앱 카드 수치로 확인한다
 blind_time_tap() {
   local y="$1" before after
@@ -2430,6 +2468,8 @@ reward_blind_flow() {
   ad_y="${ad_slot%:*}"; ad_st="${ad_slot#*:}"
 
   # 1) 매일 광고 시청하기: 슬롯이 'O'(주황)일 때만 탭, 'G'(회색)면 쿨다운 대기
+  #    게이트 직전에 앱 카드 수치를 다시 읽는다 (우리 카운터가 어제 값으로 낡았을 수 있다)
+  if ui_refresh; then ad_sync_from_app || true; fi
   if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] && [ -n "$ad_y" ]; then
     if [ "$ad_st" = "G" ]; then
       log INFO "매일 광고 버튼 회색(쿨다운/완료) y=$ad_y — 대기"
@@ -2437,13 +2477,29 @@ reward_blind_flow() {
       return 3
     fi
     log INFO "매일 광고 후보 검증 (${ADS_TODAY}→$((ADS_TODAY + 1))/${DAILY_AD_MAX}, 기본 y=$ad_y)"
+    # 1-0) 글자로 '매일 광고' 카드의 시작/시청 버튼을 직접 찾아 누른다 (잭팟·상자 오탭 방지)
+    local used_text=0
+    if [ "${UI_OK:-0}" = "1" ] && ad_tap_button_text; then
+      sleep 3
+      if is_search_screen; then
+        log WARN "매일 광고 글자 탭 → 검색 화면(오탭) — 되돌아감"
+        fb_send "AD_BLIND_WRONG_SLOT y=text"
+        back; sleep 1.2; back; sleep 1.5
+      else
+        used_text=1
+        log INFO "매일 광고 글자 탭"
+      fi
+    fi
     # 후보 = 배너 위 주황 버튼 모두(배너에 가까운 쪽부터).
     # 탭만으로는 광고인지 알 수 없어서(오늘처럼 '검색' 카드를 누르면 검색 화면이 열린다)
     # 탭 후 검증 → 오탭이면 그 y를 오늘 하루 기억하고 다음 후보로 넘어간다.
-    local cand cand_n=0 c_i cy=0 started=0 wrong=0
+    local cand cand_n=0 c_i cy=0 started="$used_text" wrong=0
     cand=$(printf '%s\n' "$above" | awk -F: '$2 == "O" { print $1 }' | sort -rn)
-    [ -z "$cand" ] && { fb_send "AD_BLIND_NO_SLOT"; return 3; }
+    if [ "$used_text" != "1" ] && [ -z "$cand" ]; then
+      fb_send "AD_BLIND_NO_SLOT"; return 3
+    fi
     for cy in $cand; do
+      [ "$used_text" = "1" ] && break
       [ "$c_i" -ge 3 ] && break
       c_i=$((c_i + 1))
       cand_n=$((cand_n + 1))
@@ -2620,7 +2676,8 @@ reward_blind_flow() {
     # 20분 타임혜택: 슬롯이 'O'(주황)이고 18% 이상일 때만 병행 수령
     local _now_r; _now_r=$(now_s)
     if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null && [ $((_now_r - ${LAST_BLIND_REW_TS:-0})) -ge "$REWARD_INTERVAL" ]; then
-      blind_time_tap "$rew_y"
+      # 글자로 받기 버튼을 찾을 수 있으면 글자 우선, 안 되면(dump 불가)에만 픽셀 탭
+      if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else blind_time_tap "$rew_y"; fi
     fi
     set_phase reward
     return 3
@@ -2628,7 +2685,7 @@ reward_blind_flow() {
 
   # 2) 광고 완료 후 20분 타임 혜택만 주황('O')일 때 수령
   if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null; then
-    blind_time_tap "$rew_y"
+    if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else blind_time_tap "$rew_y"; fi
   fi
   return 0
 }
@@ -3561,6 +3618,18 @@ d	e')
   [ "$p" = "2 6" ] && echo "✔ 검색 미션 수치 파싱 ($p)" || { echo "✘ 검색 미션 수치 파싱 ($p)"; fail=1; }
   p=$(ui_pair "광고 시청하기" 0 10)
   [ -z "$p" ] && echo "✔ 영역 밖 수치 제외" || { echo "✘ 영역 밖 수치 제외 ($p)"; fail=1; }
+  # 제목과 수치가 다른 노드로 나뉜 경우 (실기기 덤프 형태)
+  UI_TABLE=$(printf '%s\n' \
+    $'C\t매일 광고 시청하기\t\t[80,1500][1000,1560]' \
+    $'C\t(7/40회)\t\t[80,1570][600,1620]' \
+    $'C\t20분마다 찾아오는 타임 혜택\t\t[80,2000][1360,2060]' \
+    $'C\t현재 5/10번 놓았어요\t\t[80,2600][1360,2660]')
+  p=$(ui_pair_below "매일 광고" 24)
+  [ "$p" = "7 40" ] && echo "✔ 카드 제목 아래 수치 파싱 ($p)" || { echo "✘ 카드 제목 아래 수치 파싱 ($p)"; fail=1; }
+  p=$(ui_pair_below "20분마다 찾아오는" 20)
+  [ "$p" = "5 10" ] && echo "✔ 20분 카드 아래 수치 파싱 ($p)" || { echo "✘ 20분 카드 아래 수치 파싱 ($p)"; fail=1; }
+  p=$(ui_pair "번 놓았어요")
+  [ "$p" = "5 10" ] && echo "✔ 한 줄 리워드 수치 파싱 ($p)" || { echo "✘ 한 줄 리워드 수치 파싱 ($p)"; fail=1; }
   UI_TABLE=""
 
   # 4) 화면 크기 파싱
