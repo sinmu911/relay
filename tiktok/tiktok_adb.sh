@@ -3090,13 +3090,16 @@ reward_blind_flow() {
       # 탭 직전에 다시 스캔해 좌표가 낡지 않았는지 확인한다 (교환센터·이벤트 화면 오탭 방지)
       local _fresh _fpill _fbtns
       _fresh=$(analyze_screen || true)
-      # 스크롤 직후 화면이 잠깐 비는(리스트 재렌더) 구간이 있어 한 번 더 본다
+      _fpill=$(ad_pill "$_fresh")
+      if [ -z "$_fpill" ]; then
+        # 리스트 재렌더로 순간적으로 판정이 흔들릴 수 있어 한 번 더 본다
+        sleep 1.2; _fresh=$(analyze_screen || true); _fpill=$(ad_pill "$_fresh")
+      fi
+      # 구조(배너/그림 카드 위 카드의 주황 버튼)가 확인되면 탭한다. 그것도 없고 리워드 화면도 아니면 취소.
       case "$(scan_kind "$_fresh")" in
         REWARD_MAIN) : ;;
-        *) sleep 1.2; _fresh=$(analyze_screen || true) ;;
+        *) [ -n "$_fpill" ] || { log INFO "탭 직전 화면이 리워드 메인이 아님 — 광고 탭 취소"; fb_send "AD_STALE_SCAN"; return 3; } ;;
       esac
-      case "$(scan_kind "$_fresh")" in REWARD_MAIN) : ;; *) log INFO "탭 직전 화면이 리워드 메인이 아님 — 광고 탭 취소"; fb_send "AD_STALE_SCAN"; return 3 ;; esac
-      _fpill=$(ad_pill "$_fresh")
       if [ -z "$_fpill" ]; then
         # 배너를 못 찾았을 때: 그 자리에 주황 버튼이 아직 있는지만 본다(낡은 좌표 오탭 차단)
         _fbtns=$(printf '%s\n' "$_fresh" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$cy" -v tol="$((H * 22 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
