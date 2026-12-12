@@ -2050,7 +2050,7 @@ for _a, _b in cards:
             _tot += 1
             if (r + g + b) // 3 >= 50 and (max(r, g, b) - min(r, g, b)) >= 45:
                 _col += 1
-    if _tot and _col * 100 // _tot >= 25:
+    if _tot and _col * 100 // _tot >= 33 and (_b - _a) >= h * 12 // 100:
         imgc.append((_a, _b))
 imgc_str = ",".join(f"{a}:{b}" for a, b in imgc)
 
@@ -2415,7 +2415,7 @@ with open(sys.argv[1], "rb") as f:
                 _tot += 1
                 if (r + g + b) // 3 >= 50 and (max(r, g, b) - min(r, g, b)) >= 45:
                     _col += 1
-        if _tot and _col * 100 // _tot >= 25:
+        if _tot and _col * 100 // _tot >= 33 and (_b - _a) >= h * 12 // 100:
             imgc.append((_a, _b))
     imgc_str = ",".join(f"{a}:{b}" for a, b in imgc)
 
