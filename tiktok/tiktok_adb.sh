@@ -2049,7 +2049,7 @@ for yy in range(int(h * 0.845), int(h * 0.875), 4):
         btot += 1
         if (r + g + b) // 3 < 60:
             bdark += 1
-btnblk = 1 if (btot and bdark * 100 // btot >= 90) else 0
+btnblk = 1 if (btot and bdark * 100 // btot >= 50) else 0
 
 
 slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
@@ -2400,7 +2400,7 @@ with open(sys.argv[1], "rb") as f:
             btot += 1
             if (r + g + b) // 3 < 60:
                 bdark += 1
-    btnblk = 1 if (btot and bdark * 100 // btot >= 90) else 0
+    btnblk = 1 if (btot and bdark * 100 // btot >= 50) else 0
 
     # 광고 화면(리워드 영상 광고) 판정 — 상태표시줄 바로 아래 오른쪽 띠가 검정이고 그 안에 흰 × 글리프.
     # 12-13 실측: 광고 × 는 1440x3120 에서 (1338,228) = 92.9%,7.3%. 예전 CLOSE 탐색은
@@ -2628,16 +2628,18 @@ reserve_blind_flow() { # 0=처리(했거나 이미 됨), 그 외=대상 없음
     local dc bb
     dc=$(printf '%s\n' "$scan" | sed -n 's/.*DOTCHK=\([01]\).*/\1/p')
     bb=$(printf '%s\n' "$scan" | sed -n 's/.*BTNBLK=\([01]\).*/\1/p')
+    # 이미 예약된 화면(포인트 예약 단계 흰 체크)이면 아무것도 누르지 않고 되돌아온다
+    if [ "$dc" = "1" ]; then
+      RESERVE_DONE=1; save_daily
+      log INFO "내일 리워드 이미 예약됨 (y=$pill)"
+      fb_send "RESERVE_ALREADY y=$pill"
+      back; sleep 1.5
+      return 0
+    fi
     if [ "$bb" != "1" ]; then
       log INFO "예약 페이지 아님 (y=$pill, btnblk=$bb) — 되돌림"
       back; sleep 1.2; back; sleep 1.5
       continue
-    fi
-    if [ "$dc" = "1" ]; then
-      RESERVE_DONE=1; save_daily
-      fb_send "RESERVE_ALREADY y=$pill"
-      back; sleep 1.5
-      return 0
     fi
     tap $((W * 50 / 100)) $((H * 853 / 1000)); sleep 3
     scan=$(analyze_screen || true)
