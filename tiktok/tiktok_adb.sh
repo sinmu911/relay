@@ -2767,9 +2767,19 @@ search6_blind_flow() { # 0=처리
 # 광고 카드 버튼 후보 y 목록. 배너가 보이면 배너 위 마지막 카드 버튼(매일 광고)이 1순위.
 # 잭팟 그림이 바뀌면 배너(하늘색) 판정이 흔들려 후보가 비는 일이 있어, 나머지 주황 버튼도
 # 후보로 올린다(탭 후 광고 화면인지 검증하고 아니면 되돌아온다).
+# 배너 위 카드의 주황 버튼 y. 하늘색 배너가 없으면 그림 카드 기준으로 보정한 스캔을 쓴다.
+ad_pill() { # ad_pill "<scan>"
+  local scan="$1" _ban
+  _ban=$(scan_ban "$scan")
+  if [ "${_ban:-0}" -gt 0 ] 2>/dev/null; then
+    case "$scan" in *BANNER=*) scan=$(printf '%s' "$scan" | sed "s/BANNER=[-0-9]*/BANNER=$_ban/") ;; esac
+  fi
+  ad_card_pill "$scan"
+}
+
 ad_candidates() { # ad_candidates "<scan>" [max]
   local scan="$1" max="${2:-3}" pill out="" b n
-  pill=$(ad_card_pill "$scan" || true)
+  pill=$(ad_pill "$scan" || true)
   [ -n "$pill" ] && out="$pill"
   for b in $(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v lo="$((H * 15 / 100))" -v hi="$((H * 82 / 100))" '$1+0>=lo && $1+0<=hi { print $1 }'); do
     n=$(printf '%s\n' $out | grep -c . || true)
@@ -3063,7 +3073,7 @@ reward_blind_flow() {
       local _fresh _fpill _fbtns
       _fresh=$(analyze_screen || true)
       case "$_fresh" in *KIND=REWARD_MAIN*) : ;; *) log INFO "탭 직전 화면이 리워드 메인이 아님 — 광고 탭 취소"; fb_send "AD_STALE_SCAN"; return 3 ;; esac
-      _fpill=$(ad_card_pill "$_fresh")
+      _fpill=$(ad_pill "$_fresh")
       if [ -z "$_fpill" ]; then
         # 배너를 못 찾았을 때: 그 자리에 주황 버튼이 아직 있는지만 본다(낡은 좌표 오탭 차단)
         _fbtns=$(printf '%s\n' "$_fresh" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$cy" -v tol="$((H * 22 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
