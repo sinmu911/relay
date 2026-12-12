@@ -2944,21 +2944,17 @@ reward_blind_flow() {
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
   fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
-  # 이미 지나쳤을 수 있으므로 먼저 위로 최대 2회 복귀 후, 아래로 최대 5회 스크롤하며 하늘색 배너 탐색
+  # 어떤 스크롤 위치에서 시작했든 맨 위로 올린 뒤, 작은 스텝으로 내려가며 배너(또는 그림 카드)를 찾는다.
+  # (관성이 큰 스와이프로 광고 카드를 한 번에 지나쳐 AD_STALE_SCAN 이 나던 문제 — 12-13 실측)
   if [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; then
-    local _up=0
-    while [ "$_up" -lt 2 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
-      case "$scan" in ERR=*) break ;; esac
-      swipe $((W * 50 / 100)) $((H * 40 / 100)) $((W * 50 / 100)) $((H * 62 / 100)) 650; sleep 1.2
-      scan=$(analyze_screen) || scan="$scan"
-      kind=$(scan_kind "$scan")
-      ban=$(scan_ban "$scan")
-      slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
-      fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
-      _up=$((_up + 1))
-    done
+    rewards_scroll_top
+    scan=$(analyze_screen) || scan="$scan"
+    kind=$(scan_kind "$scan")
+    ban=$(scan_ban "$scan")
+    slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+    fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
   fi
-  while [ "$_i" -lt 9 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
+  while [ "$_i" -lt 12 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
     case "$scan" in ERR=*) break ;; esac
     # 짧고 느린 스와이프 — 관성으로 광고 카드를 한 번에 지나쳐 버리지 않게(12-13 실측)
     swipe $((W * 50 / 100)) $((H * 60 / 100)) $((W * 50 / 100)) $((H * 45 / 100)) 650; sleep 1.3
