@@ -2635,9 +2635,14 @@ reward_blind_flow() {
     fi
     for cy in $cand; do
       [ "$c_i" -ge 1 ] && break
-      [ "$c_i" -ge 3 ] && break
       c_i=$((c_i + 1))
       cand_n=$((cand_n + 1))
+      # 탭 직전에 다시 스캔해 좌표가 낡지 않았는지 확인한다 (교환센터·이벤트 화면 오탭 방지)
+      local _fresh _fpill
+      _fresh=$(analyze_screen || true)
+      case "$_fresh" in *KIND=REWARD_MAIN*) : ;; *) log INFO "탭 직전 화면이 리워드 메인이 아님 — 광고 탭 취소"; fb_send "AD_STALE_SCAN"; return 3 ;; esac
+      _fpill=$(ad_card_pill "$_fresh")
+      [ -n "$_fpill" ] && cy="$_fpill"
       tap $((W * 81 / 100)) "$cy"
       sleep 3
       local post_scan post_kind post_hash post_closec
