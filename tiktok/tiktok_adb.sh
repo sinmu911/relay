@@ -2736,6 +2736,19 @@ search6_blind_flow() { # 0=처리
   ensure_tiktok || return 0
   back_to_feed
   sleep 1
+  # 피드·검색 화면은 uiautomator 덤프가 된다(리워드 페이지만 안 됨 — 12-13 실측).
+  # 댓글 입력창이 열려 있으면 input text 가 댓글로 들어갈 수 있으므로 그때는 건너뛴다.
+  if ui_refresh; then
+    if ui_has "말 한마디" sub; then
+      back; sleep 1
+      ui_refresh || true
+    fi
+    if ui_has "말 한마디" sub; then
+      log WARN "댓글 입력창이 열려 있어 검색 미션 건너뜀"
+      fb_send "SEARCH6_SKIP comment_sheet"
+      return 0
+    fi
+  fi
   while [ "$i" -lt 6 ] && [ "$n" -lt 6 ]; do
     i=$((i+1))
     [ -f "$STOP_FILE" ] && return 0
@@ -2750,6 +2763,14 @@ search6_blind_flow() { # 0=처리
       *Search*) : ;;
       *) log WARN "검색 화면 아님($fgact) — 검색 미션 중단"; back; sleep 1; return 0 ;;
     esac
+    # 입력 전 한 번 더 확인: 댓글 입력창("말 한마디")이 보이면 절대 입력하지 않는다
+    if ui_refresh; then
+      if ui_has "말 한마디" sub; then
+        log WARN "댓글 입력창 감지 — 입력하지 않고 검색 미션 중단"
+        fb_send "SEARCH6_SKIP comment_sheet2"
+        back; sleep 1; return 0
+      fi
+    fi
     ash "input text \"$SEARCH_WORD\"" >/dev/null 2>&1
     sleep 1
     tap $((W * 933 / 1000)) $((H * 70 / 1000)); sleep 4
