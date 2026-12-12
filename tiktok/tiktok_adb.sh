@@ -191,11 +191,11 @@ load_daily() {
     case "$r" in ''|*[!0-9]*) : ;; *) REWARDS_TODAY="$r" ;; esac
     case "$a" in ''|*[!0-9]*) : ;; *) ADS_TODAY="$a" ;; esac
   fi
-  # 오탐된 ADS_TODAY 리셋 (STATE_DIR/ad_fix_v3 없을 때만 1회)
-  if [ ! -f "$STATE_DIR/ad_fix_v3" ]; then
+  # 오탐된 ADS_TODAY 리셋 (STATE_DIR/ad_fix_v4 없을 때만 1회)
+  if [ ! -f "$STATE_DIR/ad_fix_v4" ]; then
     [ "$ADS_TODAY" -gt 0 ] && { ADS_TODAY=0; save_daily; }
     mkdir -p "$STATE_DIR" 2>/dev/null
-    touch "$STATE_DIR/ad_fix_v3" 2>/dev/null || true
+    touch "$STATE_DIR/ad_fix_v4" 2>/dev/null || true
   fi
   return 0
 }
@@ -3063,7 +3063,7 @@ d	e')
 
   # 8b) 일일 상태 저장/복원 + PIL 합성 화면 판정 테스트
   ( STATE_DIR=$(mktemp -d)
-    touch "$STATE_DIR/ad_fix_v3"
+    touch "$STATE_DIR/ad_fix_v4"
     CHECKIN_DONE=1; RESERVE_DONE=1; REWARDS_TODAY=6; ADS_TODAY=15; save_daily
     CHECKIN_DONE=0; RESERVE_DONE=0; REWARDS_TODAY=0; ADS_TODAY=0; DAILY_DATE=""; load_daily
     [ "$CHECKIN_DONE" = "1" ] && [ "$RESERVE_DONE" = "1" ] && [ "$REWARDS_TODAY" = "6" ] && [ "$ADS_TODAY" = "15" ] && echo "✔ 일일 상태 저장/복원" || { echo "✘ 일일 상태 저장/복원"; exit 1; }
