@@ -1918,7 +1918,9 @@ for y in (int(h * 0.42), int(h * 0.52), int(h * 0.62)):
         center_pts.append((r + g + b) // 3)
 edge_avg = sum(edge_pts) // len(edge_pts)
 center_avg = sum(center_pts) // len(center_pts)
-is_modal = (edge_avg < 105 and center_avg > edge_avg + 65)
+min9 = min(center_pts)
+modalc = 1 if min9 >= 200 else 0
+is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
 
 # 화면 종류 판정 (실제 하늘색 배너가 보일 때만 REWARD_MAIN — 상단 원판/돼지저금통 오탐 방지)
 kind = "AD_OR_SUB"
@@ -1951,6 +1953,27 @@ for x0, x1, pen in [(int(w * 0.82), int(w * 0.98), 0), (int(w * 0.02), int(w * 0
         if best_x is None or score < best_x[0]:
             best_x = (score, cx, cy)
 close_xy = f"{best_x[1]},{best_x[2]}" if best_x else "none"
+
+# 광고 화면 우상단 × (상태표시줄 아래, 검정 배경 위 흰 글리프)
+adx = "none"; adbar = 0
+abx0, abx1 = int(w * 0.86), int(w * 0.995)
+aby0, aby1 = int(h * 0.045), int(h * 0.108)
+apts = []; adark = 0; atot = 0
+for yy in range(aby0, aby1, 3):
+    for xx in range(abx0, abx1, 3):
+        r, g, b = im.getpixel((xx, yy))
+        lv = (r + g + b) // 3
+        atot += 1
+        if lv < 60:
+            adark += 1
+        elif lv >= 120:
+            apts.append((xx, yy))
+if atot and adark >= atot * 55 // 100:
+    adbar = 1
+    if 6 <= len(apts) <= 900:
+        axs = [p[0] for p in apts]; ays = [p[1] for p in apts]
+        if (max(axs) - min(axs)) <= w * 0.09 and (max(ays) - min(ays)) <= h * 0.05:
+            adx = f"{sum(axs) // len(axs)},{sum(ays) // len(ays)}"
 
 # 모달 하단 중앙의 작은 × (리워드를 받았어요 / 내일 다시 오세요 팝업) 탐지.
 # 딤드 배경 위 밝은 글리프 덩어리만 채택하고, 주변 4방향 중 2곳 이상이 어두워야 한다.
@@ -2003,7 +2026,7 @@ cards_str = ",".join(f"{a}:{b}" for a, b in cards)
 slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
 btns_str = ",".join(str(y) for y in orange_btns)
 grays_str = ",".join(str(y) for y in gray_btns)
-print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c}")
+print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc}")
 PY
 }
 
@@ -2226,7 +2249,12 @@ with open(sys.argv[1], "rb") as f:
             center_pts.append((r + g + b) // 3)
     edge_avg = sum(edge_pts) // len(edge_pts)
     center_avg = sum(center_pts) // len(center_pts)
-    is_modal = (edge_avg < 105 and center_avg > edge_avg + 65)
+    # 모달 판정: 중앙에 "밝은 카드"가 꽉 차 있어야 한다(min9).
+    # 예전 기준(중앙 평균만)은 광고 영상(어두운 배경 + 밝은 자막)을 모달로 오판해
+    # 닫기 버튼 대신 50%,69% 를 계속 눌러 AD_CLOSE_FAIL 을 만들었다(12-13 실측).
+    min9 = min(center_pts)
+    modalc = 1 if min9 >= 200 else 0
+    is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
 
     kind = "AD_OR_SUB"
     if is_modal:
@@ -2313,10 +2341,33 @@ with open(sys.argv[1], "rb") as f:
                 cards.append((cst, y))
     cards_str = ",".join(f"{a}:{b}" for a, b in cards)
 
+    # 광고 화면(리워드 영상 광고) 판정 — 상태표시줄 바로 아래 오른쪽 띠가 검정이고 그 안에 흰 × 글리프.
+    # 12-13 실측: 광고 × 는 1440x3120 에서 (1338,228) = 92.9%,7.3%. 예전 CLOSE 탐색은
+    # y 2~15% 를 훑어 상태표시줄 아이콘(밝은 글리프)을 × 로 잡았고, 그래서 광고가 안 닫혔다.
+    adx = "none"; adbar = 0
+    abx0, abx1 = int(w * 0.86), int(w * 0.995)
+    aby0, aby1 = int(h * 0.045), int(h * 0.108)
+    apts = []; adark = 0; atot = 0
+    for yy in range(aby0, aby1, 3):
+        for xx in range(abx0, abx1, 3):
+            r, g, b = px(xx, yy)
+            lv = (r + g + b) // 3
+            atot += 1
+            if lv < 60:
+                adark += 1
+            elif lv >= 120:
+                apts.append((xx, yy))
+    if atot and adark >= atot * 55 // 100:
+        adbar = 1
+        if 6 <= len(apts) <= 900:
+            axs = [p[0] for p in apts]; ays = [p[1] for p in apts]
+            if (max(axs) - min(axs)) <= w * 0.09 and (max(ays) - min(ays)) <= h * 0.05:
+                adx = f"{sum(axs) // len(axs)},{sum(ays) // len(ays)}"
+
     slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
     btns_str = ",".join(str(y) for y in orange_btns)
     grays_str = ",".join(str(y) for y in gray_btns)
-    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c}")
+    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc}")
 PY
 }
 
@@ -2479,6 +2530,71 @@ ad_tap_button_text() {
   [ -n "$btn" ] || return 1
   tap_line "$btn"
   return 0
+}
+
+# 광고 카드 버튼 후보 y 목록. 배너가 보이면 배너 위 마지막 카드 버튼(매일 광고)이 1순위.
+# 잭팟 그림이 바뀌면 배너(하늘색) 판정이 흔들려 후보가 비는 일이 있어, 나머지 주황 버튼도
+# 후보로 올린다(탭 후 광고 화면인지 검증하고 아니면 되돌아온다).
+ad_candidates() { # ad_candidates "<scan>" [max]
+  local scan="$1" max="${2:-3}" pill out="" b n
+  pill=$(ad_card_pill "$scan" || true)
+  [ -n "$pill" ] && out="$pill"
+  for b in $(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v lo="$((H * 15 / 100))" -v hi="$((H * 82 / 100))" '$1+0>=lo && $1+0<=hi { print $1 }'); do
+    n=$(printf '%s\n' $out | grep -c . || true)
+    [ "${n:-0}" -ge "$max" ] && break
+    case " $out " in *" $b "*) continue ;; esac
+    out="$out $b"
+  done
+  printf '%s\n' $out | head -n "$max"
+}
+
+# 광고 닫기 — 글자 덤프가 죽어 있어도 픽셀만으로 끝까지 간다 (12-13 실측 경로)
+#   ① 광고 우상단 ×(ADX) → ② '광고 시청하고 추가 리워드 받기' 팝업은 '나중에 하기'(50%,61.35%)
+#   ③ 일반 리워드 모달은 CLOSE_C → ④ 그래도 리워드가 아니면 뒤로가기
+blind_ad_close() { # 0=리워드 복귀 확인, 1=실패
+  local try=0 scan kind adx modalc adbar c fg
+  while [ "$try" -lt 7 ]; do
+    try=$((try + 1))
+    scan=$(analyze_screen || true)
+    kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+    adx=$(printf '%s\n' "$scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+    modalc=$(printf '%s\n' "$scan" | sed -n 's/.*MODALC=\([01]\).*/\1/p')
+    adbar=$(printf '%s\n' "$scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
+    fg=$(fg_pkg)
+    if [ "$kind" = "REWARD_MAIN" ] || { [ "$kind" = "REWARD_SCROLL" ] && [ "$fg" = "$PKG" ]; }; then
+      return 0
+    fi
+    # ② 광고 위 흰 카드 = "광고 시청하고 추가 리워드 받기" → 나중에 하기
+    if [ "$modalc" = "1" ] && [ "$adbar" = "1" ]; then
+      log INFO "추가 리워드 팝업 → 나중에 하기 (${try}번째)"
+      fb_send "AD_EXTRA_POPUP_SKIP try=$try"
+      tap $((W * 50 / 100)) $((H * 6135 / 10000)); sleep 2
+      continue
+    fi
+    # ① 광고 화면 우상단 ×
+    if [ -n "$adx" ]; then
+      log INFO "광고 × 탭 $adx (${try}번째)"
+      fb_send "AD_CLOSE_TAP x=$adx try=$try"
+      tap ${adx%,*} ${adx#*,}; sleep 2.5
+      continue
+    fi
+    # ①-b × 글리프를 못 찾았지만 광고 화면(검정 띠)이면 실측 좌표(92.9%,7.3%)
+    if [ "$adbar" = "1" ] && [ "$modalc" != "1" ]; then
+      log INFO "광고 화면(× 미검출) — 실측 좌표 탭 (${try}번째)"
+      fb_send "AD_CLOSE_TAP x=fixed try=$try"
+      tap $((W * 929 / 1000)) $((H * 73 / 1000)); sleep 2.5
+      continue
+    fi
+    # ③ 일반 리워드 모달(중앙 아래 × → 나중에 하기 자리)
+    if [ "$kind" = "POPUP_MODAL" ]; then
+      c=$(printf '%s\n' "$scan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
+      if [ -n "$c" ]; then tap ${c%,*} ${c#*,}; else tap $((W * 50 / 100)) $((H * 6135 / 10000)); fi
+      sleep 2; continue
+    fi
+    # ④ 이벤트·검색·스토어 등 다른 화면
+    back; sleep 1.5
+  done
+  return 1
 }
 
 # 픽셀로 찾은 타임혜택 슬롯을 눌러 받고, 앱 카드 수치로 확인한다
@@ -2695,30 +2811,35 @@ reward_blind_flow() {
     if [ "$used_text" = "1" ]; then
       local cand="" cand_n=1 c_i=0 cy=0 started=1 wrong=0
     else
-      local cand cand_n=1 c_i=0 cy=0 started=0 wrong=0
-      # 1) 배너 카드 바로 위 카드(매일 광고)의 주황 버튼 — 구조 기반 1순위
-      cand=$(ad_card_pill "$scan")
+      local cand cand_n=0 c_i=0 cy=0 started=0 wrong=0
+      cand=$(ad_candidates "$scan" 3)
       if [ -z "$cand" ]; then
-        # 2) 배너 바로 위 주황 버튼(가장 가까운 하나만)
-        cand=$(printf '%s\n' "$above" | awk -F: '$2 == "O" { print $1 }' | sort -rn | head -1)
-        [ -z "$cand" ] && { fb_send "AD_BLIND_NO_SLOT"; pixel_reward_sweep || true; return 3; }
+        log INFO "광고 후보 버튼 없음 — 픽셀 리워드 스위프"
+        fb_send "AD_BLIND_NO_SLOT"
+        pixel_reward_sweep || true
+        return 3
       fi
       started=0
     fi
     for cy in $cand; do
-      [ "$c_i" -ge 1 ] && break
+      [ "$c_i" -ge 3 ] && break
       c_i=$((c_i + 1))
       cand_n=$((cand_n + 1))
       # 탭 직전에 다시 스캔해 좌표가 낡지 않았는지 확인한다 (교환센터·이벤트 화면 오탭 방지)
-      local _fresh _fpill
+      local _fresh _fpill _fbtns
       _fresh=$(analyze_screen || true)
       case "$_fresh" in *KIND=REWARD_MAIN*) : ;; *) log INFO "탭 직전 화면이 리워드 메인이 아님 — 광고 탭 취소"; fb_send "AD_STALE_SCAN"; return 3 ;; esac
       _fpill=$(ad_card_pill "$_fresh")
       if [ -z "$_fpill" ]; then
-        log INFO "탭 직전 재스캔에서 광고 카드 버튼을 못 찾음 — 낡은 좌표로 누르지 않는다"
-        fb_send "AD_STALE_SCAN reason=no_pill"
-        pixel_reward_sweep || true
-        return 3
+        # 배너를 못 찾았을 때: 그 자리에 주황 버튼이 아직 있는지만 본다(낡은 좌표 오탭 차단)
+        _fbtns=$(printf '%s\n' "$_fresh" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$cy" -v tol="$((H * 22 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
+        if [ -n "$_fbtns" ]; then
+          _fpill="$_fbtns"
+        else
+          log INFO "탭 직전 재스캔에서 후보 y=$cy 버튼이 사라짐 — 다음 후보"
+          fb_send "AD_STALE_SCAN reason=moved"
+          continue
+        fi
       fi
       cy="$_fpill"
       tap $((W * 81 / 100)) "$cy"
@@ -2756,6 +2877,17 @@ reward_blind_flow() {
         fb_send "AD_BLIND_NOT_STARTED y=$cy"
         continue
       fi
+      # 광고 화면인지 확인: 우상단 ×/검정 띠(ADX·ADBAR). 아니면 이벤트·영상 화면이므로 되돌아간다.
+      local post_adx post_adbar
+      post_adx=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+      post_adbar=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
+      if [ -z "$post_adx" ] && [ "$post_adbar" != "1" ] && [ "$post_kind" != "AD_OR_SUB" ]; then
+        wrong=$((wrong + 1))
+        log WARN "광고 후보 y=$cy → 광고 화면 아님($post_kind) — 되돌아가 다음 후보"
+        fb_send "AD_BLIND_WRONG_SCREEN y=$cy kind=$post_kind"
+        back; sleep 1.2; back; sleep 1.5
+        continue
+      fi
       started=1; ad_y="$cy"
       break
     done
@@ -2767,9 +2899,10 @@ reward_blind_flow() {
     fi
     fb_send "AD_START n=$((ADS_TODAY + 1))/$DAILY_AD_MAX mode=blind y=$ad_y"
 
-    # 적응형 광고 시청 루프: 최소 18초 이후 X 버튼 출현/복귀 감시, 최대 54초
-    local watched=3 fg="" early_close=0
-    while [ "$watched" -lt 54 ]; do
+    # 광고 시청 대기: 30초 광고 + 로딩. 42초부터 × 가 살아 있으면 닫기 단계로 넘긴다(최대 60초).
+    # (예전에는 상태표시줄을 × 로 오판해 27초에 조기 이탈 → 광고가 아직 재생 중인데 닫기 시도 → 실패)
+    local watched=3 fg="" wscan wkind wadx
+    while [ "$watched" -lt 60 ]; do
       [ -f "$STOP_FILE" ] && return 1
       sleep 3; watched=$((watched + 3))
       fg=$(fg_pkg)
@@ -2783,65 +2916,20 @@ reward_blind_flow() {
         fi
         return 1
       fi
-      if [ "$watched" -ge 18 ]; then
-        local wscan wkind wclose wclosec
-        wscan=$(analyze_screen || true)
-        wkind=$(printf '%s\n' "$wscan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-        wclose=$(printf '%s\n' "$wscan" | sed -n 's/.*CLOSE=\([^ ]*\).*/\1/p')
-        wclosec=$(printf '%s\n' "$wscan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
-        if [ "$wkind" = "REWARD_MAIN" ]; then
-          early_close=1; break
-        fi
-        if [ -n "$wclosec" ] && [ "$watched" -ge 12 ]; then
-          log INFO "광고 중 리워드 팝업(중앙 아래 ×) 출현 ${watched}초 — 조기 닫기"
-          early_close=1; break
-        fi
-        if [ "$watched" -ge 27 ] && [ -n "$wclose" ] && [ "$wclose" != "none" ]; then
-          early_close=1; break
-        fi
+      [ "$watched" -ge 42 ] || continue
+      wscan=$(analyze_screen || true)
+      wkind=$(printf '%s\n' "$wscan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+      wadx=$(printf '%s\n' "$wscan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+      if [ "$wkind" = "REWARD_MAIN" ]; then
+        log INFO "광고가 스스로 닫혀 리워드 복귀 (${watched}초)"
+        break
       fi
+      if [ -n "$wadx" ]; then break; fi
     done
 
-    # 다중 전략 광고 닫기 (2단계 광고까지 REWARD_MAIN 복귀 확인)
+    # 광고 닫기 (픽셀 전용 경로 — × → 추가 리워드 팝업 나중에 하기 → 리워드 복귀 확인)
     local retry=0 ad_closed=0 cscan ckind cclose cclosec
-    while [ "$retry" -lt 8 ]; do
-      close_popups
-      cscan=$(analyze_screen || true)
-      ckind=$(printf '%s\n' "$cscan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-      cclose=$(printf '%s\n' "$cscan" | sed -n 's/.*CLOSE=\([^ ]*\).*/\1/p')
-      cclosec=$(printf '%s\n' "$cscan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
-      if [ "$ckind" = "REWARD_MAIN" ]; then
-        ad_closed=1; break
-      fi
-      retry=$((retry + 1))
-      # 모달 하단 중앙 × (픽셀로 찾은 좌표 → 없으면 실측 50%,69%)
-      if [ "$ckind" = "POPUP_MODAL" ] || { [ -n "$cclosec" ] && [ "$cclosec" != "none" ]; }; then
-        if [ -n "$cclosec" ] && [ "$cclosec" != "none" ]; then
-          tap ${cclosec%,*} ${cclosec#*,}
-        else
-          tap $((W * 50 / 100)) $((H * 69 / 100))
-        fi
-        sleep 1.5
-        continue
-      fi
-      if [ "$retry" -le 3 ] && [ -n "$cclose" ] && [ "$cclose" != "none" ]; then
-        tap ${cclose%,*} ${cclose#*,}
-        sleep 1.5
-        continue
-      fi
-      case "$retry" in
-        1|2) tap $((W * 93 / 100)) $((H * 60 / 1000)); sleep 1.5 ;;
-        3)   tap $((W * 8 / 100)) $((H * 60 / 1000)); sleep 1.5 ;;
-        4)   tap $((W * 92 / 100)) $((H * 85 / 1000)); sleep 1.5 ;;
-        5)   tap $((W * 50 / 100)) $((H * 69 / 100)); sleep 1.5 ;;
-        6)
-          back; sleep 1.5
-          fg=$(fg_pkg)
-          [ "$fg" = "$PKG" ] || { ensure_tiktok || true; sleep 2; }
-          ;;
-        7|8) tap_rewards_tab; sleep 3 ;;
-      esac
-    done
+    if blind_ad_close; then ad_closed=1; fi
 
     if [ "$ad_closed" -ne 1 ]; then
       cscan=$(analyze_screen || true)
@@ -3337,7 +3425,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1213a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1213b"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
