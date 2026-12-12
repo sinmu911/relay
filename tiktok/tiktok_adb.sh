@@ -1952,33 +1952,8 @@ is_search_screen() {
   return 1
 }
 
-# 오탭한 광고 후보 y를 오늘 하루 기억해 두고 다음 사이클에서 건너뛴다
-ad_bad_slots_file() { printf '%s/ad_bad_slots_%s' "$STATE_DIR" "$(date '+%Y%m%d')"; }
-ad_slot_is_bad() {
-  local f y b ts by now
-  f=$(ad_bad_slots_file)
-  [ -r "$f" ] || return 1
-  y="${1:-0}"
-  now=$(date '+%s')
-  while IFS= read -r b; do
-    case "$b" in ''|*[!0-9:]*) continue ;; esac
-    ts="${b%%:*}"; by="${b##*:}"
-    case "$ts" in ''|*[!0-9]*) continue ;; esac
-    case "$by" in ''|*[!0-9]*) continue ;; esac
-    [ $(( now - ts )) -gt 1800 ] && continue   # 30분 지난 기억은 무시(스크롤 위치가 바뀌었을 수 있음)
-    [ $(( y > by ? y - by : by - y )) -le 90 ] && return 0
-  done <"$f"
-  return 1
-}
-ad_slot_mark_bad() {
-  local f
-  f=$(ad_bad_slots_file)
-  printf '%s:%s\n' "$(date '+%s')" "${1:-0}" >>"$f" 2>/dev/null || true
-  if [ "$(wc -l <"$f" 2>/dev/null || echo 0)" -gt 12 ]; then
-    tail -n 12 "$f" >"$f.tmp" 2>/dev/null && mv -f "$f.tmp" "$f" 2>/dev/null
-  fi
-  return 0
-}
+# 오탭한 광고 후보는 같은 사이클에서만 건너뛴다
+# (y값은 스크롤에 따라 같은 값이 정답 광고 카드일 때도 있어서 저장하지 않는다)
 
 # 확실한 REWARD_MAIN 화면 복구 상태 머신
 ensure_reward_main() {
@@ -2127,21 +2102,25 @@ reward_blind_flow() {
     for cy in $cand; do
       [ "$c_i" -ge 3 ] && break
       c_i=$((c_i + 1))
-      if ad_slot_is_bad "$cy"; then
-        log INFO "광고 후보 y=$cy 오탭 이력 → 건너뜀"
-        continue
-      fi
       cand_n=$((cand_n + 1))
       tap $((W * 81 / 100)) "$cy"
       sleep 3
       local post_scan post_kind post_hash post_closec
       if is_search_screen; then
         wrong=$((wrong + 1))
-        log WARN "광고 후보 y=$cy → 검색 화면(오탭) — 이 후보 기억하고 복귀"
+        log WARN "광고 후보 y=$cy → 검색 화면(오탭) — 되돌아가 다음 후보 확인"
         fb_send "AD_BLIND_WRONG_SLOT y=$cy act=$(fg_act | cut -c1-60)"
-        ad_slot_mark_bad "$cy"
         back; sleep 1.2; back; sleep 1.5
+        local rscan rkind rhash
+        rscan=$(analyze_screen || true)
+        rkind=$(printf '%s\n' "$rscan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+        rhash=$(printf '%s\n' "$rscan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+        if [ "$rkind" = "REWARD_MAIN" ] && [ "$rhash" = "$fhash" ]; then
+          # 같은 스크롤 상태로 돌아왔으면 후보 좌표가 유효 → 다음 후보 시도
+          continue
+        fi
         close_popups
+        fb_send "AD_BLIND_NO_START cand=$cand_n wrong=$wrong"
         return 3
       fi
       post_scan=$(analyze_screen || true)
@@ -2365,6 +2344,15 @@ reward_flow() {
   fi
   if ! on_rewards; then
     recover_wrong_screen
+    ui_refresh || true
+  fi
+  # 검색 화면에 남아 있으면 back으로 빠져나와 포인트 탭 재진입
+  if ! on_rewards && is_search_screen; then
+    log WARN "검색 화면에 있음 → 뒤로가기로 복귀"
+    fb_send "RECOVER_FROM_SEARCH where=reward_flow"
+    back; sleep 1.2; back; sleep 1.5
+    tap_rewards_tab; sleep 3
+    close_popups
     ui_refresh || true
   fi
   if ! on_rewards; then
