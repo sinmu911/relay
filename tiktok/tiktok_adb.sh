@@ -3093,6 +3093,11 @@ reward_blind_flow() {
       # 탭 직전에 다시 스캔해 좌표가 낡지 않았는지 확인한다 (교환센터·이벤트 화면 오탭 방지)
       local _fresh _fpill _fbtns
       _fresh=$(analyze_screen || true)
+      # 스크롤 직후 화면이 잠깐 비는(리스트 재렌더) 구간이 있어 한 번 더 본다
+      case "$(scan_kind "$_fresh")" in
+        REWARD_MAIN) : ;;
+        *) sleep 1.2; _fresh=$(analyze_screen || true) ;;
+      esac
       case "$(scan_kind "$_fresh")" in REWARD_MAIN) : ;; *) log INFO "탭 직전 화면이 리워드 메인이 아님 — 광고 탭 취소"; fb_send "AD_STALE_SCAN"; return 3 ;; esac
       _fpill=$(ad_pill "$_fresh")
       if [ -z "$_fpill" ]; then
