@@ -6,7 +6,7 @@
 <title>피클 합동 비서실</title>
 <meta name="theme-color" content="#f4efe7">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 · 제미나이 · 코덱스 · 가을이 · 여름이 · 열하루 · 팀장 · 구글블로그 · 티스토리가 함께 일하는 서준님의 12인 합동 비서실 현황판">
+<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 · 제미나이 · 코덱스 · 가을이 · 여름이 · 열하루 · 팀장 · 구글 · 카카오가 함께 일하는 서준님의 12인 합동 비서실 현황판">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8a4e3'/%3E%3Ccircle cx='24' cy='30' r='4.2' fill='%233b3552'/%3E%3Ccircle cx='40' cy='30' r='4.2' fill='%233b3552'/%3E%3Cpath d='M26 42q6 6 12 0' stroke='%233b3552' stroke-width='3.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -651,8 +651,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .chip[data-name="팀장"]{background:#fdeceb;border-color:#f3c6c0;color:#9c2b2b}
 .chip.room-all{background:#f3f0fa;border-color:#d9d2ea;color:#5a4b86;font-weight:600}
 .chip.room-all:hover{background:#eae4f6}
-.chip[data-name="구글블로그"]{background:#f1f8e9;border-color:#d9e8c0;color:#557a1e}
-.chip[data-name="티스토리"]{background:#e0f2f1;border-color:#bfe3e0;color:#00695c}
+.chip[data-name="구글"]{background:#f1f8e9;border-color:#d9e8c0;color:#557a1e}
+.chip[data-name="카카오"]{background:#e0f2f1;border-color:#bfe3e0;color:#00695c}
 .composer{position:relative;flex:0 0 auto;border-top:1px solid var(--line2);background:#fff;
   padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
 .row{display:flex;gap:8px;align-items:flex-end}
@@ -1076,8 +1076,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <button class="chip" type="button" data-name="여름이">@여름이</button>
           <button class="chip" type="button" data-name="열하루">@열하루</button>
           <button class="chip" type="button" data-name="팀장">@팀장</button>
-          <button class="chip" type="button" data-name="구글블로그">@구글블로그</button>
-          <button class="chip" type="button" data-name="티스토리">@티스토리</button>
+          <button class="chip" type="button" data-name="구글">@구글</button>
+          <button class="chip" type="button" data-name="카카오">@카카오</button>
         </div>
         <form class="composer" id="form">
           <div class="reply-bar" id="replyBar" hidden>
@@ -1145,7 +1145,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
         코덱스(<code>codex</code>)·GPT(<code>gpt</code>) <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>) — 두 세션은 같은 한도를 쓰므로 카드는 코덱스 한 장이고, 빈 칸은 서로 채워 줘요(중복 합산 없음),
         클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)도 같은 계정이라 같은 값을 함께 보여 줘요(중복 합산 없음),
         제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
-        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>) <code>remaining_pct</code>·<code>session_pct</code>·<code>weekly_pct</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요. 뮤즈 3인은 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화). 팀장(<code>keyring</code>)·구글블로그(<code>gublog</code>)·티스토리(<code>tistory</code>)도 같은 규약으로, 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화).
+        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>) <code>remaining_pct</code>·<code>session_pct</code>·<code>weekly_pct</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요. 뮤즈 3인은 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화). 팀장(<code>keyring</code>)·구글(<code>gublog</code>)·카카오(<code>tistory</code>)도 같은 규약으로, 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화).
       </p>
     </section>
   </main>
@@ -1197,8 +1197,8 @@ const TEAM = [
   { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "인스타", duties: ["인스타그램 포스팅", "릴스"] },
   { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "쓰레드 수시", duties: ["쓰레드 수시 포스팅", "AI · 신제품 정보"] },
   { key: "keyring", team: "keyring", name: "팀장", alias: ["keyring", "키링"], plate: "keyring", color: "#c0392b", role: "총괄", duties: ["키링팀 총괄", "검수 · 승인"] },
-  { key: "gublog", team: "keyring", name: "구글블로그", alias: ["google", "gblog"], plate: "keyring", color: "#7cb342", role: "구글블로그", duties: ["구글블로그 글 작성", "매일 3편"] },
-  { key: "tistory", team: "keyring", name: "티스토리", alias: ["tstory", "tist"], plate: "keyring", color: "#00897b", role: "티스토리", duties: ["티스토리 글 작성", "매일 3편"] }
+  { key: "gublog", team: "keyring", name: "구글", alias: ["구글블로그", "google", "gblog"], plate: "keyring", color: "#7cb342", role: "구글", duties: ["구글 블로그 글 작성", "매일 3편"] },
+  { key: "tistory", team: "keyring", name: "카카오", alias: ["티스토리", "tstory", "tist"], plate: "keyring", color: "#00897b", role: "카카오", duties: ["카카오 티스토리 글 작성", "매일 3편"] }
 ];
 const KEYS = TEAM.map((t) => t.key);
 const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
@@ -1212,7 +1212,7 @@ const ROOMS = [
   { key: "ai", name: "AI팀", icon: "🤖", sub: "클로드 · 제미나이 · 코덱스", members: ["claude", "gemini", "codex"] },
   { key: "pickle", name: "피클팀", icon: "🥒", sub: "열매달 · 겨울이 · 맥모닝", members: ["yeolmaedal", "gyeouri", "macmorning"] },
   { key: "muse", name: "뮤즈팀", icon: "🎵", sub: "가을이 · 여름이 · 열하루", members: ["gaeuli", "yeoreumi", "yeolharu"] },
-  { key: "keyring", name: "키링팀", icon: "🔑", sub: "팀장 · 구글블로그 · 티스토리", members: ["keyring", "gublog", "tistory"] }
+  { key: "keyring", name: "키링팀", icon: "🔑", sub: "팀장 · 구글 · 카카오", members: ["keyring", "gublog", "tistory"] }
 ];
 const ROOM_MAP = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
 const ROOM_STORE = "pickle-office-room";
@@ -1241,8 +1241,8 @@ const NAME_TO_KEY = {
   "여름이": "yeoreumi", "여름": "yeoreumi", "yeoreumi": "yeoreumi", "yeoreum": "yeoreumi",
   "열하루": "yeolharu", "yeolharu": "yeolharu", "haru": "yeolharu",
   "팀장": "keyring", "keyring": "keyring", "키링": "keyring",
-  "구글블로그": "gublog", "구글": "gublog", "gublog": "gublog", "google": "gublog",
-  "티스토리": "tistory", "tstory": "tistory", "tistory": "tistory",
+  "구글": "gublog", "구글블로그": "gublog", "gublog": "gublog", "google": "gublog",
+  "카카오": "tistory", "티스토리": "tistory", "tstory": "tistory", "tistory": "tistory",
   "yeolmaedal": "yeolmaedal", "gyeouri": "gyeouri", "gyeoul": "gyeouri",
   "macmorning": "macmorning", "mcmorning": "macmorning", "서준": "user"
 };
@@ -1816,8 +1816,8 @@ async function addDecision() {
          reportSummary · updatedAt · assignedAt · sourceMsgId
    같은 id를 브리지가 쓰면 그 값이 기본업무 템플릿 위에 덮인다(없으면 템플릿이 그대로 보인다). */
 const DAILY_TEMPLATES = {
-  gublog: [{ id: "blog", title: "구글블로그 일일 1편 개선·발행" }],
-  tistory: [{ id: "tistory", title: "티스토리 일일 발행" }],
+  gublog: [{ id: "blog", title: "구글 블로그 일일 1편 개선·발행" }],
+  tistory: [{ id: "tistory", title: "카카오 티스토리 일일 발행" }],
   keyring: [{ id: "keyring_lead", title: "키링팀 진행 총괄·점검" }],
   gaeuli: [{ id: "muse_lead", title: "인스타·스레드 운영 총괄" }],
   yeoreumi: [{ id: "instagram", title: "인스타그램 포스팅·릴스" }],
