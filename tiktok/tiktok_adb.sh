@@ -145,7 +145,7 @@ log() { # log LEVEL MESSAGE...
   [ -n "${RUN_LOG:-}" ] && printf '%s\n' "$line" >>"$RUN_LOG" 2>/dev/null
   return 0
 }
-dbg() { [ "$DEBUG" = "1" ] && log DBG "$@"; return 0; }
+dbg() { log DBG "$@"; fb_send "DBG $*" >/dev/null 2>&1; return 0; }
 
 save_state() { # 실행 중 상태를 파일로 (status 명령용)
   {
