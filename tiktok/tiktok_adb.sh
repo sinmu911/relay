@@ -2073,6 +2073,78 @@ urllib.request.urlopen(req, timeout=10).read()
 PY
 }
 
+# 실측 캡처 업로드: 현재 $STATE_DIR/tk_sc.raw 를 1/3 PNG 로 /images/tk_probe_<label> 에 올린다.
+# (광고 닫기 경로를 눈으로 확인할 때 쓴다 — probe 명령)
+probe_upload() { # probe_upload <label>
+  [ "$FB_ON" = "1" ] || return 0
+  local label="$1" raw_local="$STATE_DIR/tk_sc.raw" b64=""
+  [ -s "$raw_local" ] || return 0
+  [ -n "$FB_TOKEN" ] || fb_login || return 0
+  b64=$(_raw_to_small_png_b64 "$raw_local" || true)
+  [ -n "$b64" ] || return 0
+  python3 - "$FB_DB/images/tk_probe_$label.json?auth=$FB_TOKEN" "$SID" "$label" "$b64" <<'PY' 2>/dev/null || true
+import json, sys, time, urllib.request
+url, sid, info, b64 = sys.argv[1:5]
+payload = json.dumps({"png_b64": b64, "sid": sid, "info": info, "ts": int(time.time() * 1000)}).encode()
+req = urllib.request.Request(url, data=payload, method="PUT", headers={"Content-Type": "application/json"})
+urllib.request.urlopen(req, timeout=15).read()
+PY
+}
+
+# probe scan            — 지금 화면 1장 (분석값 + PNG 를 RTDB 로)
+# probe ad [4,8,12,...] — 리워드에서 매일 광고 카드를 1회 탭하고 시점별로 캡처·분석(닫기 UI 실측)
+cmd_probe() {
+  local mode="${1:-scan}" times="${2:-4,8,12,18,26,34,42,50}" scan kind pill t0 t wait i=0 out
+  command -v "$ADB_BIN" >/dev/null 2>&1 || { echo "adb 없음"; return 1; }
+  adb_ok || { echo "ADB 미연결"; return 1; }
+  WM_OK=0; wm_size >/dev/null 2>&1 && WM_OK=1
+  [ "$WM_OK" = "1" ] || { echo "화면 크기 확인 실패"; return 1; }
+  ensure_screen >/dev/null 2>&1 || true
+  case "$mode" in
+    scan)
+      scan=$(analyze_screen || true)
+      printf '%s\n' "$scan"
+      probe_upload scan
+      fb_send "PROBE scan $(printf '%s' "$scan" | cut -c1-200)"
+      ;;
+    ad)
+      ensure_tiktok >/dev/null 2>&1 || true
+      scan=$(analyze_screen || true)
+      kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+      if [ "$kind" != "REWARD_MAIN" ] && [ "$kind" != "REWARD_SCROLL" ]; then
+        tap_rewards_tab; sleep 3
+        close_popups
+      fi
+      rewards_scroll_top
+      scan=$(analyze_screen || true)
+      pill=$(ad_card_pill "$scan" || true)
+      if [ -z "$pill" ]; then
+        printf 'no_pill %s\n' "$scan"
+        probe_upload nopill
+        fb_send "PROBE no_pill"
+        return 1
+      fi
+      printf 'tap pill y=%s | %s\n' "$pill" "$(printf '%s' "$scan" | cut -c1-200)"
+      fb_send "PROBE_TAP y=$pill"
+      tap $((W * 81 / 100)) "$pill"
+      t0=$(now_s)
+      for t in $(printf '%s' "$times" | tr ',' ' '); do
+        case "$t" in ''|*[!0-9]*) continue ;; esac
+        wait=$(( t - ( $(now_s) - t0 ) ))
+        [ "$wait" -gt 0 ] && sleep "$wait"
+        i=$((i + 1))
+        out=$(analyze_screen || true)
+        probe_upload "t$(printf '%02d' "$t")"
+        printf 't=%ss %s\n' "$t" "$out"
+        fb_send "PROBE t=${t}s $(printf '%s' "$out" | cut -c1-170)"
+      done
+      ;;
+    *)
+      echo "probe scan|ad"; return 1 ;;
+  esac
+  return 0
+}
+
 # 순수 Python 표준 라이브러리 전용 .raw 화면 분석기 (Termux에 PIL 없을 때)
 _analyze_raw_py() {
   python3 - "$1" <<'PY' 2>/dev/null
@@ -3928,6 +4000,7 @@ main() {
     host|addr|ip) cmd_host ;;
     act)       resolve_activity ;;
     dump)      wm_size; ui_refresh && { echo "${W}x${H}"; ui_texts; echo; ui_sig; } || echo "dump 실패" ;;
+    probe)     cmd_probe "$@" ;;
     start)     cmd_start "$@" ;;
     run)       cmd_start "$@" ;;
     once)      cmd_once "$@" ;;

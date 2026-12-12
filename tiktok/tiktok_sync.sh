@@ -227,7 +227,7 @@ print(d.get("id",""), d.get("action",""), d.get("status",""), sep="\t")' 2>/dev/
   last_id=$(cat "${CMD_ID_FILE}" 2>/dev/null || true)
   [ "${cid}" != "${last_id}" ] || return 0
   case "${caction}" in
-    bg|restart|launch|screen|adb|launch_app|stop_app)
+    bg|restart|launch|screen|adb|launch_app|stop_app|probe)
       if ! adb devices 2>/dev/null | grep -qE '[[:space:]]device$'; then
         bash "${TARGET}" connect >/dev/null 2>&1 || true
       fi
@@ -310,6 +310,9 @@ PY
           out="rejected_adb_args"
           ;;
       esac
+      ;;
+    probe)
+      out=$(bash "${TARGET}" probe ${cargs} 2>&1 | head -c 2500 || true)
       ;;
   esac
   local payload
