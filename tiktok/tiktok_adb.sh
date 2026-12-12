@@ -2629,7 +2629,7 @@ reward_blind_flow() {
       if [ -z "$cand" ]; then
         # 2) 배너 바로 위 주황 버튼(가장 가까운 하나만)
         cand=$(printf '%s\n' "$above" | awk -F: '$2 == "O" { print $1 }' | sort -rn | head -1)
-        [ -z "$cand" ] && { fb_send "AD_BLIND_NO_SLOT"; return 3; }
+        [ -z "$cand" ] && { fb_send "AD_BLIND_NO_SLOT"; pixel_reward_sweep || true; return 3; }
       fi
       started=0
     fi
@@ -2645,6 +2645,7 @@ reward_blind_flow() {
       if [ -z "$_fpill" ]; then
         log INFO "탭 직전 재스캔에서 광고 카드 버튼을 못 찾음 — 낡은 좌표로 누르지 않는다"
         fb_send "AD_STALE_SCAN reason=no_pill"
+        pixel_reward_sweep || true
         return 3
       fi
       cy="$_fpill"
@@ -2689,6 +2690,7 @@ reward_blind_flow() {
     if [ "$started" -ne 1 ]; then
       log INFO "광고 후보 ${cand_n}개 모두 시작 확인 안 됨(오탭 ${wrong}) — 쿨다운"
       fb_send "AD_BLIND_NO_START cand=$cand_n wrong=$wrong"
+      pixel_reward_sweep || true
       return 3
     fi
     fb_send "AD_START n=$((ADS_TODAY + 1))/$DAILY_AD_MAX mode=blind y=$ad_y"
