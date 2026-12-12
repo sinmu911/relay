@@ -2039,6 +2039,21 @@ for _a, _b in cards:
     if rows * 3 >= int(h * 0.025):
         gboxes.append((_a, _b))
 gbox_str = ",".join(f"{a}:{b}" for a, b in gboxes)
+# 그림 카드(카드 안이 큰 이미지) — 배너 판정 대체 기준
+imgc = []
+for _a, _b in cards:
+    _y0 = _a + (_b - _a) * 30 // 100
+    _tot = 0; _col = 0
+    for yy in range(_y0, _b, 16):
+        for xx in range(int(w * 0.04), int(w * 0.96), 16):
+            r, g, b = im.getpixel((xx, yy))
+            _tot += 1
+            if (r + g + b) // 3 >= 50 and (max(r, g, b) - min(r, g, b)) >= 45:
+                _col += 1
+    if _tot and _col * 100 // _tot >= 25:
+        imgc.append((_a, _b))
+imgc_str = ",".join(f"{a}:{b}" for a, b in imgc)
+
 # 예약 페이지 판별 신호 (DOTCHK: 포인트 예약 단계 체크 여부, BTNBLK: 아래 검은 긴 버튼)
 _r, _g, _b = im.getpixel((int(w * 0.219), int(h * 0.727)))
 dotchk = 1 if ((_r + _g + _b) // 3) >= 200 else 0
@@ -2055,7 +2070,7 @@ btnblk = 1 if (btot and bdark * 100 // btot >= 50) else 0
 slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
 btns_str = ",".join(str(y) for y in orange_btns)
 grays_str = ",".join(str(y) for y in gray_btns)
-print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk}")
+print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} IMGC={imgc_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk}")
 PY
 }
 
@@ -2388,6 +2403,22 @@ with open(sys.argv[1], "rb") as f:
             gboxes.append((_a, _b))
     gbox_str = ",".join(f"{a}:{b}" for a, b in gboxes)
 
+    # 그림 카드(잭팟 배너처럼 카드 안이 큰 이미지로 채워진 카드) — 하늘색 배너 판정이 그림에 따라
+    # 흔들릴 때 '배너 위 카드'를 찾는 대체 기준으로 쓴다(12-13 실측: 39~40% vs 일반 카드 10% 이하).
+    imgc = []
+    for _a, _b in cards:
+        _y0 = _a + (_b - _a) * 30 // 100
+        _tot = 0; _col = 0
+        for yy in range(_y0, _b, 16):
+            for xx in range(int(w * 0.04), int(w * 0.96), 16):
+                r, g, b = px(xx, yy)
+                _tot += 1
+                if (r + g + b) // 3 >= 50 and (max(r, g, b) - min(r, g, b)) >= 45:
+                    _col += 1
+        if _tot and _col * 100 // _tot >= 25:
+            imgc.append((_a, _b))
+    imgc_str = ",".join(f"{a}:{b}" for a, b in imgc)
+
     # 내일 리워드 예약 페이지(깜짝 리워드 쇼룸) 판별용 실측 신호
     #   DOTCHK=1 → '포인트 예약' 단계가 이미 체크(흰 체크) = 오늘 예약 완료
     #   BTNBLK=1 → 화면 아래 가운데 검은 긴 버튼(지금 예약하기 / 알림 받기)
@@ -2428,7 +2459,7 @@ with open(sys.argv[1], "rb") as f:
     slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
     btns_str = ",".join(str(y) for y in orange_btns)
     grays_str = ",".join(str(y) for y in gray_btns)
-    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk}")
+    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} IMGC={imgc_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk}")
 PY
 }
 
@@ -2591,6 +2622,37 @@ ad_tap_button_text() {
   [ -n "$btn" ] || return 1
   tap_line "$btn"
   return 0
+}
+
+# 화면 스캔에서 배너 기준 y 를 뽑는다. 하늘색 배너(BANNER)가 없으면 '그림 카드' 상단을 대신 쓴다.
+# (잭팟 그림이 바뀌면 하늘색 판정이 0 이 되어 AD_STALE_SCAN/AD_BLIND_NO_SLOT 이 나던 문제)
+scan_ban() { # scan_ban "<scan>" → 배너/그림카드 상단 y (없으면 -1)
+  local scan="$1" b ib
+  b=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+  case "$b" in ''|*[!0-9-]*) b=-1 ;; esac
+  if [ "$b" -le 0 ] 2>/dev/null; then
+    ib=$(printf '%s\n' "$scan" | sed -n 's/.*IMGC=\([^ ]*\).*/\1/p')
+    case "$ib" in
+      ''|none) : ;;
+      *)
+        b=$(printf '%s' "$ib" | tr ',' '\n' | awk -F: -v lo="$((H * 28 / 100))" '$1+0 >= lo { print $1; exit }')
+        case "$b" in ''|*[!0-9]*) b=-1 ;; esac
+        ;;
+    esac
+  fi
+  printf '%s' "$b"
+}
+
+# 화면 종류: KIND 가 REWARD_SCROLL 이어도 배너(또는 그림 카드)가 잡히면 리워드 메인으로 본다
+scan_kind() { # scan_kind "<scan>"
+  local scan="$1" k b
+  k=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+  case "$k" in ''|ERR*) printf '%s' "$k"; return 0 ;; esac
+  if [ "$k" = "REWARD_SCROLL" ]; then
+    b=$(scan_ban "$scan")
+    [ "${b:-0}" -gt 0 ] 2>/dev/null && k="REWARD_MAIN"
+  fi
+  printf '%s' "$k"
 }
 
 # ── 글자 덤프 없는 미션 (12-13 실측 경로) ─────────────────────────────────────
@@ -2794,8 +2856,8 @@ blind_time_tap() {
 reward_blind_flow() {
   local scan="" kind="" ban="-1" slots="" fhash="" _i=0
   scan=$(analyze_screen) || scan="$scan"
-  kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-  ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+  kind=$(scan_kind "$scan")
+  ban=$(scan_ban "$scan")
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
   fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
@@ -2807,8 +2869,8 @@ reward_blind_flow() {
     tap_rewards_tab; sleep 3
     close_popups
     scan=$(analyze_screen) || scan="$scan"
-    kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-    ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+    kind=$(scan_kind "$scan")
+    ban=$(scan_ban "$scan")
     slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
     fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
   fi
@@ -2828,14 +2890,14 @@ reward_blind_flow() {
       fi
       sleep 1.5
       scan=$(analyze_screen) || scan="$scan"
-      kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+      kind=$(scan_kind "$scan")
       if [ "$kind" = "POPUP_MODAL" ]; then
         back; sleep 1.2
         scan=$(analyze_screen) || scan="$scan"
-        kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+        kind=$(scan_kind "$scan")
       fi
     done
-    ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+    ban=$(scan_ban "$scan")
     slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
     fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
   fi
@@ -2846,8 +2908,8 @@ reward_blind_flow() {
   # 글자 덤프가 막혀 있으면(UI_OK=0) 내일 리워드 예약을 픽셀(회색 박스 + 주황 버튼)로 처리한다
   if [ "${UI_OK:-0}" != "1" ]; then reserve_blind_flow || true; fi
   scan=$(analyze_screen || true)
-  kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-  ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+  kind=$(scan_kind "$scan")
+  ban=$(scan_ban "$scan")
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
   fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
@@ -2858,8 +2920,8 @@ reward_blind_flow() {
       case "$scan" in ERR=*) break ;; esac
       swipe $((W * 50 / 100)) $((H * 30 / 100)) $((W * 50 / 100)) $((H * 75 / 100)) 300; sleep 1.2
       scan=$(analyze_screen) || scan="$scan"
-      kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-      ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+      kind=$(scan_kind "$scan")
+      ban=$(scan_ban "$scan")
       slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
       fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
       _up=$((_up + 1))
@@ -2869,8 +2931,8 @@ reward_blind_flow() {
     case "$scan" in ERR=*) break ;; esac
     swipe $((W * 50 / 100)) $((H * 66 / 100)) $((W * 50 / 100)) $((H * 34 / 100)) 400; sleep 1.5
     scan=$(analyze_screen) || scan="$scan"
-    kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-    ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+    kind=$(scan_kind "$scan")
+    ban=$(scan_ban "$scan")
     slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
     fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
     _i=$((_i + 1))
