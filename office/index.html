@@ -2416,24 +2416,25 @@ function applyRoomChips() {
     c.classList.toggle("inroom", inside && isolated);
     c.classList.remove("dim");
   });
-  const order = [];
-  /* 방 안에서는 '이 방 전체' 칩을 하나 만들어 맨 앞에 둔다 — 누르면 그 방 멤버 전원이 한 번에 멘션된다. */
+  /* 팀 방에서는 칩을 하나만 둔다 — 「@전체」. 누르면 그 방 멤버 전원이 한 번에 멘션된다.
+     개인 멘션 칩은 팀 방에서 숨긴다. 전체(main) 방은 @전체 + 12명 칩 그대로. */
   const prevAll = chipsEl.querySelector(".chip.room-all");
   if (prevAll) prevAll.remove();
   if (isolated) {
+    chips.forEach((c) => { c.hidden = true; c.classList.remove("inroom"); });
     const r = ROOM_MAP[currentRoom] || {};
     const rc = document.createElement("button");
     rc.type = "button";
     rc.className = "chip room-all";
     rc.dataset.roomAll = currentRoom;
-    rc.textContent = "@" + (r.name || "이 방") + " 전체";
+    rc.textContent = "@전체";
     rc.title = (r.name || "이 방") + " 멤버 " + roomMembers(currentRoom).length + "명을 한 번에 부릅니다";
-    order.push(rc);
+    chipsEl.prepend(rc);
+    return;
   }
-  if (!isolated) {
-    const all = chips.find((c) => c.dataset.name === "전체");
-    if (all) order.push(all);
-  }
+  const order = [];
+  const all = chips.find((c) => c.dataset.name === "전체");
+  if (all) order.push(all);
   roomMembers(currentRoom).forEach((k) => {
     const c = chips.find((x) => NAME_TO_KEY[x.dataset.name] === k);
     if (c) order.push(c);
