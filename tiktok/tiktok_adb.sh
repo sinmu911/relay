@@ -2477,39 +2477,53 @@ reward_blind_flow() {
   fi
   ad_y="${ad_slot%:*}"; ad_st="${ad_slot#*:}"
 
-  # 1) 매일 광고 시청하기: 슬롯이 'O'(주황)일 때만 탭, 'G'(회색)면 쿨다운 대기
-  #    게이트 직전에 앱 카드 수치를 다시 읽는다 (우리 카운터가 어제 값으로 낡았을 수 있다)
+  # 1) 매일 광고 시청하기 — 글자(카드 수치·카드 버튼) 기반.
+  #    슬롯 순서로 찍는 픽셀 후보 탭은 잭팟·상자·검색을 눌러 이벤트 화면을 여는 원인이라 기본 꺼둔다.
   if ui_refresh; then ad_sync_from_app || true; fi
-  if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] && [ -n "$ad_y" ]; then
-    if [ "$ad_st" = "G" ]; then
-      log INFO "매일 광고 버튼 회색(쿨다운/완료) y=$ad_y — 대기"
-      fb_send "AD_BLIND_COOLDOWN y=$ad_y"
-      return 3
-    fi
-    log INFO "매일 광고 후보 검증 (${ADS_TODAY}→$((ADS_TODAY + 1))/${DAILY_AD_MAX}, 기본 y=$ad_y)"
-    # 1-0) 글자로 '매일 광고' 카드의 시작/시청 버튼을 직접 찾아 누른다 (잭팟·상자 오탭 방지)
-    local used_text=0
-    if [ "${UI_OK:-0}" = "1" ] && ad_tap_button_text; then
+  if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ]; then
+    log INFO "매일 광고 진행 ${ADS_TODAY}->$((ADS_TODAY + 1))/${DAILY_AD_MAX}"
+    local used_text=0 _sc=0
+    ad_tap_button_text && used_text=1
+    while [ "$used_text" != "1" ] && [ "$_sc" -lt 3 ]; do
+      _sc=$((_sc + 1))
+      scroll_content_up; sleep 1.2
+      ui_refresh || break
+      on_rewards || break
+      ad_tap_button_text && used_text=1
+    done
+    if [ "$used_text" = "1" ]; then
       sleep 3
       if is_search_screen; then
-        log WARN "매일 광고 글자 탭 → 검색 화면(오탭) — 되돌아감"
+        log WARN "매일 광고 글자 탭 → 검색 화면(오탭) — 되돌림"
         fb_send "AD_BLIND_WRONG_SLOT y=text"
         back; sleep 1.2; back; sleep 1.5
+        used_text=0
       else
-        used_text=1
         log INFO "매일 광고 글자 탭"
+        ad_y="text"
       fi
     fi
-    # 후보 = 배너 위 주황 버튼 모두(배너에 가까운 쪽부터).
-    # 탭만으로는 광고인지 알 수 없어서(오늘처럼 '검색' 카드를 누르면 검색 화면이 열린다)
-    # 탭 후 검증 → 오탭이면 그 y를 오늘 하루 기억하고 다음 후보로 넘어간다.
-    local cand cand_n=0 c_i cy=0 started="$used_text" wrong=0
-    cand=$(printf '%s\n' "$above" | awk -F: '$2 == "O" { print $1 }' | sort -rn)
-    if [ "$used_text" != "1" ] && [ -z "$cand" ]; then
-      fb_send "AD_BLIND_NO_SLOT"; return 3
+    if [ "$used_text" != "1" ] && [ "${AD_BLIND_CANDIDATES:-0}" != "1" ]; then
+      # 글자로 카드 버튼을 못 찾으면 daily_ads(같은 글자 기반, 스크롤·검증 포함)로 넘긴다
+      local ad_rc=0 ad_n=2
+      [ "$AD_PRIORITY" = "1" ] && { ad_n=$((DAILY_AD_MAX - ADS_TODAY)); [ "$ad_n" -gt 3 ] && ad_n=3; }
+      log INFO "매일 광고 카드 버튼 미검출 — daily_ads 위임 (${ad_n}회)"
+      daily_ads "$ad_n"; ad_rc=$?
+      back_to_feed; set_phase feed
+      [ "$ad_rc" -eq 1 ] && return 1
+      [ "$ad_rc" -eq 2 ] && return 3
+      return 0
+    fi
+    if [ "$used_text" = "1" ]; then
+      local cand="" cand_n=1 c_i=0 cy=0 started=1 wrong=0
+    else
+      # (옵트인) 예전 픽셀 후보 탭: 배너 위 주황 버튼을 배너에 가까운 쪽부터 탭하며 검증
+      local cand cand_n=0 c_i cy=0 started=0 wrong=0
+      cand=$(printf '%s\n' "$above" | awk -F: '$2 == "O" { print $1 }' | sort -rn)
+      [ -z "$cand" ] && { fb_send "AD_BLIND_NO_SLOT"; return 3; }
     fi
     for cy in $cand; do
-      [ "$used_text" = "1" ] && break
+      [ "$c_i" -ge 3 ] && break
       [ "$c_i" -ge 3 ] && break
       c_i=$((c_i + 1))
       cand_n=$((cand_n + 1))
