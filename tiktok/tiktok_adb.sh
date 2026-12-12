@@ -2547,9 +2547,11 @@ ensure_reward_main() {
 # 페이지 맨 위로 올린다 (위로 미는 손가락 동작 여러 번)
 rewards_scroll_top() {
   local i=0
+  # x 를 카드 여백(4%W)으로 잡는다. 카드 가운데를 잡으면 카드 안 가로 스크롤(칩 줄)에 먹혀
+  # 페이지가 거의 안 움직인다(12-13 실측: 중앙 468px 드래그 → 120px 이동, 왼쪽 여백 드래그 → 600~700px).
   while [ "$i" -lt 4 ]; do
     i=$((i+1))
-    swipe $((W * 50 / 100)) $((H * 25 / 100)) $((W * 50 / 100)) $((H * 80 / 100)) 300
+    swipe $((W * 4 / 100)) $((H * 25 / 100)) $((W * 4 / 100)) $((H * 80 / 100)) 800
     sleep 0.7
   done
 }
@@ -2956,8 +2958,8 @@ reward_blind_flow() {
   fi
   while [ "$_i" -lt 12 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
     case "$scan" in ERR=*) break ;; esac
-    # 짧고 느린 스와이프 — 관성으로 광고 카드를 한 번에 지나쳐 버리지 않게(12-13 실측)
-    swipe $((W * 50 / 100)) $((H * 60 / 100)) $((W * 50 / 100)) $((H * 45 / 100)) 650; sleep 1.3
+    # 카드 여백(4%W)에서 짧고 느리게 — 카드 안 가로 스크롤에 먹히지 않게(12-13 실측)
+    swipe $((W * 4 / 100)) $((H * 60 / 100)) $((W * 4 / 100)) $((H * 45 / 100)) 800; sleep 1.2
     scan=$(analyze_screen) || scan="$scan"
     kind=$(scan_kind "$scan")
     ban=$(scan_ban "$scan")
