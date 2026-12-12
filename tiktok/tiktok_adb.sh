@@ -795,7 +795,7 @@ dump_ui() {
   ash "rm -f $f" >/dev/null 2>&1          # 옛 파일을 읽지 않도록 먼저 지운다
   while [ "$i" -lt 2 ]; do
     if command -v timeout >/dev/null 2>&1; then
-      out=$(timeout 8 adb ${ADB_DEV:+-s "$ADB_DEV"} shell "uiautomator dump $flag $f 2>&1" 2>&1 || true)
+      out=$(timeout 12 adb ${ADB_DEV:+-s "$ADB_DEV"} shell "uiautomator dump $flag $f 2>&1" 2>&1 || true)
     else
       out=$(ash "uiautomator dump $flag $f 2>&1" 2>&1)
     fi
@@ -2701,16 +2701,16 @@ reward_blind_flow() {
     # 20분 타임혜택: 슬롯이 'O'(주황)이고 18% 이상일 때만 병행 수령
     local _now_r; _now_r=$(now_s)
     if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null && [ $((_now_r - ${LAST_BLIND_REW_TS:-0})) -ge "$REWARD_INTERVAL" ]; then
-      # 글자로 받기 버튼을 찾을 수 있으면 글자 우선, 안 되면(dump 불가)에만 픽셀 탭
-      if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else blind_time_tap "$rew_y"; fi
+      # 수령은 글자 '받기'로만. 픽셀 슬롯 탭은 잭팟·상자·이벤트 카드를 열어 망가뜨려서 쓰지 않는다
+      [ "${UI_OK:-0}" = "1" ] && claim_time_benefit || true
     fi
     set_phase reward
     return 3
   fi
 
-  # 2) 광고 완료 후 20분 타임 혜택만 주황('O')일 때 수령
+  # 2) 광고 완료 후 20분 타임 혜택만 주황('O')일 때 수령 (글자 기준)
   if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null; then
-    if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else blind_time_tap "$rew_y"; fi
+    [ "${UI_OK:-0}" = "1" ] && claim_time_benefit || true
   fi
   return 0
 }
