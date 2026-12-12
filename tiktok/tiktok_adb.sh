@@ -2642,7 +2642,12 @@ reward_blind_flow() {
       _fresh=$(analyze_screen || true)
       case "$_fresh" in *KIND=REWARD_MAIN*) : ;; *) log INFO "탭 직전 화면이 리워드 메인이 아님 — 광고 탭 취소"; fb_send "AD_STALE_SCAN"; return 3 ;; esac
       _fpill=$(ad_card_pill "$_fresh")
-      [ -n "$_fpill" ] && cy="$_fpill"
+      if [ -z "$_fpill" ]; then
+        log INFO "탭 직전 재스캔에서 광고 카드 버튼을 못 찾음 — 낡은 좌표로 누르지 않는다"
+        fb_send "AD_STALE_SCAN reason=no_pill"
+        return 3
+      fi
+      cy="$_fpill"
       tap $((W * 81 / 100)) "$cy"
       sleep 3
       local post_scan post_kind post_hash post_closec
