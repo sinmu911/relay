@@ -1947,7 +1947,7 @@ is_search_screen() {
   local a
   a=$(fg_act)
   case "$a" in
-    *[Ss]earch*) return 0 ;;
+    *SearchResultActivity*|*SearchActivity*|*search.pages*) return 0 ;;
   esac
   return 1
 }
