@@ -6,7 +6,7 @@
 <title>피클 합동 비서실</title>
 <meta name="theme-color" content="#f4efe7">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 · 제미나이 · 코덱스 · 가을이 · 여름이 · 열하루 · 슈봉이 · 봄이 · 치즈가 함께 일하는 서준님의 12인 합동 비서실 현황판">
+<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 · 제미나이 · 코덱스 · 가을이 · 여름이 · 열하루 · 팀장 · 구글블로그 · 티스토리가 함께 일하는 서준님의 12인 합동 비서실 현황판">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8a4e3'/%3E%3Ccircle cx='24' cy='30' r='4.2' fill='%233b3552'/%3E%3Ccircle cx='40' cy='30' r='4.2' fill='%233b3552'/%3E%3Cpath d='M26 42q6 6 12 0' stroke='%233b3552' stroke-width='3.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -154,14 +154,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   max-width:100%;min-width:0;margin-top:2px}
 .seat .meta b{font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--off);flex:0 0 auto;transition:background .2s}
-/* 직책 배지: 직책(피클팀장·뮤즈팀장·키링팀장·비서실장) — 이름 밑 업무 배지보다 한 급 아래로 두어
+/* 직책 배지: 직책(비서실장) — 이름 밑 업무 배지보다 한 급 아래로 두어
    '업무는 이름 바로 아래, 직책은 그 아래 얇게' 한 규칙으로 읽힌다. */
 .badge{font-size:9px;font-weight:800;letter-spacing:.01em;line-height:1.5;border-radius:999px;padding:0 6px;
   white-space:nowrap;flex:0 0 auto;background:#fff;color:#8a7d67;border:1px solid #e9e0cf;order:4;margin-top:1px}
 .seat[data-key="yeolmaedal"] .badge,.ucard[data-key="yeolmaedal"] .badge{background:#fff;color:#6a53a8;border-color:var(--lilac-b)}
 .seat[data-key="gaeuli"] .badge,.ucard[data-key="gaeuli"] .badge{background:#fff;color:#8a3a68;border-color:var(--muse-b)}
 .seat[data-key="claude"] .badge,.ucard[data-key="claude"] .badge{background:#fff;color:#b9623f;border-color:var(--coral-b)}
-.seat[data-key="shubongi"] .badge,.ucard[data-key="shubongi"] .badge{background:#fff;color:#9c2b2b;border-color:var(--keyring-b)}
+.seat[data-key="keyring"] .badge,.ucard[data-key="keyring"] .badge{background:#fff;color:#9c2b2b;border-color:var(--keyring-b)}
 .uc-id .badge{margin:0 1px 0 0;order:0}
 .seat[data-state="online"] .dot{background:var(--ok);box-shadow:0 0 0 2px rgba(63,167,106,.15)}
 .seat[data-state="working"] .dot{background:var(--warn);box-shadow:0 0 0 2px rgba(224,166,40,.18)}
@@ -428,6 +428,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .dall-toggle{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 8px;
   font-size:9.5px;font-weight:800;color:var(--ink2);cursor:pointer;white-space:nowrap}
 .dall-toggle:hover{background:var(--sunk)}
+.drebar{display:flex;align-items:center;gap:6px;margin:8px 0 4px;flex-wrap:wrap}
+.drebtn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;
+  font-size:9.5px;font-weight:800;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.drebtn.on{background:#eaf5ec;border-color:#bfe0c5;color:#2a6b36}
+.drehint{font-size:9.5px;color:var(--muted)}
+.dtask.locked .dt-check{cursor:not-allowed;opacity:.45}
+.dconf{color:#2a6b36;font-weight:700}
+.dwait{color:#a08a5a}
 .dm{border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 5px}
 .dm>summary{display:flex;align-items:center;gap:6px;padding:5px 8px;cursor:pointer;list-style:none;min-height:34px}
 .dm>summary::-webkit-details-marker{display:none}
@@ -640,9 +648,11 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .chip[data-name="가을이"]{background:var(--muse-l);border-color:var(--muse-b);color:#8a3a68}
 .chip[data-name="여름이"]{background:#fdf6dd;border-color:#f0dfa0;color:#8a6d00}
 .chip[data-name="열하루"]{background:#e8f6e9;border-color:#c2e5c5;color:#247a30}
-.chip[data-name="슈봉이"]{background:#fdeceb;border-color:#f3c6c0;color:#9c2b2b}
-.chip[data-name="봄이"]{background:#f1f8e9;border-color:#d9e8c0;color:#557a1e}
-.chip[data-name="치즈"]{background:#e0f2f1;border-color:#bfe3e0;color:#00695c}
+.chip[data-name="팀장"]{background:#fdeceb;border-color:#f3c6c0;color:#9c2b2b}
+.chip.room-all{background:#f3f0fa;border-color:#d9d2ea;color:#5a4b86;font-weight:600}
+.chip.room-all:hover{background:#eae4f6}
+.chip[data-name="구글블로그"]{background:#f1f8e9;border-color:#d9e8c0;color:#557a1e}
+.chip[data-name="티스토리"]{background:#e0f2f1;border-color:#bfe3e0;color:#00695c}
 .composer{position:relative;flex:0 0 auto;border-top:1px solid var(--line2);background:#fff;
   padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
 .row{display:flex;gap:8px;align-items:flex-end}
@@ -1053,6 +1063,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
         <button class="jump" id="jump" type="button" hidden>새 메시지 ↓</button>
         <div class="chips" id="chips">
           <button class="chip" type="button" data-name="전체">@전체</button>
+          <button class="chip room-all" type="button" data-room-all="pickle">@피클팀 전체</button>
+          <button class="chip room-all" type="button" data-room-all="muse">@뮤즈팀 전체</button>
+          <button class="chip room-all" type="button" data-room-all="keyring">@키링팀 전체</button>
           <button class="chip" type="button" data-name="열매달">@열매달</button>
           <button class="chip" type="button" data-name="겨울이">@겨울이</button>
           <button class="chip" type="button" data-name="맥모닝">@맥모닝</button>
@@ -1062,9 +1075,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <button class="chip" type="button" data-name="가을이">@가을이</button>
           <button class="chip" type="button" data-name="여름이">@여름이</button>
           <button class="chip" type="button" data-name="열하루">@열하루</button>
-          <button class="chip" type="button" data-name="슈봉이">@슈봉이</button>
-          <button class="chip" type="button" data-name="봄이">@봄이</button>
-          <button class="chip" type="button" data-name="치즈">@치즈</button>
+          <button class="chip" type="button" data-name="팀장">@팀장</button>
+          <button class="chip" type="button" data-name="구글블로그">@구글블로그</button>
+          <button class="chip" type="button" data-name="티스토리">@티스토리</button>
         </div>
         <form class="composer" id="form">
           <div class="reply-bar" id="replyBar" hidden>
@@ -1132,7 +1145,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
         코덱스(<code>codex</code>)·GPT(<code>gpt</code>) <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>) — 두 세션은 같은 한도를 쓰므로 카드는 코덱스 한 장이고, 빈 칸은 서로 채워 줘요(중복 합산 없음),
         클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)도 같은 계정이라 같은 값을 함께 보여 줘요(중복 합산 없음),
         제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
-        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>) <code>remaining_pct</code>·<code>session_pct</code>·<code>weekly_pct</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요. 뮤즈 3인은 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화). 슈봉이(<code>shubongi</code>)·봄이(<code>bomi</code>)·치즈(<code>chijeu</code>)도 같은 규약으로, 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화).
+        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>) <code>remaining_pct</code>·<code>session_pct</code>·<code>weekly_pct</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요. 뮤즈 3인은 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화). 팀장(<code>keyring</code>)·구글블로그(<code>gublog</code>)·티스토리(<code>tistory</code>)도 같은 규약으로, 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화).
       </p>
     </section>
   </main>
@@ -1172,20 +1185,20 @@ const OFFICE_EMAIL = "office@seojun.local";
 /* ---------- team ---------- */
 /* role = 좌석 이름 밑 업무 라벨(2~5자 짧은 키워드). 어느 화면 폭에서도 숨기지 않고 자르지 않는다.
    duties = 눌렀을 때 뜨는 멤버 카드에 보여 줄 '맡은 업무' 목록.
-   badge = 직책(팀장·비서실장) — 붙는 사람만 둔다. 팀장은 '피클팀장'처럼 팀을 붙여 누구 팀장인지 밝힌다. */
+   badge = 직책(비서실장) — 붙는 사람만 둔다. */
 const TEAM = [
-  { key: "yeolmaedal", team: "pickle", name: "열매달", alias: [], plate: "@leeseojun79", color: "#7f68bb", role: "총괄", duties: ["총괄", "유튜브 · SNS"], badge: "피클팀장" },
+  { key: "yeolmaedal", team: "pickle", name: "열매달", alias: [], plate: "@leeseojun79", color: "#7f68bb", role: "총괄", duties: ["총괄", "유튜브 · SNS"] },
   { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "틱톡", duties: ["틱톡", "쇼츠"] },
   { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning"], plate: "@leeseojun55", color: "#b06f2e", role: "ERP", duties: ["맥미니", "ERP", "인프라"] },
   { key: "claude", team: "ai", name: "클로드", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "코드", duties: ["비서실장", "코드"], badge: "비서실장" },
   { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "보조", duties: ["보조"] },
   { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "개발", duties: ["개발", "QA"] },
-  { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "검수", duties: ["뮤즈팀 총괄", "검수 · 승인"], badge: "뮤즈팀장" },
+  { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "검수", duties: ["뮤즈팀 총괄", "검수 · 승인"] },
   { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "인스타", duties: ["인스타그램 포스팅", "릴스"] },
   { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "쓰레드 수시", duties: ["쓰레드 수시 포스팅", "AI · 신제품 정보"] },
-  { key: "shubongi", team: "keyring", name: "슈봉이", alias: ["shubong"], plate: "keyring", color: "#c0392b", role: "검토", duties: ["키링팀 총괄", "초안 검토 · 업로드"], badge: "키링팀장" },
-  { key: "bomi", team: "keyring", name: "봄이", alias: ["bom"], plate: "keyring", color: "#7cb342", role: "구글블로그", duties: ["구글블로그 글 작성", "매일 3편"] },
-  { key: "chijeu", team: "keyring", name: "치즈", alias: ["cheese"], plate: "keyring", color: "#00897b", role: "티스토리", duties: ["티스토리 글 작성", "매일 3편"] }
+  { key: "keyring", team: "keyring", name: "팀장", alias: ["keyring", "키링"], plate: "keyring", color: "#c0392b", role: "총괄", duties: ["키링팀 총괄", "검수 · 승인"] },
+  { key: "gublog", team: "keyring", name: "구글블로그", alias: ["google", "gblog"], plate: "keyring", color: "#7cb342", role: "구글블로그", duties: ["구글블로그 글 작성", "매일 3편"] },
+  { key: "tistory", team: "keyring", name: "티스토리", alias: ["tstory", "tist"], plate: "keyring", color: "#00897b", role: "티스토리", duties: ["티스토리 글 작성", "매일 3편"] }
 ];
 const KEYS = TEAM.map((t) => t.key);
 const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
@@ -1195,11 +1208,11 @@ const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
    답장(inReplyTo)은 원문이 속한 방을 따라가서, 브리지가 room을 안 붙여도 방에서 주고받은 답장이 그 방에 보인다. */
 const ROOMS = [
   { key: "main", name: "전체", icon: "💬", sub: "12명 모두", members: KEYS.slice() },
-  { key: "leaders", name: "팀장방", icon: "👑", sub: "열매달 · 클로드 · 가을이 · 슈봉이", members: ["yeolmaedal", "claude", "gaeuli", "shubongi"] },
+  { key: "leaders", name: "팀장방", icon: "👑", sub: "열매달 · 클로드 · 가을이 · 팀장", members: ["yeolmaedal", "claude", "gaeuli", "keyring"] },
   { key: "ai", name: "AI팀", icon: "🤖", sub: "클로드 · 제미나이 · 코덱스", members: ["claude", "gemini", "codex"] },
   { key: "pickle", name: "피클팀", icon: "🥒", sub: "열매달 · 겨울이 · 맥모닝", members: ["yeolmaedal", "gyeouri", "macmorning"] },
   { key: "muse", name: "뮤즈팀", icon: "🎵", sub: "가을이 · 여름이 · 열하루", members: ["gaeuli", "yeoreumi", "yeolharu"] },
-  { key: "keyring", name: "키링팀", icon: "🔑", sub: "슈봉이 · 봄이 · 치즈", members: ["shubongi", "bomi", "chijeu"] }
+  { key: "keyring", name: "키링팀", icon: "🔑", sub: "팀장 · 구글블로그 · 티스토리", members: ["keyring", "gublog", "tistory"] }
 ];
 const ROOM_MAP = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
 const ROOM_STORE = "pickle-office-room";
@@ -1227,9 +1240,9 @@ const NAME_TO_KEY = {
   "가을이": "gaeuli", "가을": "gaeuli", "gaeuli": "gaeuli", "gaeul": "gaeuli",
   "여름이": "yeoreumi", "여름": "yeoreumi", "yeoreumi": "yeoreumi", "yeoreum": "yeoreumi",
   "열하루": "yeolharu", "yeolharu": "yeolharu", "haru": "yeolharu",
-  "슈봉이": "shubongi", "슈봉": "shubongi", "shubongi": "shubongi", "shubong": "shubongi",
-  "봄이": "bomi", "봄": "bomi", "bomi": "bomi", "bom": "bomi",
-  "치즈": "chijeu", "chijeu": "chijeu", "cheese": "chijeu",
+  "팀장": "keyring", "키링팀장": "keyring", "keyring": "keyring", "키링": "keyring",
+  "구글블로그": "gublog", "구글": "gublog", "gublog": "gublog", "google": "gublog",
+  "티스토리": "tistory", "tstory": "tistory", "tistory": "tistory",
   "yeolmaedal": "yeolmaedal", "gyeouri": "gyeouri", "gyeoul": "gyeouri",
   "macmorning": "macmorning", "mcmorning": "macmorning", "서준": "user"
 };
@@ -1450,7 +1463,7 @@ const ART = {
       <path d="M55 79q5 5 10 0" stroke="#17351c" stroke-width="2.8" fill="none" stroke-linecap="round"/>
     </g>
   </svg>`,
-  shubongi: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
+  keyring: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
     <ellipse cx="60" cy="111" rx="26" ry="4" fill="#7a1f16" opacity=".10"/>
     <g class="bob">
       <circle cx="60" cy="15" r="9" fill="none" stroke="#c0392b" stroke-width="4"/>
@@ -1471,7 +1484,7 @@ const ART = {
       <path d="M55 79q5 5 10 0" stroke="#3d1410" stroke-width="2.8" fill="none" stroke-linecap="round"/>
     </g>
   </svg>`,
-  bomi: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
+  gublog: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
     <ellipse cx="60" cy="111" rx="26" ry="4" fill="#4a6b1a" opacity=".10"/>
     <g class="bob">
       <path d="M60 34c0-9 1-14 3-18" stroke="#7cb342" stroke-width="4.5" fill="none" stroke-linecap="round"/>
@@ -1492,7 +1505,7 @@ const ART = {
       <path d="M55 77q5 5 10 0" stroke="#2f3d12" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     </g>
   </svg>`,
-  chijeu: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
+  tistory: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
     <ellipse cx="60" cy="111" rx="26" ry="4" fill="#004d40" opacity=".10"/>
     <g class="bob">
       <path d="M60 30 L92 96 Q94 102 87 102 L33 102 Q26 102 28 96 Z" fill="#00897b"/>
@@ -1803,9 +1816,9 @@ async function addDecision() {
          reportSummary · updatedAt · assignedAt · sourceMsgId
    같은 id를 브리지가 쓰면 그 값이 기본업무 템플릿 위에 덮인다(없으면 템플릿이 그대로 보인다). */
 const DAILY_TEMPLATES = {
-  bomi: [{ id: "blog", title: "구글블로그 일일 1편 개선·발행" }],
-  chijeu: [{ id: "tistory", title: "티스토리 일일 발행" }],
-  shubongi: [{ id: "keyring_lead", title: "키링팀 진행 총괄·점검" }],
+  gublog: [{ id: "blog", title: "구글블로그 일일 1편 개선·발행" }],
+  tistory: [{ id: "tistory", title: "티스토리 일일 발행" }],
+  keyring: [{ id: "keyring_lead", title: "키링팀 진행 총괄·점검" }],
   gaeuli: [{ id: "muse_lead", title: "인스타·스레드 운영 총괄" }],
   yeoreumi: [{ id: "instagram", title: "인스타그램 포스팅·릴스" }],
   yeolharu: [{ id: "threads", title: "스레드 업로드·관리" }],
@@ -1901,9 +1914,12 @@ function dailyItemHTML(key, kind, it) {
   const del = kind === "assigned"
     ? `<button class="ddel" type="button" data-ddel="1" data-key="${key}" data-kind="${kind}" data-id="${esc(it.id)}" aria-label="지시 업무 삭제">×</button>` : "";
   const meta = [dailyStatePill(it), when ? `<span>${esc(stamp(when))}</span>` : "", link, rep].filter(Boolean).join("");
-  return `<div class="dtask${done ? " done" : ""}${st === "failed" ? " failed" : ""}" data-status="${st}">
-      <input class="dt-check" type="checkbox" ${done ? "checked" : ""} data-dturn="1" data-key="${key}" data-kind="${kind}" data-id="${esc(it.id)}" aria-label="${esc(it.title || "업무")} 완료">
-      <span class="dmain"><span class="dtitle">${esc(it.title || "(제목 없음)")}</span><span class="dmeta">${meta}</span></span>
+  const who = String(it.confirmedBy || "").trim();
+  const conf = who ? `<span class="dconf">팀장 확인 ${esc(who)}</span>` : (done ? "" : `<span class="dwait">팀장 확인 대기</span>`);
+  const canCheck = reviewMode;
+  return `<div class="dtask${done ? " done" : ""}${st === "failed" ? " failed" : ""}${canCheck ? "" : " locked"}" data-status="${st}">
+      <input class="dt-check" type="checkbox" ${done ? "checked" : ""} ${canCheck ? "" : "disabled"} data-dturn="1" data-key="${key}" data-kind="${kind}" data-id="${esc(it.id)}" aria-label="${esc(it.title || "업무")} 완료 확인" title="${canCheck ? "팀장이 확인해 완료 처리" : "팀장만 확인할 수 있어요"}">
+      <span class="dmain"><span class="dtitle">${esc(it.title || "(제목 없음)")}</span><span class="dmeta">${meta}${conf}</span></span>
       ${del}
     </div>`;
 }
@@ -1931,6 +1947,17 @@ function dailySectionHTML(key) {
       <button type="submit" aria-label="추가">+</button>
     </form>`;
 }
+let reviewMode = false;
+try { reviewMode = localStorage.getItem("pickle-review-mode") === "1"; } catch (e) {}
+function setReviewMode(on) {
+  reviewMode = !!on;
+  try { localStorage.setItem("pickle-review-mode", reviewMode ? "1" : "0"); } catch (e) {}
+  refreshDailyDom();
+  const bar = document.querySelector("[data-dreview]");
+  if (bar) { bar.classList.toggle("on", reviewMode); bar.setAttribute("aria-pressed", String(reviewMode)); bar.textContent = reviewMode ? "🔓 팀장 확인 모드 켜짐" : "🔒 팀장 확인 모드 꺼짐"; }
+  const hint = document.querySelector(".drehint");
+  if (hint) hint.textContent = reviewMode ? "체크하면 그 팀원 업무가 완료 처리됩니다" : "완료 체크는 팀장만 할 수 있어요";
+}
 function dailyOverviewHTML() {
   const s = dailySummaryAll();
   const rows = TEAM.map((t) => {
@@ -1952,7 +1979,8 @@ function dailyOverviewHTML() {
         </form>
       </details>`;
   }).join("");
-  return `<div class="dwall-head"><b>오늘 업무</b><span class="dwall-date">${esc(kstDateLabel(dailyDate))} 00:00~</span><span class="grow"></span><span class="dwall-sum" data-dsum="1">완료 ${s.done}/${s.total}</span><button class="dall-toggle" type="button" data-dall-toggle="1" data-open="0">모두 펼치기</button></div>${rows}`;
+  const modeBar = `<div class="drebar"><button type="button" class="drebtn${reviewMode ? " on" : ""}" data-dreview="1" aria-pressed="${reviewMode}">${reviewMode ? "🔓 팀장 확인 모드 켜짐" : "🔒 팀장 확인 모드 꺼짐"}</button><span class="drehint">${reviewMode ? "체크하면 그 팀원 업무가 완료 처리됩니다" : "완료 체크는 팀장만 할 수 있어요"}</span></div>`;
+  return modeBar + `<div class="dwall-head"><b>오늘 업무</b><span class="dwall-date">${esc(kstDateLabel(dailyDate))} 00:00~</span><span class="grow"></span><span class="dwall-sum" data-dsum="1">완료 ${s.done}/${s.total}</span><button class="dall-toggle" type="button" data-dall-toggle="1" data-open="0">모두 펼치기</button></div>${rows}`;
 }
 /* 목록·숫자·좌석 배지만 다시 그린다(추가 입력창과 접힘 상태는 그대로 둔다). */
 function refreshDailyDom() {
@@ -2036,11 +2064,12 @@ function toggleDailyTask(key, kind, id, done) {
   const tpl = (DAILY_TEMPLATES[key] || []).find((x) => x.id === id);
   const ts = Date.now();
   list[id] = Object.assign({}, tpl || {}, before || {}, {
-    id, done: !!done, status: done ? "done" : "pending", updatedAt: ts
+    id, done: !!done, status: done ? "done" : "pending", updatedAt: ts,
+    confirmedBy: done ? "팀장" : null, confirmedAt: done ? ts : null
   });
   refreshDailyDom();
   restoreDailyFocus(key, kind, id);
-  update(ref(db, dailyPath(key, kind, id)), { done: !!done, status: done ? "done" : "pending", updatedAt: ts })
+  update(ref(db, dailyPath(key, kind, id)), { done: !!done, status: done ? "done" : "pending", updatedAt: ts, confirmedBy: done ? "팀장" : null, confirmedAt: done ? ts : null })
     .catch(() => {
       if (before) list[id] = before; else delete list[id];
       refreshDailyDom();
@@ -2126,6 +2155,7 @@ function closeDailyReport() {
 document.addEventListener("change", (e) => {
   const el = e.target && e.target.closest ? e.target.closest(".dt-check") : null;
   if (!el) return;
+  if (!reviewMode) { el.checked = !el.checked; toast("완료 확인은 팀장만 할 수 있어요. 팀장 확인 모드를 켜 주세요."); return; }
   toggleDailyTask(el.dataset.key, el.dataset.kind, el.dataset.id, el.checked);
 });
 document.addEventListener("submit", (e) => {
@@ -2148,6 +2178,8 @@ function dailyActionClick(e) {
   if (rep) { e.preventDefault(); openDailyReport(rep.dataset.key, rep.dataset.kind, rep.dataset.id); return; }
   const del = t.closest("[data-ddel]");
   if (del) { e.preventDefault(); deleteDailyTask(del.dataset.key, del.dataset.kind, del.dataset.id); return; }
+  const rv = t.closest("[data-dreview]");
+  if (rv) { e.preventDefault(); setReviewMode(!reviewMode); return; }
   const all = t.closest("[data-dall-toggle]");
   if (all) {
     const open = all.dataset.open !== "1";
@@ -2381,6 +2413,7 @@ function applyRoomChips() {
   const chips = [...chipsEl.querySelectorAll(".chip")];
   if (!chips.length) return;
   chips.forEach((c) => {
+    if (c.dataset.roomAll) { c.hidden = false; c.classList.remove("inroom", "dim"); return; }
     const k = NAME_TO_KEY[c.dataset.name];
     const inside = !!(k && inRoom.has(k));
     c.hidden = isolated && !inside;
@@ -3792,6 +3825,13 @@ function insertMention(name) {
 chipsEl.addEventListener("click", (e) => {
   const c = e.target.closest(".chip");
   if (!c) return;
+  /* 방 전체 호출 — 그 방 멤버 전원을 한 번에 멘션한다 */
+  if (c.dataset.roomAll) {
+    const roomKey = c.dataset.roomAll;
+    const keys = roomMembers(roomKey);
+    insertMention(keys.map((k) => M[k].name).join(" "));
+    return;
+  }
   insertMention(c.dataset.name);
 });
 /* 채팅방 고르기: 피드 머리의 방 칩을 누르면 왼쪽 사이드바(방 목록)가 열린다. */
