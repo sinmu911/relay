@@ -2949,7 +2949,7 @@ reward_blind_flow() {
     local _up=0
     while [ "$_up" -lt 2 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
       case "$scan" in ERR=*) break ;; esac
-      swipe $((W * 50 / 100)) $((H * 30 / 100)) $((W * 50 / 100)) $((H * 75 / 100)) 300; sleep 1.2
+      swipe $((W * 50 / 100)) $((H * 40 / 100)) $((W * 50 / 100)) $((H * 62 / 100)) 650; sleep 1.2
       scan=$(analyze_screen) || scan="$scan"
       kind=$(scan_kind "$scan")
       ban=$(scan_ban "$scan")
@@ -2958,9 +2958,10 @@ reward_blind_flow() {
       _up=$((_up + 1))
     done
   fi
-  while [ "$_i" -lt 5 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
+  while [ "$_i" -lt 9 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
     case "$scan" in ERR=*) break ;; esac
-    swipe $((W * 50 / 100)) $((H * 66 / 100)) $((W * 50 / 100)) $((H * 34 / 100)) 400; sleep 1.5
+    # 짧고 느린 스와이프 — 관성으로 광고 카드를 한 번에 지나쳐 버리지 않게(12-13 실측)
+    swipe $((W * 50 / 100)) $((H * 60 / 100)) $((W * 50 / 100)) $((H * 45 / 100)) 650; sleep 1.3
     scan=$(analyze_screen) || scan="$scan"
     kind=$(scan_kind "$scan")
     ban=$(scan_ban "$scan")
