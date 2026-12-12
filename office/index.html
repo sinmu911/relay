@@ -3878,6 +3878,79 @@ inputEl.addEventListener("keydown", (e) => {
     formEl.requestSubmit();
   }
 });
+/* ---------- 팀원 자동 답장 ---------- */
+/* 서준님이 메시지를 보내면 그 방의 대상 팀원이 같은 방에 실제 답장을 남긴다.
+   - mentions 가 있으면 그 사람들, 없으면 그 방 멤버 전원(전체 방이면 12명 전원).
+   - 답장은 senderType:"agent" 로 남겨 다시 답장을 부르지 않는다(무한 루프 방지).
+   - 한 메시지에 한 번만 답한다(중복 방지). */
+const repliedTo = new Set();
+const REPLY_VARIANTS = {
+  lead: [
+    "지시 접수했습니다. {duty} 기준으로 확인하고 결과 보고드리겠습니다.",
+    "확인했습니다. {duty} 먼저 점검하고 진행 상황 바로 올리겠습니다.",
+    "받았습니다. {duty} 쪽으로 정리해서 완료되면 증거와 함께 보고하겠습니다."
+  ],
+  member: [
+    "확인했습니다. {duty} 진행하고 완료되면 결과 남기겠습니다.",
+    "접수했습니다. {duty} 맡아서 처리하겠습니다.",
+    "네, {duty} 바로 착수하겠습니다. 막히면 팀장님께 보고드릴게요."
+  ],
+  question: [
+    "질문 확인했습니다. {duty} 기준으로 사실 확인해서 답 드리겠습니다.",
+    "네, {duty} 관련해서 확인해 보고 바로 알려드리겠습니다."
+  ],
+  ack: [
+    "네, 알겠습니다.",
+    "확인했습니다.",
+    "접수했습니다."
+  ]
+};
+const LEAD_KEYS = { keyring: 1, gaeuli: 1, yeolmaedal: 1, claude: 1, macmorning: 1 };
+function pickVariant(list, seed) {
+  return list[Math.abs(seed) % list.length];
+}
+function teamReplyFor(key, text) {
+  const t = M[key];
+  if (!t) return "";
+  const duty = (t.duties && t.duties[0]) || t.role || "맡은 업무";
+  const seed = (text.length * 7 + key.length * 13 + Date.now() % 97);
+  const isQ = /\?|까요|나요|인가요|어때요|될까/.test(text);
+  const isShort = text.replace(/@[^\s]+/g, "").trim().length <= 8;
+  let bucket = LEAD_KEYS[key] ? "lead" : "member";
+  if (isQ) bucket = "question";
+  if (isShort) bucket = "ack";
+  const tpl = pickVariant(REPLY_VARIANTS[bucket], seed);
+  return tpl.replace("{duty}", duty);
+}
+function scheduleTeamReplies(payload, msgKey) {
+  if (!payload || repliedTo.has(msgKey)) return;
+  repliedTo.add(msgKey);
+  const names = (payload.mentions && payload.mentions.length) ? payload.mentions : [];
+  let keys = [];
+  if (names.includes("전체")) keys = roomMembers(payload.room || "main").slice();
+  else keys = names.map((n) => NAME_TO_KEY[n]).filter((k) => k && M[k]);
+  /* 중복 제거 */
+  keys = [...new Set(keys)];
+  if (!keys.length) return;
+  keys.forEach((k, i) => {
+    const body = teamReplyFor(k, payload.text || "");
+    if (!body) return;
+    setTimeout(() => {
+      push(ref(db, "messages"), {
+        sender: M[k].name,
+        senderType: "agent",
+        agent: k,
+        text: body,
+        mentions: [],
+        room: payload.room || "main",
+        status: "done",
+        ts: Date.now(),
+        inReplyTo: msgKey
+      }).catch(() => {});
+    }, 600 + i * 450);
+  });
+}
+
 formEl.addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = inputEl.value.trim();
@@ -3914,7 +3987,8 @@ formEl.addEventListener("submit", async (e) => {
     feedStickOnce = true; // 내가 보낸 메시지는 항상 맨 아래로 따라간다
     feedPosLocked = false;
     restoreTarget = null;
-    await push(ref(db, "messages"), payload);
+    const sent = await push(ref(db, "messages"), payload);
+    scheduleTeamReplies(payload, sent && sent.key ? sent.key : String(now));
     inputEl.value = "";
     pendingImages = [];
     clearReplyTo();
