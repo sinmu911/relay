@@ -1637,9 +1637,43 @@ for x0, x1, pen in [(int(w * 0.82), int(w * 0.98), 0), (int(w * 0.02), int(w * 0
             best_x = (score, cx, cy)
 close_xy = f"{best_x[1]},{best_x[2]}" if best_x else "none"
 
+# 모달 하단 중앙의 작은 × (리워드를 받았어요 / 내일 다시 오세요 팝업) 탐지.
+# 딤드 배경 위 밝은 글리프 덩어리만 채택하고, 주변 4방향 중 2곳 이상이 어두워야 한다.
+close_c = "none"
+if is_modal:
+    cx0, cx1 = int(w * 0.44), int(w * 0.58)
+    cy0, cy1 = int(h * 0.655), int(h * 0.745)
+    step = max(2, int(w * 0.004))
+    cpts = []
+    for yy in range(cy0, cy1, step):
+        for xx in range(cx0, cx1, step):
+            r, g, b = im.getpixel((xx, yy))
+            cpts.append((xx, yy, (r + g + b) // 3))
+    if cpts:
+        cavg = sum(p[2] for p in cpts) / len(cpts)
+        cbright = [p for p in cpts if p[2] > cavg + 45]
+        if cavg <= 90 and 6 <= len(cbright) <= 400:
+            cmx = sum(p[0] for p in cbright) // len(cbright)
+            cmy = sum(p[1] for p in cbright) // len(cbright)
+            cnear = [p for p in cbright if abs(p[0] - cmx) < w * 0.02 and abs(p[1] - cmy) < h * 0.02]
+            if len(cnear) >= 6:
+                cbx = [p[0] for p in cnear]
+                cby = [p[1] for p in cnear]
+                cbw = (max(cbx) - min(cbx)) / w
+                cbh = (max(cby) - min(cby)) / h
+                if cbw <= 0.045 and cbh <= 0.03:
+                    def _lv(xx, yy):
+                        xx = max(0, min(w - 1, int(xx))); yy = max(0, min(h - 1, int(yy)))
+                        r, g, b = im.getpixel((xx, yy))
+                        return (r + g + b) // 3
+                    _nb = [_lv(cmx - w * 0.05, cmy), _lv(cmx + w * 0.05, cmy),
+                           _lv(cmx, cmy - h * 0.04), _lv(cmx, cmy + h * 0.04)]
+                    if sum(1 for v in _nb if v < cavg + 20) >= 2:
+                        close_c = f"{cmx},{cmy}"
+
 slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
 btns_str = ",".join(str(y) for y in orange_btns)
-print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} HASH={fhash} CLOSE={close_xy}")
+print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c}")
 PY
 }
 
@@ -1834,9 +1868,38 @@ with open(sys.argv[1], "rb") as f:
                 best_x = (score, cx, cy)
     close_xy = f"{best_x[1]},{best_x[2]}" if best_x else "none"
 
+    close_c = "none"
+    if is_modal:
+        cx0, cx1 = int(w * 0.44), int(w * 0.58)
+        cy0, cy1 = int(h * 0.655), int(h * 0.745)
+        step = max(2, int(w * 0.004))
+        cpts = []
+        for yy in range(cy0, cy1, step):
+            for xx in range(cx0, cx1, step):
+                r, g, b = px(xx, yy)
+                cpts.append((xx, yy, (r + g + b) // 3))
+        if cpts:
+            cavg = sum(p[2] for p in cpts) / len(cpts)
+            cbright = [p for p in cpts if p[2] > cavg + 45]
+            if cavg <= 90 and 6 <= len(cbright) <= 400:
+                cmx = sum(p[0] for p in cbright) // len(cbright)
+                cmy = sum(p[1] for p in cbright) // len(cbright)
+                cnear = [p for p in cbright if abs(p[0] - cmx) < w * 0.02 and abs(p[1] - cmy) < h * 0.02]
+                if len(cnear) >= 6:
+                    cbx = [p[0] for p in cnear]
+                    cby = [p[1] for p in cnear]
+                    if (max(cbx) - min(cbx)) / w <= 0.045 and (max(cby) - min(cby)) / h <= 0.03:
+                        def _lv(xx, yy):
+                            r, g, b = px(max(0, min(w - 1, xx)), max(0, min(h - 1, yy)))
+                            return (r + g + b) // 3
+                        _nb = [_lv(cmx - int(w * 0.05), cmy), _lv(cmx + int(w * 0.05), cmy),
+                               _lv(cmx, cmy - int(h * 0.04)), _lv(cmx, cmy + int(h * 0.04))]
+                        if sum(1 for v in _nb if v < cavg + 20) >= 2:
+                            close_c = f"{cmx},{cmy}"
+
     slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
     btns_str = ",".join(str(y) for y in orange_btns)
-    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} HASH={fhash} CLOSE={close_xy}")
+    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c}")
 PY
 }
 
@@ -1868,6 +1931,53 @@ find_ad_close_xy() {
   xy=$(printf '%s\n' "$res" | sed -n 's/.*CLOSE=\([0-9]*,[0-9]*\).*/\1/p')
   [ -n "$xy" ] && { printf '%s %s\n' "${xy%,*}" "${xy#*,}"; return 0; }
   return 1
+}
+
+# 모달 하단 중앙 × 좌표(픽셀). 없으면 빈값
+find_ad_close_center() {
+  local res xy
+  res=$(analyze_screen || true)
+  xy=$(printf '%s\n' "$res" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
+  [ -n "$xy" ] && { printf '%s %s\n' "${xy%,*}" "${xy#*,}"; return 0; }
+  return 1
+}
+
+# 검색 화면인가? (60회 검색 카드를 광고로 오탭했을 때의 대표 증상)
+is_search_screen() {
+  local a
+  a=$(fg_act)
+  case "$a" in
+    *[Ss]earch*) return 0 ;;
+  esac
+  return 1
+}
+
+# 오탭한 광고 후보 y를 오늘 하루 기억해 두고 다음 사이클에서 건너뛴다
+ad_bad_slots_file() { printf '%s/ad_bad_slots_%s' "$STATE_DIR" "$(date '+%Y%m%d')"; }
+ad_slot_is_bad() {
+  local f y b ts by now
+  f=$(ad_bad_slots_file)
+  [ -r "$f" ] || return 1
+  y="${1:-0}"
+  now=$(date '+%s')
+  while IFS= read -r b; do
+    case "$b" in ''|*[!0-9:]*) continue ;; esac
+    ts="${b%%:*}"; by="${b##*:}"
+    case "$ts" in ''|*[!0-9]*) continue ;; esac
+    case "$by" in ''|*[!0-9]*) continue ;; esac
+    [ $(( now - ts )) -gt 1800 ] && continue   # 30분 지난 기억은 무시(스크롤 위치가 바뀌었을 수 있음)
+    [ $(( y > by ? y - by : by - y )) -le 90 ] && return 0
+  done <"$f"
+  return 1
+}
+ad_slot_mark_bad() {
+  local f
+  f=$(ad_bad_slots_file)
+  printf '%s:%s\n' "$(date '+%s')" "${1:-0}" >>"$f" 2>/dev/null || true
+  if [ "$(wc -l <"$f" 2>/dev/null || echo 0)" -gt 12 ]; then
+    tail -n 12 "$f" >"$f.tmp" 2>/dev/null && mv -f "$f.tmp" "$f" 2>/dev/null
+  fi
+  return 0
 }
 
 # 확실한 REWARD_MAIN 화면 복구 상태 머신
@@ -1907,10 +2017,33 @@ reward_blind_flow() {
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
   fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
-  if [ "$kind" = "POPUP_MODAL" ]; then
-    back; sleep 1.5
+  # 검색 화면이면 먼저 빠져나온다 (오탭·앱 재시작으로 검색 화면에 남는 경우가 있다)
+  if is_search_screen; then
+    log WARN "검색 화면에 있음 → 리워드로 복귀"
+    fb_send "RECOVER_FROM_SEARCH"
+    back; sleep 1.2; back; sleep 1.5
+    tap_rewards_tab; sleep 3
+    close_popups
     scan=$(analyze_screen) || scan="$scan"
     kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+    ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
+    slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+    fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+  fi
+
+  if [ "$kind" = "POPUP_MODAL" ]; then
+    # 모달은 back 으로 안 닫히는 경우가 많다(리워드 팝업). 중앙 아래 × → 실측 50%,69% → back 순서
+    local _pc
+    _pc=$(printf '%s\n' "$scan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
+    if [ -n "$_pc" ]; then tap ${_pc%,*} ${_pc#*,}; else tap $((W * 50 / 100)) $((H * 69 / 100)); fi
+    sleep 1.5
+    scan=$(analyze_screen) || scan="$scan"
+    kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+    if [ "$kind" = "POPUP_MODAL" ]; then
+      back; sleep 1.5
+      scan=$(analyze_screen) || scan="$scan"
+      kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+    fi
     ban=$(printf '%s\n' "$scan" | sed -n 's/.*BANNER=\([-0-9]*\).*/\1/p')
     slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
     fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
@@ -1984,16 +2117,54 @@ reward_blind_flow() {
       fb_send "AD_BLIND_COOLDOWN y=$ad_y"
       return 3
     fi
-    log INFO "매일 광고 시작 검증 (${ADS_TODAY}→$((ADS_TODAY + 1))/${DAILY_AD_MAX}, y=$ad_y)"
-    tap $((W * 81 / 100)) "$ad_y"
-    sleep 3
-    local post_scan post_kind post_hash
-    post_scan=$(analyze_screen || true)
-    post_kind=$(printf '%s\n' "$post_scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-    post_hash=$(printf '%s\n' "$post_scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
-    if [ "$post_kind" = "REWARD_MAIN" ] && [ "$post_hash" = "$fhash" ]; then
-      log WARN "매일 광고 탭 후 화면 변화 없음(미시작) — 카운트 생략"
-      fb_send "AD_BLIND_NOT_STARTED y=$ad_y"
+    log INFO "매일 광고 후보 검증 (${ADS_TODAY}→$((ADS_TODAY + 1))/${DAILY_AD_MAX}, 기본 y=$ad_y)"
+    # 후보 = 배너 위 주황 버튼 모두(배너에 가까운 쪽부터).
+    # 탭만으로는 광고인지 알 수 없어서(오늘처럼 '검색' 카드를 누르면 검색 화면이 열린다)
+    # 탭 후 검증 → 오탭이면 그 y를 오늘 하루 기억하고 다음 후보로 넘어간다.
+    local cand cand_n=0 c_i cy=0 started=0 wrong=0
+    cand=$(printf '%s\n' "$above" | awk -F: '$2 == "O" { print $1 }' | sort -rn)
+    [ -z "$cand" ] && { fb_send "AD_BLIND_NO_SLOT"; return 3; }
+    for cy in $cand; do
+      [ "$c_i" -ge 3 ] && break
+      c_i=$((c_i + 1))
+      if ad_slot_is_bad "$cy"; then
+        log INFO "광고 후보 y=$cy 오탭 이력 → 건너뜀"
+        continue
+      fi
+      cand_n=$((cand_n + 1))
+      tap $((W * 81 / 100)) "$cy"
+      sleep 3
+      local post_scan post_kind post_hash post_closec
+      if is_search_screen; then
+        wrong=$((wrong + 1))
+        log WARN "광고 후보 y=$cy → 검색 화면(오탭) — 이 후보 기억하고 복귀"
+        fb_send "AD_BLIND_WRONG_SLOT y=$cy act=$(fg_act | cut -c1-60)"
+        ad_slot_mark_bad "$cy"
+        back; sleep 1.2; back; sleep 1.5
+        close_popups
+        return 3
+      fi
+      post_scan=$(analyze_screen || true)
+      post_kind=$(printf '%s\n' "$post_scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+      post_hash=$(printf '%s\n' "$post_scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+      post_closec=$(printf '%s\n' "$post_scan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
+      if [ "$post_kind" = "POPUP_MODAL" ]; then
+        log WARN "광고 후보 y=$cy 탭 직후 팝업 — 중앙 아래 × 로 닫고 다음 후보"
+        if [ -n "$post_closec" ]; then tap ${post_closec%,*} ${post_closec#*,}; else tap $((W * 50 / 100)) $((H * 69 / 100)); fi
+        sleep 1.5
+        continue
+      fi
+      if [ "$post_kind" = "REWARD_MAIN" ] && [ "$post_hash" = "$fhash" ]; then
+        log WARN "광고 후보 y=$cy 탭 후 화면 변화 없음(미시작)"
+        fb_send "AD_BLIND_NOT_STARTED y=$cy"
+        continue
+      fi
+      started=1; ad_y="$cy"
+      break
+    done
+    if [ "$started" -ne 1 ]; then
+      log INFO "광고 후보 ${cand_n}개 모두 시작 확인 안 됨(오탭 ${wrong}) — 쿨다운"
+      fb_send "AD_BLIND_NO_START cand=$cand_n wrong=$wrong"
       return 3
     fi
     fb_send "AD_START n=$((ADS_TODAY + 1))/$DAILY_AD_MAX mode=blind y=$ad_y"
@@ -2015,11 +2186,16 @@ reward_blind_flow() {
         return 1
       fi
       if [ "$watched" -ge 18 ]; then
-        local wscan wkind wclose
+        local wscan wkind wclose wclosec
         wscan=$(analyze_screen || true)
         wkind=$(printf '%s\n' "$wscan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
         wclose=$(printf '%s\n' "$wscan" | sed -n 's/.*CLOSE=\([^ ]*\).*/\1/p')
+        wclosec=$(printf '%s\n' "$wscan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
         if [ "$wkind" = "REWARD_MAIN" ]; then
+          early_close=1; break
+        fi
+        if [ -n "$wclosec" ] && [ "$watched" -ge 12 ]; then
+          log INFO "광고 중 리워드 팝업(중앙 아래 ×) 출현 ${watched}초 — 조기 닫기"
           early_close=1; break
         fi
         if [ "$watched" -ge 27 ] && [ -n "$wclose" ] && [ "$wclose" != "none" ]; then
@@ -2029,16 +2205,27 @@ reward_blind_flow() {
     done
 
     # 다중 전략 광고 닫기 (2단계 광고까지 REWARD_MAIN 복귀 확인)
-    local retry=0 ad_closed=0 cscan ckind cclose
-    while [ "$retry" -lt 6 ]; do
+    local retry=0 ad_closed=0 cscan ckind cclose cclosec
+    while [ "$retry" -lt 8 ]; do
       close_popups
       cscan=$(analyze_screen || true)
       ckind=$(printf '%s\n' "$cscan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
       cclose=$(printf '%s\n' "$cscan" | sed -n 's/.*CLOSE=\([^ ]*\).*/\1/p')
+      cclosec=$(printf '%s\n' "$cscan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
       if [ "$ckind" = "REWARD_MAIN" ]; then
         ad_closed=1; break
       fi
       retry=$((retry + 1))
+      # 모달 하단 중앙 × (픽셀로 찾은 좌표 → 없으면 실측 50%,69%)
+      if [ "$ckind" = "POPUP_MODAL" ] || { [ -n "$cclosec" ] && [ "$cclosec" != "none" ]; }; then
+        if [ -n "$cclosec" ] && [ "$cclosec" != "none" ]; then
+          tap ${cclosec%,*} ${cclosec#*,}
+        else
+          tap $((W * 50 / 100)) $((H * 69 / 100))
+        fi
+        sleep 1.5
+        continue
+      fi
       if [ "$retry" -le 3 ] && [ -n "$cclose" ] && [ "$cclose" != "none" ]; then
         tap ${cclose%,*} ${cclose#*,}
         sleep 1.5
@@ -2048,12 +2235,13 @@ reward_blind_flow() {
         1|2) tap $((W * 93 / 100)) $((H * 60 / 1000)); sleep 1.5 ;;
         3)   tap $((W * 8 / 100)) $((H * 60 / 1000)); sleep 1.5 ;;
         4)   tap $((W * 92 / 100)) $((H * 85 / 1000)); sleep 1.5 ;;
-        5)
+        5)   tap $((W * 50 / 100)) $((H * 69 / 100)); sleep 1.5 ;;
+        6)
           back; sleep 1.5
           fg=$(fg_pkg)
           [ "$fg" = "$PKG" ] || { ensure_tiktok || true; sleep 2; }
           ;;
-        6)   tap_rewards_tab; sleep 3 ;;
+        7|8) tap_rewards_tab; sleep 3 ;;
       esac
     done
 
@@ -2067,6 +2255,22 @@ reward_blind_flow() {
       log WARN "광고 닫기/리워드 복귀 미확인 → 앱 재시작 (카운트 안 올림)"
       fb_send "AD_CLOSE_FAIL today=$ADS_TODAY/$DAILY_AD_MAX"
       fb_upload_live_screen "AD_CLOSE_FAIL today=$ADS_TODAY/$DAILY_AD_MAX" &
+      # 같은 자리에서 연속 실패하면 앱이 '내일 다시 오세요' 팝업(일일 한도)을 띄운 상태나
+      # 오늘 광고 재고가 바닥난 상태다. 3연속이면 오늘 광고는 끝난 것으로 처리해
+      # 1분짜리 재시작 루프를 끊는다(AD_DONE 때 카운터 초기화).
+      local cstreak
+      cstreak=$(cat "$STATE_DIR/ad_fail_streak" 2>/dev/null || echo 0)
+      case "$cstreak" in ''|*[!0-9]*) cstreak=0 ;; esac
+      cstreak=$((cstreak + 1))
+      printf '%s' "$cstreak" >"$STATE_DIR/ad_fail_streak" 2>/dev/null || true
+      if [ "$cstreak" -ge 3 ]; then
+        ADS_TODAY="$DAILY_AD_MAX"; save_daily
+        printf '0' >"$STATE_DIR/ad_fail_streak" 2>/dev/null || true
+        log WARN "광고 닫기 ${cstreak}연속 실패 — 일일 한도/재고 소진으로 보고 오늘 광고 종료"
+        fb_send "AD_DAILY_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX fails=$cstreak"
+        set_phase reward
+        return 0
+      fi
       A shell am force-stop "$PKG" >/dev/null 2>&1 || true
       sleep 2
       launch_tiktok; sleep 4
@@ -2076,6 +2280,7 @@ reward_blind_flow() {
 
     ADS_TODAY=$((ADS_TODAY + 1))
     save_daily
+    printf '0' >"$STATE_DIR/ad_fail_streak" 2>/dev/null || true
     log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
     fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind"
     fb_upload_live_screen "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX" &
