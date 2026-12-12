@@ -117,7 +117,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .people{flex:0 0 auto}
 .people-head{flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:11px 16px;border-bottom:1px solid var(--line2)}
 .people-head .t{font-size:12.5px;font-weight:800;color:var(--ink);white-space:nowrap}
-.people-head .s{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.people-head .s{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .people-head .grow{flex:1 1 auto}
 .mini{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:11px;
   color:var(--ink2);cursor:pointer;white-space:nowrap;transition:background .16s}
@@ -477,8 +477,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 /* ---------- 대화 ---------- */
 .feed{flex:1 1 auto;min-height:0;position:relative}
 .feed-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line2);background:#fff}
-.feed-head b{font-size:13.5px;letter-spacing:-.02em;white-space:nowrap}
-.feed-head .cnt{font-size:10px;color:var(--muted);background:var(--sunk);border:1px solid var(--line2);
+.feed-head .cnt{flex:0 0 auto;font-size:10px;color:var(--muted);background:var(--sunk);border:1px solid var(--line2);
   border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
 .feed-head .grow{flex:1 1 auto}
 .feed-head .ro{font-size:10.5px;color:var(--muted);white-space:nowrap}
@@ -546,14 +545,15 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 
 /* ---------- 지금 작업 중(라이브 바) ---------- */
 /* /status에 working이 하나라도 있고 그 갱신이 15분 안이면 피드 머리 아래에 한 줄로 뜬다. 없으면 자리를 차지하지 않는다. */
-.livebar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 16px;
-  background:#fffaf0;border-bottom:1px solid #f2e5c4;font-size:11.5px;line-height:1.4;color:#7a5c14;overflow:hidden}
-.livebar .lb-bolt{flex:0 0 auto;font-size:11px;animation:pulse 1.6s infinite}
-.livebar .lb-txt{min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.livebar{flex:0 0 auto;display:flex;align-items:flex-start;gap:6px;padding:6px 16px;
+  background:#fffaf0;border-bottom:1px solid #f2e5c4;font-size:11.5px;line-height:1.5;color:#7a5c14;overflow:hidden}
+.livebar .lb-bolt{flex:0 0 auto;font-size:11px;line-height:1.5;animation:pulse 1.6s infinite}
+.livebar .lb-txt{min-width:0;flex:1 1 auto;white-space:normal;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:700;line-height:1.5}
 .livebar .lb-txt b{font-weight:800;color:#5c4300}
 .livebar .lb-txt .lb-task{font-weight:600;color:#8a7136}
 .livebar .lb-txt .lb-sep{color:#c9b888;padding:0 1px}
-.livebar .lb-time{flex:0 0 auto;font-size:10.5px;font-variant-numeric:tabular-nums;color:#a08a55}
+.livebar .lb-time{flex:0 0 auto;font-size:10.5px;line-height:1.5;font-variant-numeric:tabular-nums;color:#a08a55;padding-top:1px}
 @media (prefers-reduced-motion:reduce){.livebar .lb-bolt{animation:none}}
 
 /* ---------- 답장 인용(원문 한 줄) ---------- */
@@ -627,7 +627,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .composer{position:relative;flex:0 0 auto;border-top:1px solid var(--line2);background:#fff;
   padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
 .row{display:flex;gap:8px;align-items:flex-end}
-#input{flex:1 1 auto;min-height:44px;max-height:124px;resize:none;border:1px solid var(--line);border-radius:20px;
+#input{flex:1 1 auto;min-height:46px;max-height:124px;resize:none;border:1px solid var(--line);border-radius:20px;
   padding:11px 15px;font:inherit;font-size:15px;line-height:1.45;background:var(--sunk);color:var(--ink);
   transition:border-color .16s,box-shadow .16s,background .16s;font-family:inherit}
 #input:focus{outline:0;background:#fff;border-color:#d8cdb6;box-shadow:0 0 0 4px rgba(200,178,120,.14)}
@@ -850,11 +850,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 
   /* 피드 머리: 방 칩 + 결정 배지 + 건수 */
   .feed-head{padding:8px 10px;gap:6px}
-  .feed-head b{font-size:12px}
   .room-chip{max-width:112px;min-height:40px;padding:4px 10px;font-size:11.5px}
   .dec-chip{max-width:116px;min-height:40px;padding:4px 9px;font-size:11.5px}
   .fail-chip{max-width:98px;min-height:40px;padding:4px 9px;font-size:11.5px}
-  .livebar{padding:4px 12px;font-size:11px}
+  .livebar{padding:5px 12px;font-size:11px}
   .mention-pop{left:8px;right:8px;width:auto;max-height:min(34vh,240px)}
   .f-list{padding:12px 12px 10px;gap:11px}
   .f-item{max-width:94%}
@@ -873,7 +872,6 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 }
 @media (max-width:620px){
   .ugrid{grid-template-columns:minmax(0,1fr)}
-  .feed-head .cnt{display:none}
 }
 @media (max-width:420px){
   .zone-head .zs{display:none}
@@ -971,7 +969,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
       <section class="card people" id="officePanel" aria-label="비서실 현황">
         <div class="people-head">
           <span class="t">함께 있는 12명</span>
-          <span class="s" id="officeSub">이름을 누르면 맡은 업무를 볼 수 있어요</span>
+          <span class="s" id="officeSub">이름 클릭 시 업무 보기</span>
           <span class="grow"></span>
           <button class="mini" id="collapse" type="button" aria-expanded="true">접기</button>
         </div>
@@ -999,13 +997,12 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 
       <section class="card feed" aria-label="최근 활동 기록">
         <div class="feed-head">
-          <b>활동 · 대화</b>
           <button class="room-chip" id="roomChip" type="button" aria-haspopup="dialog" aria-expanded="false" title="채팅방 바꾸기"><span class="ri" id="roomChipIcon" aria-hidden="true">💬</span><span id="roomChipTxt">전체</span><span class="cv" aria-hidden="true">▾</span></button>
           <button class="room-chip dec-chip" id="decChip" type="button" aria-haspopup="dialog" aria-expanded="false" data-n="0" title="결정할 것 보기" aria-label="결정할 것 보기"><span aria-hidden="true">☑️</span><span>결정</span><span class="dnum" id="decChipNum">0</span></button>
           <button class="room-chip fail-chip" id="failChip" type="button" aria-pressed="false" data-n="0" title="이 방에서 실패로 끝난 응답만 보기" aria-label="실패한 응답만 보기"><span aria-hidden="true">⚠️</span><span>실패</span><span class="dnum" id="failChipNum">0</span></button>
-          <span class="cnt" id="feedCnt">0</span>
           <span class="filt" id="filt" hidden><span id="filtName"></span><button type="button" id="filtClear" aria-label="필터 해제">×</button></span>
           <span class="grow"></span>
+          <span class="cnt" id="feedCnt">0</span>
           <span class="live" id="live2" data-on=""><i></i></span>
         </div>
         <div class="livebar" id="liveBar" role="status" aria-live="polite" hidden><span class="lb-bolt" aria-hidden="true">⚡</span><span class="lb-txt" id="liveBarTxt"></span><span class="lb-time" id="liveBarTime"></span></div>
@@ -2369,7 +2366,7 @@ function paintRoomUI() {
   });
   applyRoomChips();
   if (chipsEl) chipsEl.scrollLeft = 0;
-  if (inputEl) inputEl.placeholder = r.name + " · 이 방 멤버에게만 전달됩니다";
+  if (inputEl) fitInputPlaceholder();
   updateRoomCounts();
   refreshDecisions();
   refreshUnread();
@@ -3572,6 +3569,47 @@ function autoGrow() {
   inputEl.style.height = "auto";
   inputEl.style.height = Math.min(inputEl.scrollHeight, 124) + "px";
 }
+/* 입력창 안내문 — 좁은 폭에서는 문구를 줄여 한 줄에 들어오게 한다.
+   (좌우 여백을 뺀 안쪽 폭보다 길면 placeholder가 둘째 줄로 꺾이며 아래가 잘렸다.)
+   재는 방법은 추측이 아니라 실제 레이아웃이다 — textarea의 scrollHeight는 placeholder 높이까지 포함한다. */
+const PH_CANDIDATES = [
+  " · 이 방 멤버에게만 전달됩니다",
+  "이 방 멤버에게만 전달됩니다",
+  "이 방 멤버에게 전달",
+  "메시지 입력"
+];
+function placeholderLines(ph) {
+  const before = inputEl.placeholder;
+  const h = inputEl.style.height;
+  const val = inputEl.value;
+  if (val) inputEl.value = "";            /* 글이 적혀 있으면 placeholder가 안 보이니 빈 상태로 잰다 */
+  inputEl.placeholder = ph;
+  inputEl.style.height = "auto";
+  const sh = inputEl.scrollHeight;
+  inputEl.style.height = h;
+  inputEl.placeholder = before;
+  if (val) inputEl.value = val;
+  const cs = getComputedStyle(inputEl);
+  const oneLine = parseFloat(cs.lineHeight) + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  return sh > oneLine + 3 ? 2 : 1;
+}
+function fitInputPlaceholder() {
+  if (!inputEl) return;
+  const room = ROOM_MAP[currentRoom] || ROOM_MAP.main;
+  const list = PH_CANDIDATES.map((s, i) => (i === 0 ? room.name + s : s));
+  for (const cand of list) {
+    if (placeholderLines(cand) === 1) { inputEl.placeholder = cand; return; }
+  }
+  inputEl.placeholder = list[list.length - 1];
+}
+let phTimer = 0;
+function fitInputPlaceholderSoon() {
+  clearTimeout(phTimer);
+  phTimer = setTimeout(fitInputPlaceholder, 120);
+}
+window.addEventListener("resize", fitInputPlaceholderSoon);
+window.addEventListener("orientationchange", fitInputPlaceholderSoon);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitInputPlaceholder).catch(() => {});
 /* ---------- 답장(인용) 작성 ---------- */
 function setReplyTo(m) {
   if (!m || !m.key) return;
