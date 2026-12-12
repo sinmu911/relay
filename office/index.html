@@ -154,13 +154,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   max-width:100%;min-width:0;margin-top:2px}
 .seat .meta b{font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--off);flex:0 0 auto;transition:background .2s}
-/* 직책 배지: 팀장(열매달·가을이·슈봉이) · 비서실장(클로드) */
-.badge{font-size:9px;font-weight:800;letter-spacing:.01em;line-height:1.55;border-radius:999px;padding:0 6px;
-  white-space:nowrap;flex:0 0 auto;background:#f4efe5;color:#7a6a4e;border:1px solid #e9e0cf;order:3;margin-top:1px}
-.seat[data-key="yeolmaedal"] .badge,.ucard[data-key="yeolmaedal"] .badge{background:var(--lilac-l);color:#6a53a8;border-color:var(--lilac-b)}
-.seat[data-key="gaeuli"] .badge,.ucard[data-key="gaeuli"] .badge{background:var(--muse-l);color:#8a3a68;border-color:var(--muse-b)}
-.seat[data-key="claude"] .badge,.ucard[data-key="claude"] .badge{background:var(--coral-l);color:#b9623f;border-color:var(--coral-b)}
-.seat[data-key="shubongi"] .badge,.ucard[data-key="shubongi"] .badge{background:var(--keyring-l);color:#9c2b2b;border-color:var(--keyring-b)}
+/* 직책 배지: 직책(피클팀장·뮤즈팀장·키링팀장·비서실장) — 이름 밑 업무 배지보다 한 급 아래로 두어
+   '업무는 이름 바로 아래, 직책은 그 아래 얇게' 한 규칙으로 읽힌다. */
+.badge{font-size:9px;font-weight:800;letter-spacing:.01em;line-height:1.5;border-radius:999px;padding:0 6px;
+  white-space:nowrap;flex:0 0 auto;background:#fff;color:#8a7d67;border:1px solid #e9e0cf;order:4;margin-top:1px}
+.seat[data-key="yeolmaedal"] .badge,.ucard[data-key="yeolmaedal"] .badge{background:#fff;color:#6a53a8;border-color:var(--lilac-b)}
+.seat[data-key="gaeuli"] .badge,.ucard[data-key="gaeuli"] .badge{background:#fff;color:#8a3a68;border-color:var(--muse-b)}
+.seat[data-key="claude"] .badge,.ucard[data-key="claude"] .badge{background:#fff;color:#b9623f;border-color:var(--coral-b)}
+.seat[data-key="shubongi"] .badge,.ucard[data-key="shubongi"] .badge{background:#fff;color:#9c2b2b;border-color:var(--keyring-b)}
 .uc-id .badge{margin:0 1px 0 0;order:0}
 .seat[data-state="online"] .dot{background:var(--ok);box-shadow:0 0 0 2px rgba(63,167,106,.15)}
 .seat[data-state="working"] .dot{background:var(--warn);box-shadow:0 0 0 2px rgba(224,166,40,.18)}
@@ -177,8 +178,16 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .seat:not([aria-pressed="true"]):is([data-state="offline"],[data-state="standby"],[data-state="unknown"]):hover{opacity:.86}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .seat .state{order:5;width:100%;font-size:9.5px;line-height:1.3;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.seat .task{order:4;margin:1px 0 0;width:100%;font-size:10.5px;line-height:1.35;color:var(--ink2);
+/* 이름 밑 업무 배지 — 12명 모두 같은 자리·같은 모양으로 둔다(팀장만 있던 '팀장' 표시를 직책 배지로 올리고,
+   이름 아래 한 줄은 누구나 자기 담당 업무). 팀 색으로 물들여 뮤즈(분홍)·키링(빨강)을 색으로도 가른다. */
+.seat .task{order:3;margin:2px 0 0;max-width:100%;align-self:center;
+  font-size:10px;font-weight:800;line-height:1.5;letter-spacing:-.01em;
+  border-radius:999px;padding:0 7px;border:1px solid #e9e0cf;background:#f4efe5;color:#7a6a4e;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:keep-all}
+.seat[data-team="pickle"] .task{background:var(--lilac-l);border-color:var(--lilac-b);color:#6a53a8}
+.seat[data-team="ai"] .task{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
+.seat[data-team="muse"] .task{background:var(--muse-l);border-color:var(--muse-b);color:#8a3a68}
+.seat[data-team="keyring"] .task{background:var(--keyring-l);border-color:var(--keyring-b);color:#9c2b2b}
 .seat .bubble,.seat .plate{display:none}
 
 /* ---------- 멤버 카드(팝업 / 모바일 시트) ---------- */
@@ -742,10 +751,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   /* 기둥 폭에서는 팀 블록을 세로로 쌓아 12명 이름이 잘리지 않게 한다 */
   .panel-office>#officePanel .zones{grid-template-columns:minmax(0,1fr)}
   .panel-office>#officePanel .zone+.zone{border-left:0;border-top:1px solid var(--line2)}
-  /* 기둥에서는 2차 정보(상태 문단·업무 키워드)를 덜어 12명이 스크롤 없이 다 보이게 한다(HIG 정보 위계) */
+  /* 기둥에서는 이름 밑 업무 배지만 두고 상태 문단은 아래 미디어쿼리에서 덜어 12명이 스크롤 없이 다 보이게 한다 */
   .panel-office>#officePanel .seat{padding:5px 4px 6px;gap:1px}
   .panel-office>#officePanel .av{width:38px;height:38px}
-  .panel-office>#officePanel .seat .task{display:none}
   .panel-office>.card.feed{grid-column:2;grid-row:1 / span 2;height:100%}
   /* 좌석판을 접으면 대화창이 폭 전체를 쓴다 */
   .panel-office:has(>#officePanel.collapsed){grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
@@ -757,13 +765,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 /* 낮은 화면(노트북·작은 창): 스트립을 줄여 대화창 자리를 지킨다 */
 @media (max-height:820px) and (min-width:901px){
   .people-head{padding:8px 14px}
-  .zone{padding:6px 10px 7px}
-  .seat{padding:5px 4px 6px}
-  .av{width:34px;height:34px}
+  .zone{padding:3px 10px 4px}
+  .zone-head .zt{padding:1px 8px}
+  .seat{padding:4px 4px 5px}
+  .av{width:32px;height:32px}
   .seat .state{display:none}
 }
 @media (max-height:700px) and (min-width:901px){
-  .seat .task{display:none}
+  .seat .task{font-size:9px;line-height:1.4;padding:0 5px;margin-top:1px}
   .seat .meta{margin-top:1px}
   .zone-head{padding-bottom:0}
 }
@@ -783,7 +792,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .av{width:36px;height:36px}
   .seat{padding:6px 3px 7px}
   .seat .meta{font-size:11px}
-  .seat .task{font-size:9.5px}
+  .seat .task{font-size:9.5px;line-height:1.35}
   .people-head .s{display:none}
   .feed-head .ro{display:none}
   .f-list{padding:14px 12px 10px;gap:12px}
@@ -848,20 +857,22 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .ub-all .ub-all-t{font-size:0}
   .ub-all .ub-all-t::after{content:"모두";font-size:9.5px}
 
-  /* 12인 스트립은 한 줄 컴팩트(얼굴·이름·점만) — 대화창 높이를 지킨다 */
-  .people-head{padding:7px 10px;gap:6px}
+  /* 12인 스트립은 한 줄 컴팩트(얼굴·이름·업무 배지·점만) — 대화창 높이를 지킨다 */
+  .people-head{padding:4px 10px;gap:6px}
   .people-head .t{font-size:11.5px}
-  .zones{padding:1px 2px 3px}
-  .zone{width:auto;min-width:0;flex:0 0 auto;padding:4px 8px 5px;gap:2px}
-  .zone-head{padding:0 0 1px;gap:5px}
+  .zones{padding:0 2px 2px}
+  .zone{width:auto;min-width:0;flex:0 0 auto;padding:3px 8px 3px;gap:2px}
+  .zone-head{padding:0;gap:5px}
   .zone-head .zt{font-size:9px;padding:1px 7px}
   .zone-head .zs{font-size:9px}
   .seats{display:flex;gap:0}
-  .seat{flex:0 0 auto;min-width:42px;padding:4px 4px 5px;gap:1px;border-radius:12px}
+  .seat{flex:0 0 auto;min-width:42px;padding:3px 4px 4px;gap:0;border-radius:12px}
   .av{width:30px;height:30px}
-  .seat .meta{font-size:10.5px;margin-top:1px;gap:3px}
+  .seat .meta{font-size:10.5px;margin-top:0;gap:3px}
   .seat .badge{font-size:8px;padding:0 5px;line-height:1.5;margin-top:0}
-  .seat .state,.seat .task{display:none}
+  /* 업무 배지는 휴대폰에서도 이름 밑에 남긴다 — 이 줄이 없으면 뮤즈·키링이 누가 뭘 하는지 모른다 */
+  .seat .state{display:none}
+  .seat .task{font-size:8.5px;line-height:1.35;padding:0 5px;margin-top:1px}
 
   /* 피드 머리: 방 칩 + 결정 배지 + 건수 */
   .feed-head{padding:8px 10px;gap:6px}
@@ -1159,19 +1170,20 @@ const firebaseConfig = {
 const OFFICE_EMAIL = "office@seojun.local";
 
 /* ---------- team ---------- */
-/* role = 좌석 카드에 남기는 짧은 키워드(긴 담당 멘트는 카드에 두지 않는다).
-   duties = 눌렀을 때 뜨는 멤버 카드에 보여 줄 '맡은 업무' 목록. */
+/* role = 좌석 이름 밑 업무 라벨(2~5자 짧은 키워드). 어느 화면 폭에서도 숨기지 않고 자르지 않는다.
+   duties = 눌렀을 때 뜨는 멤버 카드에 보여 줄 '맡은 업무' 목록.
+   badge = 직책(팀장·비서실장) — 붙는 사람만 둔다. 팀장은 '피클팀장'처럼 팀을 붙여 누구 팀장인지 밝힌다. */
 const TEAM = [
-  { key: "yeolmaedal", team: "pickle", name: "열매달", alias: [], plate: "@leeseojun79", color: "#7f68bb", role: "총괄", duties: ["총괄", "유튜브 · SNS"], badge: "팀장" },
-  { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "틱톡", duties: ["틱톡", "쇼츠", "티스토리"] },
-  { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning"], plate: "@leeseojun55", color: "#b06f2e", role: "맥미니 · ERP", duties: ["맥미니", "ERP", "인프라"] },
-  { key: "claude", team: "ai", name: "클로드", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "비서실장", duties: ["비서실장", "코드"], badge: "비서실장" },
+  { key: "yeolmaedal", team: "pickle", name: "열매달", alias: [], plate: "@leeseojun79", color: "#7f68bb", role: "총괄", duties: ["총괄", "유튜브 · SNS"], badge: "피클팀장" },
+  { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "틱톡", duties: ["틱톡", "쇼츠"] },
+  { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning"], plate: "@leeseojun55", color: "#b06f2e", role: "ERP", duties: ["맥미니", "ERP", "인프라"] },
+  { key: "claude", team: "ai", name: "클로드", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "코드", duties: ["비서실장", "코드"], badge: "비서실장" },
   { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "보조", duties: ["보조"] },
-  { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "개발 · QA", duties: ["개발", "QA"] },
-  { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "검증 · 업로드", duties: ["검증", "업로드"], badge: "팀장" },
-  { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "인스타그램", duties: ["인스타그램"] },
-  { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "뮤즈팀", duties: ["뮤즈팀"] },
-  { key: "shubongi", team: "keyring", name: "슈봉이", alias: ["shubong"], plate: "keyring", color: "#c0392b", role: "검토 · 업로드", duties: ["초안 검토", "업로드"], badge: "팀장" },
+  { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "개발", duties: ["개발", "QA"] },
+  { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "검증", duties: ["뮤즈팀 총괄", "검증 · 업로드"], badge: "뮤즈팀장" },
+  { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "인스타", duties: ["인스타그램 포스팅", "릴스"] },
+  { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "쓰레드", duties: ["쓰레드 포스팅", "쓰레드 관리"] },
+  { key: "shubongi", team: "keyring", name: "슈봉이", alias: ["shubong"], plate: "keyring", color: "#c0392b", role: "검토", duties: ["키링팀 총괄", "초안 검토 · 업로드"], badge: "키링팀장" },
   { key: "bomi", team: "keyring", name: "봄이", alias: ["bom"], plate: "keyring", color: "#7cb342", role: "구글블로그", duties: ["구글블로그 글 작성", "매일 3편"] },
   { key: "chijeu", team: "keyring", name: "치즈", alias: ["cheese"], plate: "keyring", color: "#00897b", role: "티스토리", duties: ["티스토리 글 작성", "매일 3편"] }
 ];
