@@ -1944,8 +1944,8 @@ function dailySectionHTML(key) {
       <button type="submit" aria-label="추가">+</button>
     </form>`;
 }
-let reviewMode = false;
-try { reviewMode = localStorage.getItem("pickle-review-mode") === "1"; } catch (e) {}
+let reviewMode = true;
+try { const v = localStorage.getItem("pickle-review-mode"); if (v !== null) reviewMode = v === "1"; } catch (e) {}
 function setReviewMode(on) {
   reviewMode = !!on;
   try { localStorage.setItem("pickle-review-mode", reviewMode ? "1" : "0"); } catch (e) {}
@@ -1953,7 +1953,7 @@ function setReviewMode(on) {
   const bar = document.querySelector("[data-dreview]");
   if (bar) { bar.classList.toggle("on", reviewMode); bar.setAttribute("aria-pressed", String(reviewMode)); bar.textContent = reviewMode ? "🔓 팀장 확인 모드 켜짐" : "🔒 팀장 확인 모드 꺼짐"; }
   const hint = document.querySelector(".drehint");
-  if (hint) hint.textContent = reviewMode ? "체크하면 그 팀원 업무가 완료 처리됩니다" : "완료 체크는 팀장만 할 수 있어요";
+  if (hint) hint.textContent = reviewMode ? "체크하면 완료 처리되고 '팀장 확인'으로 기록됩니다" : "체크하려면 팀장 확인 모드를 켜세요";
 }
 function dailyOverviewHTML() {
   const s = dailySummaryAll();
@@ -1976,7 +1976,7 @@ function dailyOverviewHTML() {
         </form>
       </details>`;
   }).join("");
-  const modeBar = `<div class="drebar"><button type="button" class="drebtn${reviewMode ? " on" : ""}" data-dreview="1" aria-pressed="${reviewMode}">${reviewMode ? "🔓 팀장 확인 모드 켜짐" : "🔒 팀장 확인 모드 꺼짐"}</button><span class="drehint">${reviewMode ? "체크하면 그 팀원 업무가 완료 처리됩니다" : "완료 체크는 팀장만 할 수 있어요"}</span></div>`;
+  const modeBar = `<div class="drebar"><button type="button" class="drebtn${reviewMode ? " on" : ""}" data-dreview="1" aria-pressed="${reviewMode}">${reviewMode ? "🔓 팀장 확인 모드 켜짐" : "🔒 팀장 확인 모드 꺼짐"}</button><span class="drehint">${reviewMode ? "체크하면 완료 처리되고 '팀장 확인'으로 기록됩니다" : "체크하려면 팀장 확인 모드를 켜세요"}</span></div>`;
   return modeBar + `<div class="dwall-head"><b>오늘 업무</b><span class="dwall-date">${esc(kstDateLabel(dailyDate))} 00:00~</span><span class="grow"></span><span class="dwall-sum" data-dsum="1">완료 ${s.done}/${s.total}</span><button class="dall-toggle" type="button" data-dall-toggle="1" data-open="0">모두 펼치기</button></div>${rows}`;
 }
 /* 목록·숫자·좌석 배지만 다시 그린다(추가 입력창과 접힘 상태는 그대로 둔다). */
@@ -2152,7 +2152,7 @@ function closeDailyReport() {
 document.addEventListener("change", (e) => {
   const el = e.target && e.target.closest ? e.target.closest(".dt-check") : null;
   if (!el) return;
-  if (!reviewMode) { el.checked = !el.checked; toast("완료 확인은 팀장만 할 수 있어요. 팀장 확인 모드를 켜 주세요."); return; }
+  if (!reviewMode) { el.checked = !el.checked; toast("체크하려면 팀장 확인 모드를 켜 주세요."); return; }
   toggleDailyTask(el.dataset.key, el.dataset.kind, el.dataset.id, el.checked);
 });
 document.addEventListener("submit", (e) => {
