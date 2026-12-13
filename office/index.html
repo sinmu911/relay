@@ -1097,7 +1097,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
     <section class="tab-panel panel-usage" id="panel-usage" role="tabpanel" aria-labelledby="tab-usage" hidden>
       <div class="uhead">
         <h2>📊 남은 사용량</h2>
-        <p>피클 3인=일일 크레딧 · 코덱스=주간(코덱스+GPT 공용) · 클로드·제미나이=5시간·주간(클로드는 비서실장+블로그 공용) · 뮤즈 3인=잔여(매일 오전 9시 KST 초기화) · 키링 3인=잔여(매일 오전 9시 KST 초기화) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 단, 뮤즈·키링 3인은 아직 보고 전이면 100%로 보여요.</p>
+        <p>피클 3인=일일 크레딧 · 코덱스=주간(코덱스+GPT 공용) · 클로드·제미나이=5시간·주간(클로드는 비서실장+블로그 공용) · 뮤즈 3인·키링 3인=측정 불가(외부 앱 자체 한도) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 뮤즈·키링 3인은 잔여량을 실제로 읽을 수 없어 숫자를 지어내지 않고 <b>측정 불가</b>(UNKNOWN)로 보여줘요.</p>
       </div>
 
       <div class="usum" id="usageSummary" aria-live="polite"></div>
@@ -1118,14 +1118,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 
       <div class="ugroup" data-group="muse">
         <button class="ugroup-head" type="button" aria-expanded="true" aria-controls="usageMuse">
-          <span class="zt muse">뮤즈 팀</span><span class="ugsub" id="usageMuseSub">잔여 · 초기화 매일 오전 9시(KST)</span><span class="chev" aria-hidden="true">▾</span>
+          <span class="zt muse">뮤즈 팀</span><span class="ugsub" id="usageMuseSub">측정 불가 · 외부 앱 자체 한도</span><span class="chev" aria-hidden="true">▾</span>
         </button>
         <div class="ugrid" id="usageMuse"></div>
       </div>
 
       <div class="ugroup" data-group="keyring">
         <button class="ugroup-head" type="button" aria-expanded="true" aria-controls="usageKeyring">
-          <span class="zt keyring">키링 팀</span><span class="ugsub" id="usageKeyringSub">잔여 · 초기화 매일 오전 9시(KST)</span><span class="chev" aria-hidden="true">▾</span>
+          <span class="zt keyring">키링 팀</span><span class="ugsub" id="usageKeyringSub">측정 불가 · 외부 앱 자체 한도</span><span class="chev" aria-hidden="true">▾</span>
         </button>
         <div class="ugrid" id="usageKeyring"></div>
       </div>
@@ -1142,7 +1142,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
         코덱스(<code>codex</code>)·GPT(<code>gpt</code>) <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>) — 두 세션은 같은 한도를 쓰므로 카드는 코덱스 한 장이고, 빈 칸은 서로 채워 줘요(중복 합산 없음),
         클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)도 같은 계정이라 같은 값을 함께 보여 줘요(중복 합산 없음),
         제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
-        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>) <code>remaining_pct</code>·<code>session_pct</code>·<code>weekly_pct</code> — 각 비서가 <code>/usage/{id}</code>에 쓰면 새로고침 없이 바로 반영되고, 값이 <b>—</b>인 자리는 아직 보고 전이에요. 뮤즈 3인은 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화). 팀장(<code>keyring</code>)·구글(<code>gublog</code>)·카카오(<code>tistory</code>)도 같은 규약으로, 보고 전이면 100%로 보여요(매일 오전 9시 KST 초기화).
+        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>)는 <code>remaining_pct</code>·<code>session_pct</code>가 있으면 그 값을 쓰고, 없으면(측정 불가) <b>측정 불가</b>로 보여요. 팀장(<code>keyring</code>)·구글(<code>gublog</code>)·카카오(<code>tistory</code>)도 같은 규약이에요. 뮤즈·키링은 외부 앱 자체 한도만 있어 잔여량을 실제로 측정할 수 없으므로, 브리지는 <code>remaining_pct:null · reported:false</code>로만 기록하고 화면은 숫자 대신 <b>측정 불가</b>(UNKNOWN)를 띄웁니다.
       </p>
     </section>
   </main>
@@ -4319,39 +4319,35 @@ function genericUsage(u, meta) {
   });
 }
 
-/* 뮤즈 3인: 잔여 % 한 줄. 아직 /usage 보고 전이면 100%로 보여 주고, 매일 오전 9시(KST)에 초기화돼요. */
-/* 키링 3인: 뮤즈와 같은 잔여 % 규약. 아직 /usage 보고 전이면 100%로 보여 주고, 매일 오전 9시(KST)에 초기화돼요. */
-function keyringUsage(u, meta) {
+/* 뮤즈·키링 3인: 외부 앱(뮤즈·키링) 자체 한도만 있어 잔여 %를 실제로 측정할 수 없다.
+   숫자가 없으면 100% 같은 가짜 값을 그리지 않고 "측정 불가"(UNKNOWN)로 보여 준다(2026-12-13). */
+const EXTERNAL_LIMIT = { text: "측정 불가", badge: "UNKNOWN", label: "외부 앱 자체 한도" };
+function externalLimitUsage(u, meta, kind, teamLabel) {
   const pct = pctOf(firstVal(u.remaining_pct, u.session_pct, u.weekly_pct));
-  const shown = pct === null ? 100 : pct;
-  const metrics = [{ value: shown + "%", pct: shown, label: pct === null ? "잔여(보고 전 100%)" : "잔여" }];
-  const session = pctOf(u.session_pct);
-  const weekly = pctOf(u.weekly_pct);
-  if (session !== null) metrics.push({ value: session + "%", pct: session, label: "5시간" });
-  if (weekly !== null) metrics.push({ value: weekly + "%", pct: weekly, label: "주간" });
+  const measured = pct !== null && u.reported !== false;
+  const why = strOf(u.remaining_label) || EXTERNAL_LIMIT.label;
+  const metrics = measured
+    ? [{ value: pct + "%", pct, label: teamLabel + " 잔여" }]
+    : [{ value: EXTERNAL_LIMIT.text, pct: null, label: EXTERNAL_LIMIT.label }];
+  const tip = measured
+    ? [teamLabel + " 잔여", why, meta.source].filter(Boolean).join(" · ")
+    : [teamLabel + " 잔여는 " + EXTERNAL_LIMIT.label + "만 있어 측정할 수 없어요",
+       "숫자를 지어내지 않고 측정 불가로 둡니다", why, meta.source].filter(Boolean).join(" · ");
   return Object.assign({}, meta, {
-    kind: "keyring",
+    kind,
+    badge: measured ? (meta.badge || "") : EXTERNAL_LIMIT.badge,
     metrics,
     chips: u.example ? [{ label: "예시", cls: "ev" }] : [],
-    note: "⏳ 매일 오전 9시(KST) 초기화",
-    tip: ["키링 잔여 · 초기화 매일 오전 9시(KST)", strOf(u.session_label), strOf(u.weekly_label), meta.source].filter(Boolean).join(" · ")
+    note: "",
+    unknown: !measured,
+    tip
   });
 }
+function keyringUsage(u, meta) {
+  return externalLimitUsage(u, meta, "keyring", "키링");
+}
 function museUsage(u, meta) {
-  const pct = pctOf(firstVal(u.remaining_pct, u.session_pct, u.weekly_pct));
-  const shown = pct === null ? 100 : pct;
-  const metrics = [{ value: shown + "%", pct: shown, label: pct === null ? "잔여(보고 전 100%)" : "잔여" }];
-  const session = pctOf(u.session_pct);
-  const weekly = pctOf(u.weekly_pct);
-  if (session !== null) metrics.push({ value: session + "%", pct: session, label: "5시간" });
-  if (weekly !== null) metrics.push({ value: weekly + "%", pct: weekly, label: "주간" });
-  return Object.assign({}, meta, {
-    kind: "muse",
-    metrics,
-    chips: u.example ? [{ label: "예시", cls: "ev" }] : [],
-    note: "⏳ 매일 오전 9시(KST) 초기화",
-    tip: ["뮤즈 잔여 · 초기화 매일 오전 9시(KST)", strOf(u.session_label), strOf(u.weekly_label), meta.source].filter(Boolean).join(" · ")
-  });
+  return externalLimitUsage(u, meta, "muse", "뮤즈");
 }
 
 function mergeNode(a, b) {
@@ -4375,13 +4371,14 @@ function sharedUsage(val, freeTier, seatKey) {
   return ts > tp ? mergeNode(secondary, primary) : mergeNode(primary, secondary);
 }
 
-/* 상단 요약 바: 소진 임박(20% 미만) · 작업 중 · 미보고를 한 줄로 */
+/* 상단 요약 바: 소진 임박(20% 미만) · 작업 중 · 측정 불가 · 미보고를 한 줄로 */
 function renderUsageSummary(rows) {
   const el = $("#usageSummary");
   if (!el) return;
   el.textContent = "";
   const low = rows.filter((r) => r.pct !== null && r.pct !== undefined && r.pct < 20);
-  const blank = rows.filter((r) => r.pct === null || r.pct === undefined);
+  const unknown = rows.filter((r) => r.unknown);
+  const blank = rows.filter((r) => !r.unknown && (r.pct === null || r.pct === undefined));
   const working = TEAM.filter((t) => statusOf(t, lastStatusVal || {}).state === "working").length;
   const sp = document.createElement("span");
   sp.className = "sp";
@@ -4410,6 +4407,7 @@ function renderUsageSummary(rows) {
     pill("ok", "✅ 소진 임박 없음", "", "20% 아래로 떨어진 자리가 없어요");
   }
   pill("info", "🛠 작업 중 ", String(working) + "석", "지금 응답 상태가 작업 중인 자리(/status 기준)");
+  if (unknown.length) pill("mute", "🚫 측정 불가 ", String(unknown.length) + "석", "외부 앱 자체 한도만 있어 잔여량을 측정할 수 없는 자리: " + unknown.map((r) => r.name).join(" · "));
   if (blank.length) pill("mute", "미보고 ", String(blank.length) + "석", "아직 /usage 보고가 없는 자리: " + blank.map((r) => r.name).join(" · "));
 }
 
@@ -4448,7 +4446,7 @@ function fillUsage() {
       else spec = pickleUsage(u, meta);
       box.append(buildUsageCard(spec));
       const hero = (spec.metrics || [])[0] || {};
-      rows.push({ key: t.key, name: spec.name, pct: hero.pct === undefined ? null : hero.pct });
+      rows.push({ key: t.key, name: spec.name, pct: hero.pct === undefined ? null : hero.pct, unknown: !!spec.unknown });
     });
   });
 

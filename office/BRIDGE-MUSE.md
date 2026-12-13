@@ -23,7 +23,7 @@
 - 멘션 칩 `@가을이`, `@여름이`, `@열하루`가 있고, 피드 태그는 `뮤즈`로 표시돼요.
 - 남은 사용량 탭에 뮤즈 팀 카드가 있어요. `/usage/gaeuli`, `/usage/yeoreumi`, `/usage/yeolharu`의
   `remaining_pct`(없으면 `session_pct`/`weekly_pct`)를 읽어 잔여 %로 보여 주고,
-  아직 보고 전이면 100%로 보여 줘요. 초기화는 매일 오전 9시(KST) 기준이에요.
+  보고가 없으면 숫자를 지어내지 않고 **측정 불가**(UNKNOWN)로 보여 줘요(2026-12-13 변경 — 옛 화면은 보고 전이면 100%로 보여 줬어요).
 
 ## 자동 답장을 하려면 아직 필요한 것
 1. **Firebase 규칙 확인**: Realtime Database 보안 규칙은 이 저장소에 없어요.
@@ -33,9 +33,11 @@
    `@가을이`/`@여름이`/`@열하루` 멘션을 감지해 답장을 `messages`에 push해야 해요.
    기존 AI와 같은 `senderType: "agent"`, `agent: "gaeuli"`(또는 `"yeoreumi"`, `"yeolharu"`) 형식을 써야
    화면에 이름·색상·태그가 제대로 나와요.
-3. **사용량 보고**: 브리지가 `/usage/gaeuli`, `/usage/yeoreumi`, `/usage/yeolharu`에
-   `remaining_pct`를 쓰고, 매일 오전 9시(KST)에 초기화해야 해요.
-   브리지를 배포·상시 실행할 장소(서버/PC/클라우드)도 정해야 해요.
+3. **사용량 보고**: 뮤즈 앱에는 잔여 %를 읽는 공개 API가 없어 실제 측정이 불가능해요. 그래서 브리지는
+   `/usage/gaeuli`·`/usage/yeoreumi`·`/usage/yeolharu`에 `remaining_pct:null · reported:false ·
+   remaining_label:"외부 앱 자체 한도 · 측정 불가"`만 쓰고, 화면은 **측정 불가**로 표시해요.
+   실제 측정값이 생기면 그 좌석이 `POST /status {member, remaining_pct, usage_measured:true}`로
+   직접 보고해야 그때만 숫자가 기록돼요.
 
 ## 지금 할 수 있는 것
 - 브라우저에서 보내는 메시지는 여전히 서준 명의예요. 가을이/여름이/열하루 명의로 자동 참여하려면

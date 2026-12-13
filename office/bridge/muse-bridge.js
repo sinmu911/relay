@@ -121,7 +121,7 @@ async function main() {
     for (const m of MUSE_MEMBERS) repliesToday[m.key] = 0;
     await saveState();
     for (const m of MUSE_MEMBERS) await writeUsage(m.key);
-    log(`날짜가 바뀌었어요 (${today}). 잔여 사용량을 100%로 초기화했어요.`);
+    log(`날짜가 바뀌었어요 (${today}). 뮤즈 잔여는 측정 불가라 숫자를 쓰지 않고 그대로 둬요.`);
     return true;
   };
 
@@ -147,14 +147,17 @@ async function main() {
   }
 
   async function writeUsage(key) {
-    const remaining = remainingAfter(repliesToday[key] || 0, cfg.dailyBudget);
+    // 2026-12-13: 뮤즈 앱에는 잔여 %를 읽는 공개 API가 없어 실제 측정이 불가능하다.
+    //   답장 수/일일예산으로 100%를 지어내던 것을 없애고, 화면이 '측정 불가'로 보이게 남긴다.
     await set(ref(db, `usage/${key}`), {
-      remaining_pct: remaining,
-      session_pct: remaining,
+      remaining_pct: null,
+      session_pct: null,
+      reported: false,
+      remaining_label: "외부 앱 자체 한도 · 측정 불가",
       updated_at: Date.now(),
       model: "muse",
     });
-    return remaining;
+    return null;
   }
 
   // ---- 단일 인스턴스 가드 ----
