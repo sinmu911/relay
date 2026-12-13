@@ -3831,21 +3831,13 @@ run_loop() {
     if ime_open; then
       IME_HOLD=$(( ${IME_HOLD:-0} + 1 ))
       [ "$IME_HOLD" -eq 1 ] && { log INFO "사용자 입력 중(키보드 열림) — 화면 건드리지 않고 대기"; fb_send "PAUSE ime_open"; }
-      # 댓글창을 열어 둔 채 자리를 비우면 자동화가 영영 멈춘다 → 화면이 3분째 그대로면 키보드만 닫고 이어간다
-      if [ $(( IME_HOLD % 10 )) -eq 0 ]; then
-        local _ih
-        _ih=$(analyze_screen 2>/dev/null | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
-        if [ -n "${_ih:-}" ] && [ "${_ih}" = "${IME_SIG:-}" ]; then
-          IME_SAME=$(( ${IME_SAME:-0} + 1 ))
-        else
-          IME_SAME=0; IME_SIG="${_ih:-}"
-        fi
-        if [ "${IME_SAME:-0}" -ge 3 ]; then
-          log INFO "키보드 열린 채 3분 무변화 — 키보드만 닫고 자동화 재개"
-          fb_send "IME_IDLE_CLOSE"
-          back; sleep 1.5
-          IME_HOLD=0; IME_SAME=0; IME_SIG=""
-        fi
+      # 댓글창을 열어 둔 채 자리를 비우면 자동화가 영영 멈춘다 → 5분 넘게 입력창이 열려 있으면
+      # 키보드만 닫고 이어간다(영상이 재생 중이면 화면 해시가 계속 바뀌어 '무변화' 판정은 못 쓴다).
+      if [ "$IME_HOLD" -ge 50 ]; then
+        log INFO "입력창이 5분째 열려 있음 — 키보드만 닫고 자동화 재개"
+        fb_send "IME_IDLE_CLOSE"
+        back; sleep 1.5
+        IME_HOLD=0
       fi
       nap 6
       continue
