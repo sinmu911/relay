@@ -2813,6 +2813,38 @@ ad_candidates() { # ad_candidates "<scan>" [max]
   printf '%s\n' $out | head -n "$max"
 }
 
+# 광고 카드(매일 광고 시청하기) 버튼 y 찾기 — 배너(잭팟 그림) 바로 위에서 끝나는 카드가 광고 카드다.
+# 배너가 화면 밖이면 12스텝 스캔이 광고 카드에 닿지 못해 AD_STALE_SCAN 만 반복되므로(12-13),
+# 지금 위치 → (없으면) 맨 위로 올린 뒤 한 스텝씩 내려가며, 구조가 맞는 첫 위치에서 멈춘다.
+# 결과: 표준출력에 버튼 y, 전역 AD_SCAN/AD_BAN 에 그 스캔을 남긴다(스캔 재사용).
+AD_SCAN=""; AD_BAN=-1
+find_ad_card_pill() { # [max_steps]
+  local max="${1:-20}" i=0 scan pill
+  while :; do
+    scan=$(analyze_screen || true)
+    pill=""
+    case "$scan" in
+      ERR=*) : ;;
+      *) pill=$(ad_pill "$scan" || true) ;;
+    esac
+    if [ -n "$pill" ]; then
+      AD_SCAN="$scan"; AD_BAN=$(scan_ban "$scan")
+      printf '%s\n' "$pill"; return 0
+    fi
+    i=$((i + 1))
+    [ "$i" -gt "$max" ] && break
+    if [ "$i" -eq 1 ]; then
+      rewards_scroll_top
+    else
+      # 카드 여백(4%W)에서 짧고 느리게 — 카드 안 가로 스크롤에 먹히지 않게(12-13 실측)
+      swipe $((W * 4 / 100)) $((H * 60 / 100)) $((W * 4 / 100)) $((H * 45 / 100)) 700
+    fi
+    sleep 1.0
+  done
+  AD_SCAN="$scan"; AD_BAN=$(scan_ban "$scan" 2>/dev/null || echo -1)
+  return 1
+}
+
 # 광고 닫기 — 글자 덤프가 죽어 있어도 픽셀만으로 끝까지 간다 (12-13 실측 경로)
 #   ① 광고 우상단 ×(ADX) → ② '광고 시청하고 추가 리워드 받기' 팝업은 '나중에 하기'(50%,61.35%)
 #   ③ 일반 리워드 모달은 CLOSE_C → ④ 그래도 리워드가 아니면 뒤로가기
@@ -2946,29 +2978,45 @@ reward_blind_flow() {
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
   fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
-  # 어떤 스크롤 위치에서 시작했든 맨 위로 올린 뒤, 작은 스텝으로 내려가며 배너(또는 그림 카드)를 찾는다.
-  # (관성이 큰 스와이프로 광고 카드를 한 번에 지나쳐 AD_STALE_SCAN 이 나던 문제 — 12-13 실측)
-  if [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; then
-    rewards_scroll_top
-    scan=$(analyze_screen) || scan="$scan"
+  # ── 광고 카드(매일 광고 시청하기) 찾기 ─────────────────────────────────────
+  # 예전에는 '맨 위로 올린 뒤 12스텝'만 훑었다. 12-13 화면은 광고 카드가 그보다 아래에 있어
+  # 스캔이 닿지 못했고, 배너(시안색 그림)가 걸린 엉뚱한 위치에서 멈춰 AD_STALE_SCAN 만 반복했다.
+  # 지금 위치 → (없으면) 맨 위 → 한 스텝씩 내려가며 구조가 맞는 첫 위치에서 멈춘다(최대 20스텝).
+  local ad_y="" ad_st="" rew_y="" rew_st="" _pin
+  _pin=$(find_ad_card_pill 20 || true)
+  if [ -n "$_pin" ]; then
+    ad_y="$_pin"; ad_st="O"
+    scan="$AD_SCAN"; ban="${AD_BAN:--1}"
     kind=$(scan_kind "$scan")
-    ban=$(scan_ban "$scan")
     slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
     fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+    # 광고 카드 3칸 위 = 20분 타임혜택 후보(있으면 광고 뒤에 함께 받는다)
+    local _above _idx _rs
+    _above=$(printf '%s\n' "$slots" | tr ',' '\n' | awk -F: -v b="${ban:-99999}" '$1 < b { print $0 }')
+    _idx=$(printf '%s\n' "$_above" | awk -F: -v y="$ad_y" '$1+0 == y+0 { print NR; exit }')
+    if [ -n "$_idx" ] && [ "$_idx" -ge 4 ] 2>/dev/null; then
+      _rs=$(printf '%s\n' "$_above" | sed -n "$(( _idx - 3 ))p")
+      if [ "${_rs#*:}" = "O" ]; then
+        rew_y="${_rs%:}"; rew_st="O"
+        [ "${rew_y:-0}" -ge $((H * 18 / 100)) ] 2>/dev/null || { rew_y=""; rew_st=""; }
+      fi
+    fi
+    log INFO "광고 카드 버튼 y=$ad_y (배너 y=${ban})"
+    fb_send "AD_CARD_FOUND y=$ad_y ban=${ban}"
   fi
-  while [ "$_i" -lt 12 ] && { [ "$kind" != "REWARD_MAIN" ] || [ -z "$ban" ] || [ "$ban" -le 0 ] 2>/dev/null; }; do
-    case "$scan" in ERR=*) break ;; esac
-    # 카드 여백(4%W)에서 짧고 느리게 — 카드 안 가로 스크롤에 먹히지 않게(12-13 실측)
-    swipe $((W * 4 / 100)) $((H * 60 / 100)) $((W * 4 / 100)) $((H * 45 / 100)) 800; sleep 1.2
-    scan=$(analyze_screen) || scan="$scan"
-    kind=$(scan_kind "$scan")
-    ban=$(scan_ban "$scan")
-    slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
-    fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
-    _i=$((_i + 1))
-  done
 
-  if [ "$kind" != "REWARD_MAIN" ] || [ -z "$slots" ] || [ "$slots" = "none" ]; then
+  if [ -z "$ad_y" ]; then
+    # 광고 카드는 못 찾았지만 리워드 페이지면 앱을 재시작하지 않고 이번 사이클만 건너뛴다
+    case "$(scan_kind "$scan")" in
+      REWARD_MAIN|REWARD_SCROLL)
+        if [ -n "$slots" ] && [ "$slots" != "none" ]; then
+          log WARN "광고 카드(배너 위 카드) 미검출 — 다음 사이클에 다시 훑는다"
+          fb_send "AD_NO_CARD $(printf '%s' "$scan" | cut -c1-190)"
+          set_phase reward
+          return 3
+        fi
+        ;;
+    esac
     log WARN "배너·슬롯 미검출 ($scan) — 글자 기반으로 계속"
     fb_send "BLIND_SCAN_FAIL ${scan:-none}"
     fb_upload_live_screen "BLIND_SCAN_FAIL ${scan:-none}" &
@@ -2998,31 +3046,6 @@ reward_blind_flow() {
     tap_rewards_tab; sleep 4
     return 4
   fi
-
-  # 배너 위 슬롯 판별:
-  # - [-1]=잭팟
-  # - [-1] - [-2] >= 17.5% H 이면 [-2]=숏폼 드라마(키 큰 카드), [-3]=매일광고
-  # - [-1] - [-2] <  17.5% H 이면 [-2]=매일광고, [-3]=내일리워드, [-4]=20분타임혜택
-  local above cnt ad_slot="" ad_y="" ad_st="" rew_slot="" rew_y="" rew_st="" y1="" y2=""
-  above=$(printf '%s\n' "$slots" | tr ',' '\n' | awk -F: -v ban="${ban:-99999}" '$1 < ban { print $0 }')
-  cnt=$(printf '%s\n' "$above" | grep -c . || echo 0)
-  if [ "$cnt" -lt 2 ]; then
-    log WARN "배너 위 슬롯 부족 ($scan)"
-    fb_send "BLIND_SCAN_SHORT ${scan:-none}"
-    return 4
-  fi
-  y1=$(printf '%s\n' "$above" | tail -n 1 | cut -d: -f1)
-  y2=$(printf '%s\n' "$above" | tail -n 2 | head -n 1 | cut -d: -f1)
-  if [ "$cnt" -ge 3 ] && [ $((y1 - y2)) -ge $((H * 175 / 1000)) ]; then
-    ad_slot=$(printf '%s\n' "$above" | tail -n 3 | head -n 1)
-  else
-    ad_slot=$(printf '%s\n' "$above" | tail -n 2 | head -n 1)
-    if [ "$cnt" -ge 4 ]; then
-      rew_slot=$(printf '%s\n' "$above" | tail -n 4 | head -n 1)
-      rew_y="${rew_slot%:*}"; rew_st="${rew_slot#*:}"
-    fi
-  fi
-  ad_y="${ad_slot%:*}"; ad_st="${ad_slot#*:}"
 
   # 1) 매일 광고 시청하기 — 글자(카드 수치·카드 버튼) 기반.
   #    슬롯 순서로 찍는 픽셀 후보 탭은 잭팟·상자·검색을 눌러 이벤트 화면을 여는 원인이라 기본 꺼둔다.
@@ -3090,28 +3113,29 @@ reward_blind_flow() {
       c_i=$((c_i + 1))
       cand_n=$((cand_n + 1))
       # 탭 직전에 다시 스캔해 좌표가 낡지 않았는지 확인한다 (교환센터·이벤트 화면 오탭 방지)
-      local _fresh _fpill _fbtns
+      local _fresh _fpill _fbtns _fkind
       _fresh=$(analyze_screen || true)
       _fpill=$(ad_pill "$_fresh")
       if [ -z "$_fpill" ]; then
         # 리스트 재렌더로 순간적으로 판정이 흔들릴 수 있어 한 번 더 본다
         sleep 1.2; _fresh=$(analyze_screen || true); _fpill=$(ad_pill "$_fresh")
       fi
-      # 구조(배너/그림 카드 위 카드의 주황 버튼)가 확인되면 탭한다. 그것도 없고 리워드 화면도 아니면 취소.
-      case "$(scan_kind "$_fresh")" in
-        REWARD_MAIN) : ;;
-        *) [ -n "$_fpill" ] || { log INFO "탭 직전 화면이 리워드 메인이 아님 — 광고 탭 취소"; fb_send "AD_STALE_SCAN $(printf '%s' "$_fresh" | cut -c1-190)"; return 3; } ;;
-      esac
+      _fkind=$(scan_kind "$_fresh")
       if [ -z "$_fpill" ]; then
-        # 배너를 못 찾았을 때: 그 자리에 주황 버튼이 아직 있는지만 본다(낡은 좌표 오탭 차단)
-        _fbtns=$(printf '%s\n' "$_fresh" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$cy" -v tol="$((H * 22 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
-        if [ -n "$_fbtns" ]; then
-          _fpill="$_fbtns"
-        else
-          log INFO "탭 직전 재스캔에서 후보 y=$cy 버튼이 사라짐 — 다음 후보"
-          fb_send "AD_STALE_SCAN reason=moved"
-          continue
-        fi
+        # 배너가 화면 밖으로 밀리면 구조 판정이 빈다. 그래도 리워드 화면이고 그 자리에
+        # 주황 버튼이 그대로 있으면 탭한다(탭 후 광고 화면인지 검증하고 아니면 되돌아온다).
+        # (12-13: 구조 판정이 빈다고 사이클을 통째로 취소해 광고를 한 번도 열지 못했다)
+        case "$_fkind" in
+          REWARD_MAIN|REWARD_SCROLL)
+            _fbtns=$(printf '%s\n' "$_fresh" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$cy" -v tol="$((H * 22 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
+            [ -n "$_fbtns" ] && _fpill="$_fbtns"
+            ;;
+        esac
+      fi
+      if [ -z "$_fpill" ]; then
+        log INFO "탭 직전 화면이 리워드가 아님(${_fkind:-?}) — 광고 탭 취소"
+        fb_send "AD_STALE_SCAN $(printf '%s' "$_fresh" | cut -c1-190)"
+        return 3
       fi
       cy="$_fpill"
       tap $((W * 81 / 100)) "$cy"
@@ -3593,7 +3617,7 @@ pause_for_user() { # pause_for_user "패키지"
   set_phase paused
   log WARN "다른 앱 사용 중($why) — 일시 정지. 틱톡으로 돌아오면 자동 재개"
   fb_send "PAUSE user_app=$why swipes=$SWIPES"
-  case "$why" in *pickle*) sync_pickle_usage ;; esac
+  case "$why" in *pickle*|*pepper*) sync_pickle_usage ;; esac
   : >"$PAUSE_FILE" 2>/dev/null
   while :; do
     [ -f "$STOP_FILE" ] && { rm -f "$PAUSE_FILE"; return 1; }
@@ -3607,7 +3631,7 @@ pause_for_user() { # pause_for_user "패키지"
       return 0
     fi
     case "$fg" in
-      *pickle*)
+      *pickle*|*pepper*)
         last_ime=$(ash "dumpsys input_method 2>/dev/null | grep -E 'mInputShown=|mIsInputViewShown=' | head -n 1" 2>/dev/null || true)
         case "$last_ime" in
           *=true*) idle_s=0 ;;
@@ -3629,7 +3653,7 @@ pause_for_user() { # pause_for_user "패키지"
     if [ $((waited % 300)) -eq 0 ]; then
       log INFO "일시 정지 중 (${waited}초) fg=${fg:-?}"
       fb_send "PAUSE_HOLD ${waited}s fg=${fg:-?}"
-      case "$fg" in *pickle*) sync_pickle_usage ;; esac
+      case "$fg" in *pickle*|*pepper*) sync_pickle_usage ;; esac
       save_state
     fi
     if [ "$RUN_MINUTES" != "0" ] && [ -n "$RUN_MINUTES" ]; then
@@ -3697,7 +3721,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1213b"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1213c"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
