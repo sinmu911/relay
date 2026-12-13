@@ -3121,7 +3121,7 @@ reward_blind_flow() {
       local cand="" cand_n=1 c_i=0 cy=0 started=1 wrong=0
     else
       local cand cand_n=0 c_i=0 cy=0 started=0 wrong=0
-      cand=$(ad_candidates "$scan" 3)
+      cand=$(ad_candidates "$scan" 5)
       if [ -z "$cand" ]; then
         log INFO "광고 후보 버튼 없음 — 픽셀 리워드 스위프"
         fb_send "AD_BLIND_NO_SLOT"
@@ -3131,7 +3131,7 @@ reward_blind_flow() {
       started=0
     fi
     for cy in $cand; do
-      [ "$c_i" -ge 3 ] && break
+      [ "$c_i" -ge 5 ] && break
       c_i=$((c_i + 1))
       cand_n=$((cand_n + 1))
       # 탭 직전에 다시 스캔해 좌표가 낡지 않았는지 확인한다 (교환센터·이벤트 화면 오탭 방지)
@@ -3633,6 +3633,13 @@ sync_pickle_usage() {
 }
 
 # ---------------------------------------------------------------- 사용자 개입
+ime_open() { # 현재 입력창(키보드)이 열려 있는지
+  local v
+  v=$(ash "dumpsys input_method 2>/dev/null | grep -E 'mInputShown=|mIsInputViewShown=' | head -n 1" 2>/dev/null || true)
+  case "$v" in *"=true"*) return 0 ;; esac
+  return 1
+}
+
 pause_for_user() { # pause_for_user "패키지"
   local why="$1" waited=0 fg idle_s=0 last_ime=""
   PAUSES=$((PAUSES + 1))
@@ -3819,6 +3826,15 @@ run_loop() {
       [ -f "$STOP_FILE" ] && return 0
       continue
     fi
+    # 사용자가 틱톡에서 키보드로 입력 중(댓글·검색)이면 화면을 건드리지 않고 기다린다
+    # (2026-12-12 05:03 "내가 컨트롤하거나 채팅창에 글을 쓰고 있을 때는 멈추고").
+    if ime_open; then
+      IME_HOLD=$(( ${IME_HOLD:-0} + 1 ))
+      [ "$IME_HOLD" -eq 1 ] && { log INFO "사용자 입력 중(키보드 열림) — 화면 건드리지 않고 대기"; fb_send "PAUSE ime_open"; }
+      nap 6
+      continue
+    fi
+    [ "${IME_HOLD:-0}" -gt 0 ] && { log INFO "입력 끝 — 자동화 재개"; fb_send "RESUME after=ime"; IME_HOLD=0; }
 
     now=$(now_s)
     if [ "$now" -ge "$next_reward" ]; then
