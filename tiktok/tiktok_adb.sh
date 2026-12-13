@@ -3004,7 +3004,7 @@ reward_blind_flow() {
       fi
     fi
     log INFO "광고 카드 버튼 y=$ad_y (배너 y=${ban})"
-    fb_send "AD_CARD_FOUND y=$ad_y ban=${ban}"
+    fb_send "AD_CARD_FOUND y=$ad_y ban=${ban} $(printf '%s' "$scan" | cut -c1-190)"
   fi
 
   if [ -z "$ad_y" ]; then
