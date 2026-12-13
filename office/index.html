@@ -1186,7 +1186,7 @@ const OFFICE_EMAIL = "office@seojun.local";
 const TEAM = [
   { key: "yeolmaedal", team: "pickle", name: "열매달", alias: [], plate: "@leeseojun79", color: "#7f68bb", role: "총괄", duties: ["총괄", "유튜브 · SNS"] },
   { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "틱톡", duties: ["틱톡", "쇼츠"] },
-  { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning"], plate: "@leeseojun55", color: "#b06f2e", role: "ERP", duties: ["맥미니", "ERP", "인프라"] },
+  { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning", "맥미니", "맥미니피클", "macmini"], plate: "@leeseojun55", color: "#b06f2e", role: "ERP", duties: ["맥미니", "ERP", "인프라"] },
   { key: "claude", team: "ai", name: "클로드", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "코드", duties: ["비서실장", "코드"], badge: "비서실장" },
   { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "보조", duties: ["보조"] },
   { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "개발", duties: ["개발", "QA"] },
@@ -1238,10 +1238,14 @@ const NAME_TO_KEY = {
   "여름이": "yeoreumi", "여름": "yeoreumi", "yeoreumi": "yeoreumi", "yeoreum": "yeoreumi",
   "열하루": "yeolharu", "yeolharu": "yeolharu", "haru": "yeolharu",
   "팀장": "keyring", "keyring": "keyring", "키링": "keyring",
+  /* 2026-12-13 이름 변경 — 옛 이름으로 남은 과거 메시지도 같은 자리로 묶는다 */
+  "슈봉이": "keyring", "슈봉": "keyring", "shubongi": "keyring",
   "구글": "gublog", "구글블로그": "gublog", "gublog": "gublog", "google": "gublog",
+  "봄이": "gublog", "봄": "gublog", "bomi": "gublog",
   "카카오": "tistory", "티스토리": "tistory", "tstory": "tistory", "tistory": "tistory",
+  "치즈": "tistory", "chijeu": "tistory", "cheese": "tistory",
   "yeolmaedal": "yeolmaedal", "gyeouri": "gyeouri", "gyeoul": "gyeouri",
-  "macmorning": "macmorning", "mcmorning": "macmorning", "서준": "user"
+  "macmorning": "macmorning", "mcmorning": "macmorning", "맥미니": "macmorning", "macmini": "macmorning", "서준": "user"
 };
 /* 비서실 현황판 상태(지시서 7번) — 검증된 실제 상태만 표시한다.
    online  실제 응답 검증 완료 / working 실제 작업 수행 중 / idle 연결 정상·작업 대기
@@ -2740,14 +2744,21 @@ const MENTION_LEGACY = [
   "지피티", "GPT", "gpt", "전체"
 ];
 function reEsc(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-const MENTION_TOKENS = [...new Set(MENTION_LEGACY.concat(TEAM.map((t) => t.name)))].sort((a, b) => b.length - a.length);
+const MENTION_TOKENS = [...new Set(MENTION_LEGACY.concat(
+  TEAM.flatMap((t) => [t.name].concat(t.alias || []))
+))].sort((a, b) => b.length - a.length);
 const MENTION_RE = new RegExp("@(" + MENTION_TOKENS.map((t) => reEsc(t).replace(/ /g, "\\s?")).join("|") + ")", "g");
-/* 한 자리 두 세션은 멘션도 한 이름으로 모은다(클로드 비서실장·블로그 → 클로드, GPT → 코덱스) */
-const MENTION_CANON = {
-  "클로드 비서실장": "클로드", "클로드비서실장": "클로드", "비서실장": "클로드",
-  "클로드 블로그": "클로드", "클로드블로그": "클로드", "블로그": "클로드", "claude_blog": "클로드",
-  "GPT": "코덱스", "gpt": "코덱스", "지피티": "코덱스"
-};
+/* 한 자리 두 세션은 멘션도 한 이름으로 모은다(클로드 비서실장·블로그 → 클로드, GPT → 코덱스).
+   TEAM의 alias도 같은 이름으로 모은다 — 2026-12-13: @맥미니 → 맥모닝, @슈봉이 → 팀장. */
+const MENTION_CANON = (() => {
+  const aliasCanon = {};
+  for (const t of TEAM) for (const a of (t.alias || [])) if (a && !(a in aliasCanon)) aliasCanon[a] = t.name;
+  return Object.assign(aliasCanon, {
+    "클로드 비서실장": "클로드", "클로드비서실장": "클로드", "비서실장": "클로드",
+    "클로드 블로그": "클로드", "클로드블로그": "클로드", "블로그": "클로드", "claude_blog": "클로드",
+    "GPT": "코덱스", "gpt": "코덱스", "지피티": "코덱스"
+  });
+})();
 function mentionName(raw) {
   const s = String(raw || "").trim();
   return MENTION_CANON[s] || s;
@@ -3650,11 +3661,18 @@ function parseMentions(text) {
    - @태그가 없으면 이 방 멤버 전원에게 간다(전체 방은 지금처럼 @전체).
    - 방 안에서 @전체를 적으면 이 방 멤버 전원으로 바꿔 보낸다(다른 팀으로 새지 않게).
    - 방 밖 멤버를 직접 @로 부른 경우에는 그대로 둔다(명시 호출은 존중). */
-function roomScopedMentions(list) {
-  if (currentRoom === "main") return list.length ? list : ["전체"];
+function roomScopedMentions(list, text) {
+  /* 2026-12-13 서준님 "@맥미니가 전체로 퍼졌다": 아는 이름이 하나도 없는 @태그(@맥미니·@아무개)만
+     있으면 ["전체"]로 승격하지 않는다. 모르는 이름 하나가 전원 호출이 되는 것이 도배의 원인이었다. */
+  const hasAtTag = /(?:^|[\s(\[{'"~,:/])@\s?[0-9A-Za-z가-힣_]/.test(String(text || ""));
+  if (currentRoom === "main") {
+    if (list.length) return list;
+    return hasAtTag ? [] : ["전체"];
+  }
   const names = roomMembers(currentRoom).map((k) => M[k].name);
   const explicit = list.filter((n) => n !== "전체");
-  return explicit.length ? explicit : names.slice();
+  if (explicit.length) return explicit;
+  return hasAtTag ? [] : names.slice();
 }
 function autoGrow() {
   inputEl.style.height = "auto";
@@ -3878,107 +3896,12 @@ inputEl.addEventListener("keydown", (e) => {
     formEl.requestSubmit();
   }
 });
-/* ---------- 팀원 자동 답장 ---------- */
-/* 서준님이 메시지를 보내면 그 방의 대상 팀원이 같은 방에 실제 답장을 남긴다.
-   - mentions 가 있으면 그 사람들, 없으면 그 방 멤버 전원(전체 방이면 12명 전원).
-   - 답장은 senderType:"agent" 로 남겨 다시 답장을 부르지 않는다(무한 루프 방지).
-   - 한 메시지에 한 번만 답한다(중복 방지). */
-const repliedTo = new Set();
-/* 역할 분리 — 실제 에이전트가 답하는 팀원은 페이지 자동 답장에서 제외한다(3중 답장 방지).
-   뮤즈팀은 fast-ack(가을이) + cron 본답장이 담당하므로 여기서 빼고,
-   실제 에이전트가 없는 팀원만 즉시 확인 답장을 남긴다. */
-const AUTO_REPLY_SKIP_TEAMS = { muse: 1 };
-/* 전체 방에서 멘션 없는 메시지는 12명 전원이 아니라 팀장·총괄만 답한다(답장 몰림 방지). */
-const MAIN_ROOM_LEAD_KEYS = ["yeolmaedal", "claude", "gaeuli", "keyring"];
-const REPLY_VARIANTS = {
-  lead: [
-    "지시 접수했습니다. {duty} 기준으로 확인하고 결과 보고드리겠습니다.",
-    "확인했습니다. {duty} 먼저 점검하고 진행 상황 바로 올리겠습니다.",
-    "받았습니다. {duty} 쪽으로 정리해서 완료되면 증거와 함께 보고하겠습니다.",
-    "네, {duty}부터 챙기겠습니다. 중간 상황도 바로 공유드리겠습니다.",
-    "접수했습니다. {duty} 진행 순서 잡아서 팀에 전파하겠습니다.",
-    "확인했습니다. 막히는 부분 있으면 바로 보고드리고, 아니면 완료로 보고하겠습니다."
-  ],
-  member: [
-    "확인했습니다. {duty} 진행하고 완료되면 결과 남기겠습니다.",
-    "접수했습니다. {duty} 맡아서 처리하겠습니다.",
-    "네, {duty} 바로 착수하겠습니다. 막히면 팀장님께 보고드릴게요.",
-    "알겠습니다. {duty} 순서대로 진행하겠습니다.",
-    "네, {duty} 시작하겠습니다. 끝나면 링크와 함께 남기겠습니다.",
-    "확인했습니다. {duty} 처리하고 결과 공유드리겠습니다."
-  ],
-  question: [
-    "질문 확인했습니다. {duty} 기준으로 사실 확인해서 답 드리겠습니다.",
-    "네, {duty} 관련해서 확인해 보고 바로 알려드리겠습니다.",
-    "확인해 보겠습니다. {duty} 쪽 기록부터 살펴보고 답드리겠습니다.",
-    "네, 추측으로 답하지 않고 {duty} 확인 후 알려드리겠습니다."
-  ],
-  ack: [
-    "네, 알겠습니다.",
-    "확인했습니다.",
-    "접수했습니다.",
-    "네, 그렇게 하겠습니다.",
-    "알겠습니다. 바로 반영하겠습니다."
-  ]
-};
-const LEAD_KEYS = { keyring: 1, gaeuli: 1, yeolmaedal: 1, claude: 1, macmorning: 1 };
-function pickVariant(list, seed) {
-  return list[Math.abs(seed) % list.length];
-}
-/* 메시지 키+멤버 키 해시로 문형을 고른다 — 같은 메시지에 같은 문형이 몰리지 않고,
-   새로고침해도 선택이 흔들리지 않는다. */
-function variantSeed(msgKey, key) {
-  const src = String(msgKey || "") + ":" + key;
-  let h = 0;
-  for (let i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) | 0;
-  return h;
-}
-function teamReplyFor(key, text, msgKey) {
-  const t = M[key];
-  if (!t) return "";
-  const duty = (t.duties && t.duties[0]) || t.role || "맡은 업무";
-  const seed = variantSeed(msgKey, key);
-  const isQ = /\?|까요|나요|인가요|어때요|될까/.test(text);
-  const isShort = text.replace(/@[^\s]+/g, "").trim().length <= 8;
-  let bucket = LEAD_KEYS[key] ? "lead" : "member";
-  if (isQ) bucket = "question";
-  if (isShort) bucket = "ack";
-  const tpl = pickVariant(REPLY_VARIANTS[bucket], seed);
-  return tpl.replace("{duty}", duty);
-}
-function scheduleTeamReplies(payload, msgKey) {
-  if (!payload || repliedTo.has(msgKey)) return;
-  repliedTo.add(msgKey);
-  const room = payload.room || "main";
-  const names = (payload.mentions && payload.mentions.length) ? payload.mentions : [];
-  let keys = [];
-  if (names.includes("전체")) {
-    /* 전체 방은 팀장·총괄만, 팀 방은 그 방 멤버 전원 */
-    keys = room === "main" ? MAIN_ROOM_LEAD_KEYS.slice() : roomMembers(room).slice();
-  } else {
-    keys = names.map((n) => NAME_TO_KEY[n]).filter((k) => k && M[k]);
-  }
-  /* 실제 에이전트가 답하는 팀 제외 + 중복 제거 */
-  keys = [...new Set(keys)].filter((k) => !AUTO_REPLY_SKIP_TEAMS[M[k].team]);
-  if (!keys.length) return;
-  keys.forEach((k, i) => {
-    const body = teamReplyFor(k, payload.text || "", msgKey);
-    if (!body) return;
-    setTimeout(() => {
-      push(ref(db, "messages"), {
-        sender: M[k].name,
-        senderType: "agent",
-        agent: k,
-        text: body,
-        mentions: [],
-        room: room,
-        status: "done",
-        ts: Date.now(),
-        inReplyTo: msgKey
-      }).catch(() => {});
-    }, 600 + i * 450);
-  });
-}
+/* ---------- 팀원 자동 답장 (2026-12-13 제거) ---------- */
+/* 서준님 "[#28483] @맥모닝 팀장들 미친거야? 이거 수정해 / 니네 매크로쓰냐?":
+   예전에는 이 화면이 메시지를 보내면 열매달·클로드·팀장·맥모닝 명의로 0.6~2초 뒤
+   정형 문구("받았습니다. 총괄 쪽으로 정리해서…")를 대신 POST 했다. 화면이 대신 쓰는
+   접수 매크로라 실제 작업과 무관하게 도배가 됐고, 실제 에이전트 답장과 겹쳤다.
+   이제 화면은 서준님 메시지만 쓴다. 답장은 각 좌석의 실제 브리지·에이전트가 남긴다. */
 
 formEl.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -3986,7 +3909,8 @@ formEl.addEventListener("submit", async (e) => {
   if (!text && pendingImages.length === 0) return;
   sendBtn.disabled = true;
   // 방별 대화 격리 — mentions는 이 방 멤버 이름만 담는다(본문은 건드리지 않는다).
-  const mentions = roomScopedMentions(parseMentions(text));
+  const mentions = roomScopedMentions(parseMentions(text), text);
+  const unknownTag = !mentions.length && /(?:^|[\s(\[{'"~,:/])@\s?[0-9A-Za-z가-힣_]/.test(text);
   try {
     const now = Date.now();
     const imageIds = [];
@@ -4017,7 +3941,6 @@ formEl.addEventListener("submit", async (e) => {
     feedPosLocked = false;
     restoreTarget = null;
     const sent = await push(ref(db, "messages"), payload);
-    scheduleTeamReplies(payload, sent && sent.key ? sent.key : String(now));
     inputEl.value = "";
     pendingImages = [];
     clearReplyTo();
@@ -4028,6 +3951,7 @@ formEl.addEventListener("submit", async (e) => {
     if (failOnly) { failOnly = false; syncFailChip(); }
     toggleFilter(null);
     inputEl.focus();
+    if (unknownTag) toast("아는 이름이 없는 @태그예요 — 전달되지 않았습니다. @맥모닝처럼 정확한 이름으로 불러 주세요.");
   } catch (err) {
     feedStickOnce = false;
     toast("보내지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
