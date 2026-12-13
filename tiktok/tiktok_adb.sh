@@ -2817,9 +2817,10 @@ ad_candidates() { # ad_candidates "<scan>" [max]
 # 배너가 화면 밖이면 12스텝 스캔이 광고 카드에 닿지 못해 AD_STALE_SCAN 만 반복되므로(12-13),
 # 지금 위치 → (없으면) 맨 위로 올린 뒤 한 스텝씩 내려가며, 구조가 맞는 첫 위치에서 멈춘다.
 # 결과: 표준출력에 버튼 y, 전역 AD_SCAN/AD_BAN 에 그 스캔을 남긴다(스캔 재사용).
-AD_SCAN=""; AD_BAN=-1
-find_ad_card_pill() { # [max_steps]
+AD_SCAN=""; AD_BAN=-1; AD_PILL=""
+find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN (서브셸 금지: 직접 호출)
   local max="${1:-20}" i=0 scan pill
+  AD_PILL=""
   while :; do
     scan=$(analyze_screen || true)
     pill=""
@@ -2828,8 +2829,8 @@ find_ad_card_pill() { # [max_steps]
       *) pill=$(ad_pill "$scan" || true) ;;
     esac
     if [ -n "$pill" ]; then
-      AD_SCAN="$scan"; AD_BAN=$(scan_ban "$scan")
-      printf '%s\n' "$pill"; return 0
+      AD_SCAN="$scan"; AD_BAN=$(scan_ban "$scan"); AD_PILL="$pill"
+      return 0
     fi
     i=$((i + 1))
     [ "$i" -gt "$max" ] && break
@@ -2983,7 +2984,8 @@ reward_blind_flow() {
   # 스캔이 닿지 못했고, 배너(시안색 그림)가 걸린 엉뚱한 위치에서 멈춰 AD_STALE_SCAN 만 반복했다.
   # 지금 위치 → (없으면) 맨 위 → 한 스텝씩 내려가며 구조가 맞는 첫 위치에서 멈춘다(최대 20스텝).
   local ad_y="" ad_st="" rew_y="" rew_st="" _pin
-  _pin=$(find_ad_card_pill 20 || true)
+  find_ad_card_pill 20 >/dev/null || true
+  _pin="${AD_PILL:-}"
   if [ -n "$_pin" ]; then
     ad_y="$_pin"; ad_st="O"
     scan="$AD_SCAN"; ban="${AD_BAN:--1}"
