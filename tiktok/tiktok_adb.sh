@@ -3067,13 +3067,33 @@ reward_blind_flow() {
     log INFO "매일 광고 진행 ${ADS_TODAY}->$((ADS_TODAY + 1))/${DAILY_AD_MAX}"
     local used_text=0 _sc=0
     ad_tap_button_text && used_text=1
+    # 덤프가 죽어 있는 화면에서 먼저 스크롤하면 픽셀로 잡아 둔 광고 카드 좌표가 통째로 밀린다.
+    # 갱신이 될 때만(글자를 읽을 수 있을 때만) 내려가며 다시 찾는다.
     while [ "$used_text" != "1" ] && [ "$_sc" -lt 3 ]; do
       _sc=$((_sc + 1))
-      scroll_content_up; sleep 1.2
       ui_refresh || break
       on_rewards || break
-      ad_tap_button_text && used_text=1
+      ad_tap_button_text && { used_text=1; break; }
+      scroll_content_up; sleep 1.2
     done
+    if [ "$used_text" != "1" ] && [ "$_sc" -gt 0 ]; then
+      # 글자 탐색으로 화면이 움직였으면 광고 카드 위치를 새로 잡는다(낡은 좌표로 탭하지 않게)
+      find_ad_card_pill 20 >/dev/null || true
+      if [ -n "${AD_PILL:-}" ]; then
+        ad_y="$AD_PILL"; scan="$AD_SCAN"; ban="${AD_BAN:--1}"
+        kind=$(scan_kind "$scan")
+        slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+        fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+        log INFO "글자 탐색 뒤 광고 카드 재확인 y=$ad_y (배너 y=$ban)"
+      else
+        ad_y=""
+      fi
+    fi
+    if [ -z "$ad_y" ]; then
+      log INFO "광고 카드 위치 재확인 실패 — 다음 사이클"
+      fb_send "AD_CARD_MOVED"
+      return 3
+    fi
     if [ "$used_text" = "1" ]; then
       sleep 3
       if is_search_screen; then
