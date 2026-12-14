@@ -57,7 +57,7 @@ REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 �
 AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-25}" # 광고 버튼 없음/쿨다운 시 재시도 간격
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
-PICKLE_IDLE_RESUME="${PICKLE_IDLE_RESUME:-10}" # 피클 앱에서 키보드 닫힌 채 무반응 시 자동 복귀(초)
+PICKLE_IDLE_RESUME="${PICKLE_IDLE_RESUME:-60}" # 피클 앱에서 키보드 닫힌 채 무반응 시 자동 복귀(초)
 AD_MODE="${AD_MODE:-on}"                   # on | once | off (매일 광고 시청)
 AD_PRIORITY="${AD_PRIORITY:-1}"            # 0=영상 120분 완료 후 매일 광고 40회, 1=매일 광고 우선
 AD_PER_CYCLE="${AD_PER_CYCLE:-2}"          # AD_PRIORITY=0일 때 사이클당 광고 시도 횟수
@@ -1064,13 +1064,16 @@ is_ad_pkg() {
   return 1
 }
 
-ensure_tiktok() { # 틱톡을 앞으로. 성공 시 0
+ensure_tiktok() { # 틱톡을 앞으로. 성공 시 0, 사용자 다른 앱 사용 중이면 2
   local fg i=0
   fg=$(fg_pkg)
   [ "$fg" = "$PKG" ] && return 0
   if is_ad_pkg "$fg"; then
     ash "am force-stop $fg" >/dev/null 2>&1 || true
     sleep 0.5
+  elif [ -n "$fg" ] && [ "$fg" != "unknown" ] && [ "$fg" != "com.android.systemui" ] && ! is_launcher_pkg "$fg"; then
+    log INFO "사용자 앱($fg) 사용 중 — 틱톡 강제 전환 생략"
+    return 2
   fi
   launch_tiktok
   sleep 3
@@ -2853,6 +2856,11 @@ blind_ad_close() { # 0=리워드 복귀 확인, 1=실패
   local try=0 scan kind adx modalc adbar c fg
   while [ "$try" -lt 7 ]; do
     try=$((try + 1))
+    fg=$(fg_pkg)
+    if [ -n "$fg" ] && [ "$fg" != "$PKG" ] && ! is_ad_pkg "$fg" && [ "$fg" != "unknown" ] && [ "$fg" != "com.android.systemui" ] && ! is_launcher_pkg "$fg"; then
+      log INFO "광고 닫기 중 사용자 앱 전환($fg) — 즉시 중단"
+      return 1
+    fi
     scan=$(analyze_screen || true)
     kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
     adx=$(printf '%s\n' "$scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
@@ -3633,15 +3641,15 @@ sync_pickle_usage() {
 }
 
 # ---------------------------------------------------------------- 사용자 개입
-ime_open() { # 현재 입력창(키보드)이 열려 있는지
+ime_open() { # 현재 입력창(키보드)이 실제로 화면에 떠 있는지 (mIsInputViewShown=true 오탐 제외)
   local v
-  v=$(ash "dumpsys input_method 2>/dev/null | grep -E 'mInputShown=|mIsInputViewShown=' | head -n 1" 2>/dev/null || true)
-  case "$v" in *"=true"*) return 0 ;; esac
+  v=$(ash "dumpsys input_method 2>/dev/null | grep -E 'mInputShown=' | head -n 1" 2>/dev/null || true)
+  case "$v" in *"mInputShown=true"*) return 0 ;; esac
   return 1
 }
 
 pause_for_user() { # pause_for_user "패키지"
-  local why="$1" waited=0 fg idle_s=0 last_ime=""
+  local why="$1" waited=0 fg idle_s=0
   PAUSES=$((PAUSES + 1))
   set_phase paused
   log WARN "다른 앱 사용 중($why) — 일시 정지. 틱톡으로 돌아오면 자동 재개"
@@ -3661,21 +3669,20 @@ pause_for_user() { # pause_for_user "패키지"
     fi
     case "$fg" in
       *pickle*|*pepper*)
-        last_ime=$(ash "dumpsys input_method 2>/dev/null | grep -E 'mInputShown=|mIsInputViewShown=' | head -n 1" 2>/dev/null || true)
-        case "$last_ime" in
-          *=true*) idle_s=0 ;;
-          *)
-            idle_s=$((idle_s + 5))
-            if [ "${PICKLE_IDLE_RESUME:-10}" -gt 0 ] && [ "$idle_s" -ge "${PICKLE_IDLE_RESUME:-10}" ]; then
-              log INFO "피클 앱 ${idle_s}초 무반응(키보드 닫힘) → 틱톡 자동 전환"
-              fb_send "AUTO_RESUME_IDLE pkg=$fg idle=${idle_s}s"
-              rm -f "$PAUSE_FILE" 2>/dev/null
-              ensure_tiktok || true
-              set_phase feed
-              return 0
-            fi
-            ;;
-        esac
+        if ime_open; then
+          idle_s=0
+        else
+          idle_s=$((idle_s + 5))
+          if [ "${PICKLE_IDLE_RESUME:-60}" -gt 0 ] && [ "$idle_s" -ge "${PICKLE_IDLE_RESUME:-60}" ]; then
+            log INFO "피클 앱 ${idle_s}초 무반응(키보드 닫힘) → 틱톡 자동 전환"
+            fb_send "AUTO_RESUME_IDLE pkg=$fg idle=${idle_s}s"
+            rm -f "$PAUSE_FILE" 2>/dev/null
+            launch_tiktok || true
+            sleep 2
+            set_phase feed
+            return 0
+          fi
+        fi
         ;;
       *) idle_s=0 ;;
     esac
@@ -3848,7 +3855,7 @@ run_loop() {
     if [ "$now" -ge "$next_reward" ]; then
       reward_flow
       local rrc=$?
-      if [ "${UI_OK:-0}" != "1" ]; then search6_blind_flow || true; fi
+      if [ "${UI_OK:-0}" != "1" ] && [ "$(fg_pkg)" = "$PKG" ]; then search6_blind_flow || true; fi
       case $rrc in
         0) next_reward=$(now_s); next_reward=$((next_reward + REWARD_INTERVAL)) ;;
         1) next_reward=$(( $(now_s) + REWARD_RETRY )) ;;
