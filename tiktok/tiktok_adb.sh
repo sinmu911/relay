@@ -57,7 +57,7 @@ REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 �
 AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-25}" # 광고 버튼 없음/쿨다운 시 재시도 간격
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
-PICKLE_IDLE_RESUME="${PICKLE_IDLE_RESUME:-60}" # 피클 앱에서 키보드 닫힌 채 무반응 시 자동 복귀(초)
+PICKLE_IDLE_RESUME="${PICKLE_IDLE_RESUME:-0}" # 0=피클 앱 사용 중 자동 복귀 안 함(홈으로 나가면 재개)
 AD_MODE="${AD_MODE:-on}"                   # on | once | off (매일 광고 시청)
 AD_PRIORITY="${AD_PRIORITY:-1}"            # 0=영상 120분 완료 후 매일 광고 40회, 1=매일 광고 우선
 AD_PER_CYCLE="${AD_PER_CYCLE:-2}"          # AD_PRIORITY=0일 때 사이클당 광고 시도 횟수
@@ -751,7 +751,18 @@ resolve_activity() {
   return 1
 }
 
+user_using_other_app() {
+  local fg
+  fg=$(fg_pkg)
+  [ -n "$fg" ] && [ "$fg" != "unknown" ] && [ "$fg" != "$PKG" ] && [ "$fg" != "com.android.systemui" ] \
+    && ! is_launcher_pkg "$fg" && ! is_ad_pkg "$fg"
+}
+
 launch_tiktok() {
+  if [ "${ALLOW_LAUNCH:-0}" != "1" ] && user_using_other_app; then
+    log INFO "사용자 앱 사용 중 — 틱톡 실행 보류"
+    return 2
+  fi
   local act
   act="${TIKTOK_ACT:-}"
   if [ -z "$act" ]; then
@@ -771,9 +782,10 @@ launch_tiktok() {
 }
 
 # ---------------------------------------------------------------- 입력 동작
-tap()  { A shell input tap "$1" "$2" >/dev/null 2>&1; }
-key()  { A shell input keyevent "$1" >/dev/null 2>&1; }
-swipe() { A shell input swipe "$1" "$2" "$3" "$4" "$5" >/dev/null 2>&1; }
+raw_key() { A shell input keyevent "$1" >/dev/null 2>&1; }
+tap()  { [ "$(fg_pkg)" = "$PKG" ] || return 2; A shell input tap "$1" "$2" >/dev/null 2>&1; }
+key()  { [ "$(fg_pkg)" = "$PKG" ] || return 2; A shell input keyevent "$1" >/dev/null 2>&1; }
+swipe() { [ "$(fg_pkg)" = "$PKG" ] || return 2; A shell input swipe "$1" "$2" "$3" "$4" "$5" >/dev/null 2>&1; }
 back() { key KEYCODE_BACK; }
 
 nap() { # nap 초 — 중지 파일을 보며 1초씩
@@ -1096,7 +1108,7 @@ ensure_screen() { # 화면 켜짐·잠금 해제 보장. 실패 시 1
     *)
       if [ "$WAKE" = "1" ]; then
         dbg "화면 꺼짐($st) → 깨우기"
-        key KEYCODE_WAKEUP
+        raw_key KEYCODE_WAKEUP
         sleep 1
       fi
       ;;
@@ -2467,6 +2479,7 @@ PY
 }
 
 analyze_screen() {
+  user_using_other_app && { echo "ERR=user_app"; return 2; }
   local png_local="$STATE_DIR/tk_sc.png" raw_local="$STATE_DIR/tk_sc.raw"
   mkdir -p "$STATE_DIR" 2>/dev/null
   if python3 -c "import PIL" 2>/dev/null; then
@@ -2522,6 +2535,7 @@ is_search_screen() {
 ensure_reward_main() {
   local try=0 res kind
   while [ "$try" -lt 3 ]; do
+    user_using_other_app && return 2
     close_popups
     ui_refresh || true
     res=$(analyze_screen || true)
@@ -2553,8 +2567,9 @@ rewards_scroll_top() {
   # x 를 카드 여백(4%W)으로 잡는다. 카드 가운데를 잡으면 카드 안 가로 스크롤(칩 줄)에 먹혀
   # 페이지가 거의 안 움직인다(12-13 실측: 중앙 468px 드래그 → 120px 이동, 왼쪽 여백 드래그 → 600~700px).
   while [ "$i" -lt 4 ]; do
+    user_using_other_app && return 2
     i=$((i+1))
-    swipe $((W * 4 / 100)) $((H * 25 / 100)) $((W * 4 / 100)) $((H * 80 / 100)) 800
+    swipe $((W * 4 / 100)) $((H * 25 / 100)) $((W * 4 / 100)) $((H * 80 / 100)) 800 || return 2
     sleep 0.7
   done
 }
@@ -2928,8 +2943,9 @@ blind_time_tap() {
 }
 
 reward_blind_flow() {
+  user_using_other_app && return 2
   local scan="" kind="" ban="-1" slots="" fhash="" _i=0
-  scan=$(analyze_screen) || scan="$scan"
+  scan=$(analyze_screen) || { [ $? -eq 2 ] && return 2; scan="$scan"; }
   kind=$(scan_kind "$scan")
   ban=$(scan_ban "$scan")
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
@@ -3431,6 +3447,11 @@ reward_flow() {
     fi
     DUMP_FAIL_STREAK=0
     local rfg; rfg=$(fg_pkg)
+    if user_using_other_app; then
+      log INFO "리워드 진행 중 사용자 앱($rfg) 전환 → 즉시 중단"
+      set_phase feed
+      return 2
+    fi
     if is_ad_pkg "$rfg"; then
       log WARN "리워드 진입 중 외부광고($rfg) 이탈 → 강제종료 후 복구"
       fb_send "AD_BOUNCE pkg=$rfg where=reward"
@@ -3658,7 +3679,7 @@ pause_for_user() { # pause_for_user "패키지"
   : >"$PAUSE_FILE" 2>/dev/null
   while :; do
     [ -f "$STOP_FILE" ] && { rm -f "$PAUSE_FILE"; return 1; }
-    sleep 5; waited=$((waited + 5))
+    sleep 2; waited=$((waited + 2))
     fg=$(fg_pkg)
     if [ "$fg" = "$PKG" ]; then
       rm -f "$PAUSE_FILE" 2>/dev/null
@@ -3667,17 +3688,26 @@ pause_for_user() { # pause_for_user "패키지"
       set_phase feed
       return 0
     fi
+    if is_launcher_pkg "$fg"; then
+      log INFO "홈 화면($fg) 이동 감지 — 틱톡 자동 재개 (대기 ${waited}초)"
+      fb_send "AUTO_RESUME_HOME pkg=$fg after=${waited}s"
+      rm -f "$PAUSE_FILE" 2>/dev/null
+      ALLOW_LAUNCH=1 launch_tiktok || true
+      sleep 2
+      set_phase feed
+      return 0
+    fi
     case "$fg" in
       *pickle*|*pepper*)
         if ime_open; then
           idle_s=0
         else
-          idle_s=$((idle_s + 5))
-          if [ "${PICKLE_IDLE_RESUME:-60}" -gt 0 ] && [ "$idle_s" -ge "${PICKLE_IDLE_RESUME:-60}" ]; then
+          idle_s=$((idle_s + 2))
+          if [ "${PICKLE_IDLE_RESUME:-0}" -gt 0 ] && [ "$idle_s" -ge "${PICKLE_IDLE_RESUME:-0}" ]; then
             log INFO "피클 앱 ${idle_s}초 무반응(키보드 닫힘) → 틱톡 자동 전환"
             fb_send "AUTO_RESUME_IDLE pkg=$fg idle=${idle_s}s"
             rm -f "$PAUSE_FILE" 2>/dev/null
-            launch_tiktok || true
+            ALLOW_LAUNCH=1 launch_tiktok || true
             sleep 2
             set_phase feed
             return 0
@@ -3731,23 +3761,14 @@ handle_away() { # 틱톡이 앞에 없을 때
     sleep 1
     return 0
   fi
-  sleep "$USER_GRACE"
-  fg2=$(fg_pkg)
-  [ "$fg2" = "$PKG" ] && { log INFO "틱톡으로 돌아옴"; return 0; }
-  if is_ad_pkg "$fg2"; then
-    log WARN "외부앱($fg2) → 틱톡 앞으로 복귀"
-    fb_send "AD_BOUNCE pkg=$fg2"
-    ensure_tiktok || true
-    return 0
-  fi
-  if is_launcher_pkg "$fg2"; then
-    log INFO "홈 화면($fg2) 유지 → 틱톡 라이트 자동 실행"
-    fb_send "AUTO_LAUNCH pkg=$fg2"
+  if is_launcher_pkg "$fg"; then
+    log INFO "홈 화면($fg) 유지 → 틱톡 라이트 자동 실행"
+    fb_send "AUTO_LAUNCH pkg=$fg"
     ensure_tiktok || log WARN "자동 실행 실패"
     sleep 1
     return 0
   fi
-  pause_for_user "${fg2:-unknown}"
+  pause_for_user "$fg"
 }
 
 # ---------------------------------------------------------------- 메인 루프
@@ -3792,7 +3813,7 @@ run_loop() {
       local done_date="$DAILY_DATE" idle_t=0
       set_phase daily_wait
       stay_awake_off
-      key KEYCODE_HOME
+      [ "$(fg_pkg)" = "$PKG" ] && raw_key KEYCODE_HOME
       while [ "$(date '+%Y%m%d')" = "$done_date" ]; do
         [ -f "$STOP_FILE" ] && { log INFO "중지 신호"; return 0; }
         idle_t=$((idle_t + 1))
@@ -3859,6 +3880,13 @@ run_loop() {
       case $rrc in
         0) next_reward=$(now_s); next_reward=$((next_reward + REWARD_INTERVAL)) ;;
         1) next_reward=$(( $(now_s) + REWARD_RETRY )) ;;
+        2)
+          if user_using_other_app; then
+            next_reward=$(now_s)
+          else
+            next_reward=$(( $(now_s) + REWARD_PAGE_RETRY ))
+          fi
+          ;;
         3) next_reward=$(( $(now_s) + AD_COOLDOWN_RETRY )) ;;
         4) next_reward=$(( $(now_s) + 8 )) ;;
         *) next_reward=$(( $(now_s) + REWARD_PAGE_RETRY )) ;;
