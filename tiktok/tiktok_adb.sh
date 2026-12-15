@@ -3930,7 +3930,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216b"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4040,7 +4040,16 @@ run_loop() {
       nap 6
       continue
     fi
-    [ "${IME_HOLD:-0}" -gt 0 ] && { log INFO "입력 끝 — 자동화 재개"; fb_send "RESUME after=ime"; IME_HOLD=0; }
+    # 키보드가 열렸다 닫혔다 흔들리면 IME_HOLD 가 0 으로 리셋돼 댓글창에 영원히 멈춘다(12-16 실측).
+    # 닫힌 동안은 2씩 줄여 30초쯤 지나면 "입력 끝"으로 보고, 그 전에는 화면을 건드리지 않는다.
+    if [ "${IME_HOLD:-0}" -gt 0 ]; then
+      IME_HOLD=$(( IME_HOLD - 2 ))
+      if [ "$IME_HOLD" -le 0 ]; then
+        IME_HOLD=0
+        log INFO "입력 끝 — 자동화 재개"
+        fb_send "RESUME after=ime"
+      fi
+    fi
 
     now=$(now_s)
     if [ "$now" -ge "$next_reward" ]; then
