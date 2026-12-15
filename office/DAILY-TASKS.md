@@ -12,9 +12,10 @@
 ```
 
 - 날짜는 **KST 00:00 기준**이다(`2026-12-11`). 화면은 자정이 지나면 새 날짜 키로 자동 전환한다.
-- `memberKey`는 화면 좌석 키다: `yeolmaedal` `gyeouri` `macmorning` `seojuntab` `claude` `gemini` `codex`
-  `yeoreumi` `yeolharu` `keyring` `gublog` `tistory`
-  (2026-12-15: `gaeuli`(가을이) 좌석 삭제, `seojuntab`(서준탭) 추가. 옛 키 `shubongi`/`bomi`/`chijeu`는
+- `memberKey`는 화면 좌석 키다(11석): `yeolmaedal` `gyeouri` `macmorning` `seojuntab` `yeoreumi`
+  `claude` `gemini` `codex` `keyring` `gublog` `tistory`
+  (2026-12-15: `gaeuli`(가을이)·`yeolharu`(열하루) 좌석과 뮤즈팀·muse 방 삭제, `seojuntab`(서준탭) 추가.
+  `yeoreumi`(여름이)는 피클 계정 `@aipaedeu1` 의 자리로 피클팀에 옮겼어요. 옛 키 `shubongi`/`bomi`/`chijeu`는
   화면 키 `keyring`/`gublog`/`tistory`로 매핑돼요.)
 - `taskId`는 아래 기본업무 id를 그대로 쓰거나, 지시업무는 임의의 키(예: Firebase `push()` 키)를 쓴다.
 - **배열 대신 id를 키로 한 객체**로 쓴다(예: `routine/blog`). 화면은 배열도 읽지만, 배열로 쓰면
@@ -50,7 +51,7 @@
 | 코덱스 | `codex` | `code` | 코드·자동화 개발·검증 |
 | 서준탭 | `seojuntab` | `youtube_upload` | 유튜브 스튜디오 업로드·예약·자막·CTR 점검 |
 | 여름이 | `yeoreumi` | `instagram` | 인스타그램 포스팅·릴스 |
-| 열하루 | `yeolharu` | `threads` | 스레드 업로드·관리 |
+| 여름이 | `yeoreumi` | `threads` | 스레드 포스팅·관리 |
 | 슈봉이 | `shubongi` | `keyring_lead` | 키링팀 진행 총괄·점검 |
 | 봄이 | `bomi` | `blog` | 구글블로그 일일 1편 개선·발행 |
 | 치즈 | `chijeu` | `tistory` | 티스토리 일일 발행 |
@@ -60,7 +61,7 @@
 
 ## 쓰는 방법
 
-### Firebase JS (뮤즈 브리지처럼 SDK를 쓰는 곳)
+### Firebase JS (예: 옛 뮤즈 브리지 — 지금은 은퇴)
 
 ```js
 import { getDatabase, ref, update } from "firebase/database";
