@@ -746,6 +746,38 @@ is_live_activity() { # $1 = pkg/activity → 0 = 틱톡 라이브 화면
   return 1
 }
 
+# 라이브 화면에서 '수령하기'/'수령' 버튼이 보이면 먼저 수령한다 (0=수령 탭, 1=미검출)
+live_try_claim() {
+  ui_refresh >/dev/null 2>&1 || true
+  local _lclaim _lcx _lcy
+  _lclaim=$(ui_match "수령하기" exact 0 95 | head -1)
+  [ -z "$_lclaim" ] && _lclaim=$(ui_match "수령" exact 0 95 | head -1)
+  if [ -n "$_lclaim" ]; then
+    _lcx=$(printf '%s' "$_lclaim" | cut -f2); _lcy=$(printf '%s' "$_lclaim" | cut -f3)
+    if [ -n "$_lcx" ] && [ -n "$_lcy" ]; then
+      log INFO "틱톡 라이브 포인트 수령 탭 ($_lcx,$_lcy)"
+      tap "$_lcx" "$_lcy"
+      fb_send "LIVE_CLAIM xy=$_lcx,$_lcy"
+      sleep 1.5
+      return 0
+    fi
+  fi
+  return 1
+}
+
+# 라이브 화면에서 리워드 페이지로 안전 복귀: back 1회 후 이미 리워드면 추가 back 금지
+live_return_to_rewards() {
+  local _r _rk
+  back; sleep 1.2
+  _r=$(analyze_screen || true)
+  _rk=$(scan_kind "$_r")
+  case "$_rk" in
+    REWARD_MAIN|REWARD_SCROLL) return 0 ;;
+  esac
+  back; sleep 1.5
+  return 0
+}
+
 # 광고 탭 뒤 RewardAdActivity 가 뜨기를 기다린다. 0=뜸(표준출력=activity), 1=안 뜸(표준출력=마지막 activity)
 ad_wait_start() { # [최대초]
   local max="${1:-7}" i=0 a=""
@@ -2978,25 +3010,39 @@ ad_pill() { # ad_pill "<scan>"
 }
 
 ad_candidates() { # ad_candidates "<scan>" [max]
-  local scan="$1" max="${2:-3}" pill out="" b n _cy _im
+  local scan="$1" max="${2:-3}" pill out="" deferred="" b n _cy _ly _im _tol
   # 12-16 실측: 광고 카드는 화면 아래(80~90%)에 걸릴 때가 많다. 옛 상한 82% 는 그 버튼을 후보에서 지웠다.
   local hi=$((H * 93 / 100))
   # 큰 그림 카드(잭팟·캔디병·원판 등 이벤트)는 광고가 아니다. 누르면 웹뷰 이벤트가 열려 닫는 데 수분이 걸린다.
   _im=$(printf '%s\n' "$scan" | sed -n 's/.*IMGC=\([^ ]*\).*/\1/p')
+  _tol=$((H * 30 / 1000))
+  # 직전에 라이브 화면(LivePlayActivity)으로 판명된 y 는 일반 후보 뒤로 민다(ad_card_y 와 같으면 무시)
+  _ly=$(cat "$STATE_DIR/live_card_y" 2>/dev/null || true)
+  case "$_ly" in ''|*[!0-9]*) _ly="" ;; esac
   # 지난 사이클에서 '진짜 광고'로 확정된 y 를 1순위로 (있으면)
   _cy=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
   case "$_cy" in ''|*[!0-9]*) _cy="" ;; esac
   if [ -n "$_cy" ]; then
-    b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$_cy" -v tol="$((H * 30 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
+    b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$_cy" -v tol="$_tol" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
     [ -n "$b" ] && out="$b"
   fi
   pill=$(ad_pill "$scan" || true)
   if [ -n "$pill" ]; then
-    case " $out " in *" $pill "*) : ;; *) out="${out:+$out }$pill" ;; esac
+    if [ -n "$_ly" ] && [ "$pill" -ge $((_ly - _tol)) ] && [ "$pill" -le $((_ly + _tol)) ] && [ "$pill" != "$_cy" ]; then
+      deferred="$pill"
+    else
+      case " $out " in *" $pill "*) : ;; *) out="${out:+$out }$pill" ;; esac
+    fi
     # 12-16 실측: 광고 카드는 '배너 위 카드' 규칙이 짚는 카드(영상 시청 등)의 바로 다음 카드다.
     # 배너 위 카드가 광고가 아니면 한 장 아래를 먼저 시도한다(가짜 적립 5/40 를 만든 위치).
     b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v p="$pill" '$1+0>p+5 { print; exit }')
-    [ -n "$b" ] && { case " $out " in *" $b "*) : ;; *) out="${out:+$out }$b" ;; esac; }
+    [ -n "$b" ] && {
+      if [ -n "$_ly" ] && [ "$b" -ge $((_ly - _tol)) ] && [ "$b" -le $((_ly + _tol)) ] && [ "$b" != "$_cy" ]; then
+        case " $deferred " in *" $b "*) : ;; *) deferred="${deferred:+$deferred }$b" ;; esac
+      else
+        case " $out " in *" $b "*) : ;; *) out="${out:+$out }$b" ;; esac
+      fi
+    }
   fi
   for b in $(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v lo="$((H * 15 / 100))" -v hi="$hi" '$1+0>=lo && $1+0<=hi { print $1 }'); do
     n=$(printf '%s\n' $out | grep -c . || true)
@@ -3007,7 +3053,17 @@ ad_candidates() { # ad_candidates "<scan>" [max]
       ''|none) : ;;
       *) if printf '%s' "$_im" | tr ',' '\n' | awk -v y="$b" -F: '{ if (y+0 >= $1+0 && y+0 <= $2+0) f=1 } END { exit f?0:1 }'; then continue; fi ;;
     esac
+    if [ -n "$_ly" ] && [ "$b" -ge $((_ly - _tol)) ] && [ "$b" -le $((_ly + _tol)) ] && [ "$b" != "$_cy" ]; then
+      case " $deferred " in *" $b "*) : ;; *) deferred="${deferred:+$deferred }$b" ;; esac
+      continue
+    fi
     out="$out $b"
+  done
+  for b in $deferred; do
+    n=$(printf '%s\n' $out | grep -c . || true)
+    [ "${n:-0}" -ge "$max" ] && break
+    case " $out " in *" $b "*) continue ;; esac
+    out="${out:+$out }$b"
   done
   printf '%s\n' $out | head -n "$max"
 }
@@ -3477,9 +3533,10 @@ reward_blind_flow() {
       wrong=$((wrong + 1))
       fb_send "AD_BLIND_NOT_AD y=$cy act=${_act##*/}"
       if is_live_activity "$_act"; then
-        log WARN "광고 후보 y=$cy → 라이브 화면(광고 아님) — 나가서 다음 후보"
-        # 라이브는 back 두 번이면 리워드로 돌아온다(한 번은 댓글창, 한 번은 라이브)
-        back; sleep 1.2; back; sleep 1.5
+        log WARN "광고 후보 y=$cy → 라이브 화면(광고 아님) — 수령 확인 후 다음 후보"
+        printf '%s' "$cy" >"$STATE_DIR/live_card_y" 2>/dev/null || true
+        live_try_claim || true
+        live_return_to_rewards
         continue
       fi
       # 액티비티를 못 읽는 상태(dumpsys 실패)만 예전 픽셀 판정으로 폴백한다
@@ -3759,21 +3816,11 @@ reward_flow() {
       return 4
     fi
     if ui_has_any "TikTok 라이브" "님이 참여함" "크리에이터가 만 18세"; then
-      local _lclaim _lcx _lcy
-      _lclaim=$(ui_match "수령하기" exact 0 95 | head -1)
-      [ -z "$_lclaim" ] && _lclaim=$(ui_match "수령" exact 0 95 | head -1)
-      if [ -n "$_lclaim" ]; then
-        _lcx=$(printf '%s' "$_lclaim" | cut -f2); _lcy=$(printf '%s' "$_lclaim" | cut -f3)
-        if [ -n "$_lcx" ] && [ -n "$_lcy" ]; then
-          log INFO "틱톡 라이브 포인트 수령 탭 ($_lcx,$_lcy)"
-          tap "$_lcx" "$_lcy"
-          fb_send "LIVE_CLAIM xy=$_lcx,$_lcy"
-          sleep 1.5
-          back; sleep 1.2
-          NOT_ON_REWARDS_STREAK=0
-          [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ] && back_to_feed
-          return 2
-        fi
+      if live_try_claim; then
+        back; sleep 1.2
+        NOT_ON_REWARDS_STREAK=0
+        [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ] && back_to_feed
+        return 2
       fi
     fi
     NOT_ON_REWARDS_STREAK=$(( ${NOT_ON_REWARDS_STREAK:-0} + 1 ))
@@ -4091,7 +4138,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216f"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216g"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4688,6 +4735,13 @@ d	e')
     *" 1400 "*) echo "✘ 그림 카드 안 버튼(1400)이 후보에 남음 ($c_list)"; fail=1 ;;
     *) echo "✔ 그림 카드(IMGC) 안 버튼 제외" ;;
   esac
+
+  # live_card_y(2136) 로 기록된 버튼은 일반 후보 뒤로 밀려 다음 카드(2650)가 먼저 시도되어야 한다
+  ( _td=$(mktemp -d); STATE_DIR="$_td"; printf '2136' >"$STATE_DIR/live_card_y"
+    _c=$(ad_candidates "$s_scan" 5 | head -1)
+    rm -rf "$_td"
+    [ "$_c" = "2650" ] && echo "✔ 라이브 카드(live_card_y=2136) 후순위 밀림 → 2650 우선" || { echo "✘ 라이브 카드 후순위 실패 (first=$_c)"; exit 1; } )
+  [ $? -ne 0 ] && fail=1
 
   # 4) 화면 크기 파싱
   local o="Physical size: 1440x3120"
