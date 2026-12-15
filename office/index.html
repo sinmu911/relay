@@ -6,7 +6,7 @@
 <title>비서실</title>
 <meta name="theme-color" content="#f4efe7">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 클로드 · 제미나이 · 코덱스 · 가을이 · 여름이 · 열하루 · 팀장 · 구글 · 카카오가 함께 일하는 서준님의 12인 합동 비서실 현황판">
+<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 서준탭 · 클로드 · 제미나이 · 코덱스 · 여름이 · 열하루 · 팀장 · 구글 · 카카오가 함께 일하는 서준님의 12인 합동 비서실 현황판">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8a4e3'/%3E%3Ccircle cx='24' cy='30' r='4.2' fill='%233b3552'/%3E%3Ccircle cx='40' cy='30' r='4.2' fill='%233b3552'/%3E%3Cpath d='M26 42q6 6 12 0' stroke='%233b3552' stroke-width='3.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -159,7 +159,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .badge{font-size:9px;font-weight:800;letter-spacing:.01em;line-height:1.5;border-radius:999px;padding:0 6px;
   white-space:nowrap;flex:0 0 auto;background:#fff;color:#8a7d67;border:1px solid #e9e0cf;order:4;margin-top:1px}
 .seat[data-key="yeolmaedal"] .badge,.ucard[data-key="yeolmaedal"] .badge{background:#fff;color:#6a53a8;border-color:var(--lilac-b)}
-.seat[data-key="gaeuli"] .badge,.ucard[data-key="gaeuli"] .badge{background:#fff;color:#8a3a68;border-color:var(--muse-b)}
+.seat[data-key="seojuntab"] .badge,.ucard[data-key="seojuntab"] .badge{background:#fff;color:#2f5699;border-color:#b9cdec}
 .seat[data-key="claude"] .badge,.ucard[data-key="claude"] .badge{background:#fff;color:#b9623f;border-color:var(--coral-b)}
 .seat[data-key="keyring"] .badge,.ucard[data-key="keyring"] .badge{background:#fff;color:#9c2b2b;border-color:var(--keyring-b)}
 .uc-id .badge{margin:0 1px 0 0;order:0}
@@ -645,7 +645,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .chip[data-name="클로드"]{background:var(--coral-l);border-color:var(--coral-b);color:#b9623f}
 .chip[data-name="제미나이"]{background:var(--indigo-l);border-color:var(--indigo-b);color:#5a68c9}
 .chip[data-name="코덱스"]{background:var(--slate-l);border-color:var(--slate-b);color:#5b6472}
-.chip[data-name="가을이"]{background:var(--muse-l);border-color:var(--muse-b);color:#8a3a68}
+.chip[data-name="서준탭"]{background:#e8eefb;border-color:#b9cdec;color:#2f5699}
 .chip[data-name="여름이"]{background:#fdf6dd;border-color:#f0dfa0;color:#8a6d00}
 .chip[data-name="열하루"]{background:#e8f6e9;border-color:#c2e5c5;color:#247a30}
 .chip[data-name="팀장"]{background:#fdeceb;border-color:#f3c6c0;color:#9c2b2b}
@@ -1066,10 +1066,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <button class="chip" type="button" data-name="열매달">@열매달</button>
           <button class="chip" type="button" data-name="겨울이">@겨울이</button>
           <button class="chip" type="button" data-name="맥모닝">@맥모닝</button>
+          <button class="chip" type="button" data-name="서준탭">@서준탭</button>
           <button class="chip" type="button" data-name="클로드">@클로드</button>
           <button class="chip" type="button" data-name="제미나이">@제미나이</button>
           <button class="chip" type="button" data-name="코덱스">@코덱스</button>
-          <button class="chip" type="button" data-name="가을이">@가을이</button>
           <button class="chip" type="button" data-name="여름이">@여름이</button>
           <button class="chip" type="button" data-name="열하루">@열하루</button>
           <button class="chip" type="button" data-name="팀장">@팀장</button>
@@ -1097,7 +1097,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
     <section class="tab-panel panel-usage" id="panel-usage" role="tabpanel" aria-labelledby="tab-usage" hidden>
       <div class="uhead">
         <h2>📊 남은 사용량</h2>
-        <p>피클 3인=일일 크레딧 · 코덱스=주간(코덱스+GPT 공용) · 클로드·제미나이=5시간·주간(클로드는 비서실장+블로그 공용) · 뮤즈 3인·키링 3인=측정 불가(외부 앱 자체 한도) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 뮤즈·키링 3인은 잔여량을 실제로 읽을 수 없어 숫자를 지어내지 않고 <b>측정 불가</b>(UNKNOWN)로 보여줘요.</p>
+        <p>피클 4인=일일 크레딧 · 코덱스=주간(코덱스+GPT 공용) · 클로드·제미나이=5시간·주간(클로드는 비서실장+블로그 공용) · 뮤즈 2인·키링 3인=측정 불가(외부 앱 자체 한도) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 뮤즈·키링 3인은 잔여량을 실제로 읽을 수 없어 숫자를 지어내지 않고 <b>측정 불가</b>(UNKNOWN)로 보여줘요.</p>
       </div>
 
       <div class="usum" id="usageSummary" aria-live="polite"></div>
@@ -1138,11 +1138,11 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
       </div>
 
       <p class="ufoot">
-        필드 규약 — 피클 3인 <code>session_pct</code>(또는 <code>daily_remaining_pct</code>)·<code>daily_reset_at</code>·<code>full_tickets</code>·<code>half_tickets</code>·<code>event_badge</code>,
+        필드 규약 — 피클 4인 <code>session_pct</code>(또는 <code>daily_remaining_pct</code>)·<code>daily_reset_at</code>·<code>full_tickets</code>·<code>half_tickets</code>·<code>event_badge</code>,
         코덱스(<code>codex</code>)·GPT(<code>gpt</code>) <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>) — 두 세션은 같은 한도를 쓰므로 카드는 코덱스 한 장이고, 빈 칸은 서로 채워 줘요(중복 합산 없음),
         클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)도 같은 계정이라 같은 값을 함께 보여 줘요(중복 합산 없음),
         제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
-        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 가을이(<code>gaeuli</code>)·여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>)는 <code>remaining_pct</code>·<code>session_pct</code>가 있으면 그 값을 쓰고, 없으면(측정 불가) <b>측정 불가</b>로 보여요. 팀장(<code>keyring</code>)·구글(<code>gublog</code>)·카카오(<code>tistory</code>)도 같은 규약이에요. 뮤즈·키링은 외부 앱 자체 한도만 있어 잔여량을 실제로 측정할 수 없으므로, 브리지는 <code>remaining_pct:null · reported:false</code>로만 기록하고 화면은 숫자 대신 <b>측정 불가</b>(UNKNOWN)를 띄웁니다.
+        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>)는 <code>remaining_pct</code>·<code>session_pct</code>가 있으면 그 값을 쓰고, 없으면(측정 불가) <b>측정 불가</b>로 보여요. 팀장(<code>keyring</code>)·구글(<code>gublog</code>)·카카오(<code>tistory</code>)도 같은 규약이에요. 뮤즈·키링은 외부 앱 자체 한도만 있어 잔여량을 실제로 측정할 수 없으므로, 브리지는 <code>remaining_pct:null · reported:false</code>로만 기록하고 화면은 숫자 대신 <b>측정 불가</b>(UNKNOWN)를 띄웁니다.
       </p>
     </section>
   </main>
@@ -1187,10 +1187,12 @@ const TEAM = [
   { key: "yeolmaedal", team: "pickle", name: "열매달", alias: [], plate: "@leeseojun79", color: "#7f68bb", role: "총괄", duties: ["총괄", "유튜브 · SNS"] },
   { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "틱톡", duties: ["틱톡", "쇼츠"] },
   { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning", "맥미니", "맥미니피클", "macmini"], plate: "@leeseojun55", color: "#b06f2e", role: "ERP", duties: ["맥미니", "ERP", "인프라"] },
+  /* 2026-12-15 서준님: 태블릿 계정 @seojuntaeb3 을 비서실에 초대 — 유튜브 4인 체제(업로드·자막·CTR).
+     팀 내 호칭은 '봄이'지만 키링 구글의 옛 이름(bomi)과 겹쳐 라우팅은 @서준탭·@seojuntaeb3 을 쓴다. */
+  { key: "seojuntab", team: "pickle", name: "서준탭", alias: ["seojuntaeb3", "seojuntaeb", "태블릿", "tablet", "유튜브봄이", "탭봄이"], plate: "@seojuntaeb3", color: "#3f6fae", role: "유튜브", duties: ["유튜브 스튜디오 업로드·예약", "자막·SEO·댓글", "CTR·이탈률 분석", "쇼츠 제작 보조"] },
   { key: "claude", team: "ai", name: "클로드", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "코드", duties: ["비서실장", "코드"], badge: "비서실장" },
   { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "보조", duties: ["보조"] },
   { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "개발", duties: ["개발", "QA"] },
-  { key: "gaeuli", team: "muse", name: "가을이", alias: ["gaeul"], plate: "muse", color: "#b85c8a", role: "검수", duties: ["뮤즈팀 총괄", "검수 · 승인"] },
   { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "인스타", duties: ["인스타그램 포스팅", "릴스"] },
   { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "쓰레드 수시", duties: ["쓰레드 수시 포스팅", "AI · 신제품 정보"] },
   { key: "keyring", team: "keyring", name: "팀장", alias: ["keyring", "키링"], plate: "keyring", color: "#c0392b", role: "총괄", duties: ["키링팀 총괄", "검수 · 승인"] },
@@ -1205,10 +1207,10 @@ const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
    답장(inReplyTo)은 원문이 속한 방을 따라가서, 브리지가 room을 안 붙여도 방에서 주고받은 답장이 그 방에 보인다. */
 const ROOMS = [
   { key: "main", name: "전체", icon: "💬", sub: "12명 모두", members: KEYS.slice() },
-  { key: "leaders", name: "팀장방", icon: "👑", sub: "열매달 · 클로드 · 가을이 · 팀장", members: ["yeolmaedal", "claude", "gaeuli", "keyring"] },
+  { key: "leaders", name: "팀장방", icon: "👑", sub: "열매달 · 클로드 · 팀장", members: ["yeolmaedal", "claude", "keyring"] },
   { key: "ai", name: "AI팀", icon: "🤖", sub: "클로드 · 제미나이 · 코덱스", members: ["claude", "gemini", "codex"] },
-  { key: "pickle", name: "피클팀", icon: "🥒", sub: "열매달 · 겨울이 · 맥모닝", members: ["yeolmaedal", "gyeouri", "macmorning"] },
-  { key: "muse", name: "뮤즈팀", icon: "🎵", sub: "가을이 · 여름이 · 열하루", members: ["gaeuli", "yeoreumi", "yeolharu"] },
+  { key: "pickle", name: "피클팀", icon: "🥒", sub: "열매달 · 겨울이 · 맥모닝 · 서준탭", members: ["yeolmaedal", "gyeouri", "macmorning", "seojuntab"] },
+  { key: "muse", name: "뮤즈팀", icon: "🎵", sub: "여름이 · 열하루", members: ["yeoreumi", "yeolharu"] },
   { key: "keyring", name: "키링팀", icon: "🔑", sub: "팀장 · 구글 · 카카오", members: ["keyring", "gublog", "tistory"] }
 ];
 const ROOM_MAP = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
@@ -1234,6 +1236,7 @@ const NAME_TO_KEY = {
   /* 코덱스 1석 — 코덱스(codex)와 GPT(gpt)는 한 자리로 묶는다(과거 메시지 발신자 표기 호환) */
   "제미나이": "gemini", "코덱스": "codex", "지피티": "codex", "GPT": "codex", "gpt": "codex",
   "codex": "codex", "gpt-4o": "codex", "gpt-4o-mini": "codex",
+  /* 2026-12-15 "응 지워" — 가을이 좌석은 없앴다. 옛 메시지 발신자 표기만 이름으로 남긴다(좌석 없음). */
   "가을이": "gaeuli", "가을": "gaeuli", "gaeuli": "gaeuli", "gaeul": "gaeuli",
   "여름이": "yeoreumi", "여름": "yeoreumi", "yeoreumi": "yeoreumi", "yeoreum": "yeoreumi",
   "열하루": "yeolharu", "yeolharu": "yeolharu", "haru": "yeolharu",
@@ -1334,6 +1337,27 @@ const ART = {
       <ellipse cx="38" cy="74" rx="5.6" ry="3.6" fill="#e88a6a" opacity=".45"/>
       <ellipse cx="82" cy="74" rx="5.6" ry="3.6" fill="#e88a6a" opacity=".45"/>
       <path d="M55 76q5 5 10 0" stroke="#4a3524" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    </g>
+  </svg>`,
+  /* 2026-12-15 태블릿 좌석 서준탭 — 태블릿(넓은 화면 + 펜) 모양 */
+  seojuntab: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
+    <ellipse cx="60" cy="111" rx="28" ry="4" fill="#2f5699" opacity=".10"/>
+    <g class="bob">
+      <rect x="26" y="30" width="68" height="74" rx="14" fill="#8fb2e8"/>
+      <rect x="26" y="30" width="68" height="74" rx="14" fill="none" stroke="#6d94d6" stroke-width="2.4"/>
+      <rect x="33" y="37" width="54" height="60" rx="9" fill="#f2f7ff"/>
+      <rect x="33" y="37" width="54" height="60" rx="9" fill="none" stroke="#d3e1f7" stroke-width="1.8"/>
+      <path d="M66 20l14 8-6 4 3 7-5 3-4-7-5 2z" fill="#e7efff" stroke="#6d94d6" stroke-width="2" stroke-linejoin="round"/>
+      <g class="eyes">
+        <ellipse cx="49" cy="63" rx="4" ry="5.2" fill="#33414d"/>
+        <ellipse cx="71" cy="63" rx="4" ry="5.2" fill="#33414d"/>
+        <circle cx="50.4" cy="61.3" r="1.4" fill="#fff"/>
+        <circle cx="72.4" cy="61.3" r="1.4" fill="#fff"/>
+      </g>
+      <ellipse cx="38" cy="75" rx="5.4" ry="3.4" fill="#f0a0b8" opacity=".5"/>
+      <ellipse cx="82" cy="75" rx="5.4" ry="3.4" fill="#f0a0b8" opacity=".5"/>
+      <path d="M55 77q5 5 10 0" stroke="#33414d" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M40 96h40" stroke="#6d94d6" stroke-width="2.2" stroke-linecap="round" opacity=".7"/>
     </g>
   </svg>`,
   claude: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
@@ -1820,7 +1844,7 @@ const DAILY_TEMPLATES = {
   gublog: [{ id: "blog", title: "구글 블로그 일일 1편 개선·발행" }],
   tistory: [{ id: "tistory", title: "카카오 티스토리 일일 발행" }],
   keyring: [{ id: "keyring_lead", title: "키링팀 진행 총괄·점검" }],
-  gaeuli: [{ id: "muse_lead", title: "인스타·스레드 운영 총괄" }],
+  seojuntab: [{ id: "youtube_upload", title: "유튜브 스튜디오 업로드·예약·자막·CTR 점검" }],
   yeoreumi: [{ id: "instagram", title: "인스타그램 포스팅·릴스" }],
   yeolharu: [{ id: "threads", title: "스레드 업로드·관리" }],
   gyeouri: [{ id: "shorts", title: "틱톡·유튜브 쇼츠 제작·업로드" }],
@@ -4191,7 +4215,7 @@ function resetFromText(s) {
 
 const PICKLE_DAILY_RESET = "매일 04:00";
 
-/* 피클 3인: 일일 크레딧 잔여 % 한 줄 + 초기화권(보유했을 때만).
+/* 피클 4인: 일일 크레딧 잔여 % 한 줄 + 초기화권(보유했을 때만).
    수치가 비어 있으면 0%로 단정하지 않고 "— · 수치 미연동"으로 둔다. */
 function pickleUsage(u, meta) {
   const daily = pctOf(firstVal(u.session_pct, u.daily_remaining_pct, u.remaining_pct));
