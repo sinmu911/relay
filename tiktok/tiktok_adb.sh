@@ -2525,7 +2525,7 @@ is_search_screen() {
   case "$a" in
     *SearchResultActivity*|*SearchActivity*|*search.pages*|*Search*) return 0 ;;
   esac
-  if [ "${UI_OK:-0}" = "1" ] && ui_has_any "회원님이 좋아할 만한 콘텐츠" "최근 검색어" "인기 검색어"; then
+  if [ "${UI_OK:-0}" = "1" ] && ui_has_any "회원님이 좋아할 만한 콘텐츠" "최근 검색어" "인기 검색어" "검색 필드 지우기"; then
     return 0
   fi
   return 1
