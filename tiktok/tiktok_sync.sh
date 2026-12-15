@@ -287,7 +287,7 @@ def chunk(t, p):
     return struct.pack(">I", len(p)) + c + struct.pack(">I", zlib.crc32(c) & 0xffffffff)
 png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", nw, nh, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + chunk(b"IEND", b"")
 b64 = base64.b64encode(png).decode("ascii")
-fg = subprocess.run(["adb", "shell", "dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1"], shell=True, capture_output=True, text=True).stdout.strip()
+fg = subprocess.run("adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp'", shell=True, capture_output=True, text=True).stdout.strip()
 payload = json.dumps({"png_b64": b64, "sid": cid, "info": f"remote_screen {nw}x{nh} {fg[:80]}", "ts": int(time.time()*1000)}).encode()
 urllib.request.urlopen(urllib.request.Request(url, data=payload, method="PUT", headers={"Content-Type": "application/json"}), timeout=12).read()
 print(f"screen_ok {nw}x{nh} b64={len(b64)}")

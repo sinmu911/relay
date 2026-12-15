@@ -725,6 +725,42 @@ wake_state() {
   ash "dumpsys power 2>/dev/null | grep -m1 -oE 'mWakefulness=[A-Za-z]+'" 2>/dev/null | cut -d= -f2
 }
 
+# 포커스 창(mCurrentFocus) — 시스템 알림창·퀵세팅이 앱 위에 떠 있는지 본다.
+focus_win() {
+  ash "dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus'" 2>/dev/null | tr -d '\r'
+}
+
+# 알림창(NotificationShade)·퀵세팅 패널이 포커스를 잡고 있으면 0.
+# 2026-12-16 실측: 알림창이 내려온 채 4시간 28분 동안 mFocusedApp 은 틱톡이라 fg_pkg() 가 "틱톡이 앞"으로
+# 통과했고, 화면 픽셀은 알림창 토글만 보여 SLOTS=837:G,1147:G(KIND=REWARD_SCROLL)로 오인 → AD_NO_CARD 164연속.
+# 탭·스와이프도 전부 알림창으로 들어가 밝기·볼륨만 움직였고 AD_DONE 0건/checkin=0 이었다.
+is_shade_open() {
+  local out
+  out=$(focus_win)
+  case "$out" in
+    *NotificationShade*|*QuickSettings*|*StatusBar*) return 0 ;;
+  esac
+  return 1
+}
+
+# 알림창 닫기: CLOSE_SYSTEM_DIALOGS 브로드캐스트 → cmd statusbar collapse → 위로 스와이프 순.
+# 12-16 실측: 이 기기(SM-S937N)에서는 collapse·BACK 이 먹히지 않고 브로드캐스트만 즉시 닫았다.
+close_shade() { # 0=닫힘(이미 닫힘 포함), 1=여전히 열려 있음
+  is_shade_open || return 0
+  ash "am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS" >/dev/null 2>&1
+  sleep 0.8
+  is_shade_open || { log INFO "알림창 닫음(브로드캐스트)"; fb_send "SHADE_CLOSED by=broadcast"; return 0; }
+  ash "cmd statusbar collapse" >/dev/null 2>&1
+  sleep 0.8
+  is_shade_open || { log INFO "알림창 닫음(statusbar)"; fb_send "SHADE_CLOSED by=statusbar"; return 0; }
+  if [ "${W:-0}" -gt 0 ] && [ "${H:-0}" -gt 0 ]; then
+    ash "input swipe $((W * 50 / 100)) $((H * 88 / 100)) $((W * 50 / 100)) $((H * 45 / 100)) 250" >/dev/null 2>&1
+    sleep 0.8
+    is_shade_open || { log INFO "알림창 닫음(스와이프)"; fb_send "SHADE_CLOSED by=swipe"; return 0; }
+  fi
+  return 1
+}
+
 # 잠금 여부: 키가드 플래그 · 포커스가 키가드 · 시스템UI 키가드
 is_locked() {
   local out
@@ -1122,6 +1158,27 @@ ensure_screen() { # 화면 켜짐·잠금 해제 보장. 실패 시 1
   esac
   # 잠금 검사는 화면을 방금 깨웠거나 포커스가 시스템UI/없음일 때만 (매회 호출 줄이기)
   fg=$(fg_pkg)
+  # 알림창·퀵세팅이 앱 위에 떠 있으면 먼저 닫는다(12-16 4시간28분 정지 원인).
+  # 닫히지 않으면 사용자가 알림을 보고 있는 것으로 보고 기다린 뒤, 5분이 지나면 그대로 진행한다.
+  if is_shade_open; then
+    if close_shade; then
+      SHADE_FAIL_STREAK=0
+      fg=$(fg_pkg)
+    else
+      SHADE_FAIL_STREAK=$(( ${SHADE_FAIL_STREAK:-0} + 1 ))
+      log WARN "알림창이 닫히지 않음(streak=$SHADE_FAIL_STREAK) — 사용자 조작으로 보고 대기"
+      fb_send "PAUSE user_shade streak=$SHADE_FAIL_STREAK"
+      local _sw=0
+      while is_shade_open; do
+        [ -f "$STOP_FILE" ] && return 1
+        sleep 3; _sw=$((_sw + 3))
+        [ $((_sw % 60)) -eq 0 ] && log INFO "알림창 대기 ${_sw}초"
+        [ "$_sw" -ge 300 ] && { log WARN "알림창이 5분째 열려 있음 — 그대로 진행"; break; }
+      done
+      SHADE_FAIL_STREAK=0
+      fg=$(fg_pkg)
+    fi
+  fi
   case "${st}:${fg}" in
     Awake:com.ss.android.ugc.tiktok.lite) return 0 ;;
   esac
@@ -2679,6 +2736,19 @@ scan_ban() { # scan_ban "<scan>" → 배너/그림카드 상단 y (없으면 -1)
   printf '%s' "$b"
 }
 
+# '카드(흰 띠)가 있는 리워드 페이지'인가 — 슬롯만 있고 카드가 없는 화면은 시스템 알림창·퀵세팅이다(12-16 실측).
+# 알림창은 달·볼륨·게임정리 같은 회색 타원이 폭 78~85% 열에 있어 SLOTS 는 잡히지만 CARDS 는 none 이다.
+scan_is_reward_page() { # scan_is_reward_page "<scan>"
+  local scan="$1" slots cards ban
+  slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+  case "$slots" in ''|none) return 1 ;; esac
+  ban=$(scan_ban "$scan")
+  [ "${ban:-0}" -gt 0 ] 2>/dev/null && return 0
+  cards=$(printf '%s\n' "$scan" | sed -n 's/.*CARDS=\([^ ]*\).*/\1/p')
+  case "$cards" in ''|none) return 1 ;; esac
+  return 0
+}
+
 # 화면 종류: KIND 가 REWARD_SCROLL 이어도 배너(또는 그림 카드)가 잡히면 리워드 메인으로 본다
 scan_kind() { # scan_kind "<scan>"
   local scan="$1" k b
@@ -2852,6 +2922,8 @@ ad_candidates() { # ad_candidates "<scan>" [max]
 # 지금 위치 → (없으면) 맨 위로 올린 뒤 한 스텝씩 내려가며, 구조가 맞는 첫 위치에서 멈춘다.
 # 결과: 표준출력에 버튼 y, 전역 AD_SCAN/AD_BAN 에 그 스캔을 남긴다(스캔 재사용).
 AD_SCAN=""; AD_BAN=-1; AD_PILL=""
+AD_NO_CARD_STREAK=0
+SHADE_FAIL_STREAK=0
 find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN (서브셸 금지: 직접 호출)
   local max="${1:-20}" i=0 scan pill
   AD_PILL=""
@@ -3027,6 +3099,7 @@ reward_blind_flow() {
   find_ad_card_pill 20 >/dev/null || true
   _pin="${AD_PILL:-}"
   if [ -n "$_pin" ]; then
+    AD_NO_CARD_STREAK=0
     ad_y="$_pin"; ad_st="O"
     scan="$AD_SCAN"; ban="${AD_BAN:--1}"
     kind=$(scan_kind "$scan")
@@ -3048,12 +3121,38 @@ reward_blind_flow() {
   fi
 
   if [ -z "$ad_y" ]; then
-    # 광고 카드는 못 찾았지만 리워드 페이지면 앱을 재시작하지 않고 이번 사이클만 건너뛴다
+    # 광고 카드는 못 찾았지만 '카드가 있는' 리워드 페이지면 앱을 재시작하지 않고 이번 사이클만 건너뛴다.
+    # 회색 슬롯만 잡히고 카드가 없는 화면(알림창·퀵세팅 등)은 리워드 페이지로 인정하지 않고 복구 경로로 보낸다.
     case "$(scan_kind "$scan")" in
       REWARD_MAIN|REWARD_SCROLL)
-        if [ -n "$slots" ] && [ "$slots" != "none" ]; then
-          log WARN "광고 카드(배너 위 카드) 미검출 — 다음 사이클에 다시 훑는다"
-          fb_send "AD_NO_CARD $(printf '%s' "$scan" | cut -c1-190)"
+        if scan_is_reward_page "$scan"; then
+          AD_NO_CARD_STREAK=$(( ${AD_NO_CARD_STREAK:-0} + 1 ))
+          log WARN "광고 카드(배너 위 카드) 미검출 — 다음 사이클에 다시 훑는다 (streak=$AD_NO_CARD_STREAK)"
+          fb_send "AD_NO_CARD streak=$AD_NO_CARD_STREAK $(printf '%s' "$scan" | cut -c1-175)"
+          if [ "$AD_NO_CARD_STREAK" -ge 3 ]; then
+            local _ncs=$AD_NO_CARD_STREAK
+            log WARN "AD_NO_CARD ${_ncs}연속 — 알림창 확인 후 리워드 화면 재정렬"
+            fb_send "AD_NO_CARD_RECOVER n=$_ncs"
+            close_shade >/dev/null 2>&1 || true
+            ensure_reward_main >/dev/null 2>&1 || true
+            find_ad_card_pill 6 >/dev/null 2>&1 || true
+            if [ -n "${AD_PILL:-}" ]; then
+              AD_NO_CARD_STREAK=0
+              log INFO "복구 후 광고 카드 발견 y=$AD_PILL"
+              fb_send "AD_NO_CARD_RECOVERED n=$_ncs y=$AD_PILL"
+            elif [ "$_ncs" -ge 6 ]; then
+              log WARN "AD_NO_CARD ${_ncs}연속 — 카드가 계속 없어 틱톡 재시작"
+              fb_send "FORCE_RESTART reason=AD_NO_CARD_STREAK n=$_ncs"
+              AD_NO_CARD_STREAK=0
+              ash "am force-stop $PKG" >/dev/null 2>&1 || true
+              sleep 2
+              ensure_tiktok || true
+              sleep 3
+              tap_rewards_tab; sleep 3
+              set_phase reward
+              return 4
+            fi
+          fi
           set_phase reward
           return 3
         fi
@@ -3820,7 +3919,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1213c"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4461,7 +4560,7 @@ d	e')
     CHECKIN_DONE=0; RESERVE_DONE=0; REWARDS_TODAY=0; ADS_TODAY=0; DAILY_DATE=""; load_daily
     [ "$CHECKIN_DONE" = "1" ] && [ "$RESERVE_DONE" = "1" ] && [ "$REWARDS_TODAY" = "6" ] && [ "$ADS_TODAY" = "15" ] && echo "✔ 일일 상태 저장/복원" || { echo "✘ 일일 상태 저장/복원"; exit 1; }
     if python3 -c "import PIL" 2>/dev/null; then
-      python3 - "$STATE_DIR/t_rew.png" "$STATE_DIR/t_mod.png" "$STATE_DIR/t_ad.png" <<'PY'
+      python3 - "$STATE_DIR/t_rew.png" "$STATE_DIR/t_mod.png" "$STATE_DIR/t_ad.png" "$STATE_DIR/t_shade.png" <<'PY'
 import sys
 from PIL import Image, ImageDraw
 w, h = 720, 1560
@@ -4483,6 +4582,14 @@ im3 = Image.new("RGB", (w, h), (20, 20, 20))
 d3 = ImageDraw.Draw(im3)
 d3.ellipse([int(w*0.88), int(h*0.04), int(w*0.94), int(h*0.08)], fill=(240, 240, 240))
 im3.save(sys.argv[3])
+# 4) 알림창(퀵세팅): 폭 78~85% 열에 회색 타원 두 개, 카드(흰 띠) 없음 — 12-16 164연속 AD_NO_CARD 화면
+im4 = Image.new("RGB", (w, h), (26, 22, 30))
+d4 = ImageDraw.Draw(im4)
+d4.rectangle([int(w*0.05), int(h*0.12), int(w*0.72), int(h*0.18)], fill=(196, 186, 180))
+d4.ellipse([int(w*0.76), 260, int(w*0.88), 300], fill=(208, 205, 206))
+d4.ellipse([int(w*0.76), 380, int(w*0.88), 420], fill=(208, 205, 206))
+d4.rectangle([int(w*0.04), int(h*0.30), int(w*0.72), int(h*0.34)], fill=(150, 120, 110))
+im4.save(sys.argv[4])
 PY
       local r1 r2 r3
       r1=$(_analyze_png_py "$STATE_DIR/t_rew.png")
@@ -4491,6 +4598,13 @@ PY
       echo "$r1" | grep -q 'KIND=REWARD_MAIN' && echo "$r1" | grep -qE 'SLOTS=30[01]:G,50[01]:O,70[01]:O,90[01]:O' && echo "✔ PIL 리워드 4슬롯(회색+주황) 판정" || { echo "✘ PIL 리워드 판정 ($r1)"; exit 1; }
       echo "$r2" | grep -q 'KIND=POPUP_MODAL' && echo "✔ PIL 모달 팝업 판정" || { echo "✘ PIL 모달 판정 ($r2)"; exit 1; }
       echo "$r3" | grep -q 'KIND=AD_OR_SUB' && ! echo "$r3" | grep -q 'CLOSE=none' && echo "✔ PIL 광고 X 좌표 탐지" || { echo "✘ PIL 광고 X 탐지 ($r3)"; exit 1; }
+      # 알림창: KIND=REWARD_SCROLL 오인은 그대로 재현되지만, 카드가 없으므로 리워드 페이지로 인정하지 않아야 한다
+      local r4
+      r4=$(_analyze_png_py "$STATE_DIR/t_shade.png")
+      echo "$r4" | grep -q 'KIND=REWARD_SCROLL' && echo "$r4" | grep -q 'CARDS=none' \
+        && echo "✔ 알림창 화면 재현(KIND=REWARD_SCROLL, CARDS=none)" || { echo "✘ 알림창 화면 재현 ($r4)"; exit 1; }
+      if scan_is_reward_page "$r4"; then echo "✘ 알림창 화면을 리워드 페이지로 오인"; exit 1; else echo "✔ 알림창 화면(카드 없는 회색 슬롯) 리워드 오인 차단"; fi
+      if scan_is_reward_page "$r1"; then echo "✔ 실제 리워드 페이지는 통과"; else echo "✘ 실제 리워드 페이지를 막음 ($r1)"; exit 1; fi
       python3 - "$STATE_DIR/t_rew.png" "$STATE_DIR/t_rew.raw" <<'PY'
 import struct, sys
 from PIL import Image
