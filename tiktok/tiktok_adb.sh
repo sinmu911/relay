@@ -3158,32 +3158,30 @@ reward_blind_flow() {
       [ "$c_i" -ge 5 ] && break
       c_i=$((c_i + 1))
       cand_n=$((cand_n + 1))
-      # 탭 직전에 다시 스캔해 좌표가 낡지 않았는지 확인한다 (교환센터·이벤트 화면 오탭 방지)
-      local _fresh _fpill _fbtns _fkind
+      # 탭 직전에 다시 스캔해 화면이 리워드인지, 이번 후보(cy) 근처에 주황 버튼이 남아있는지 확인한다
+      local _fresh _fbtns _fkind
       _fresh=$(analyze_screen || true)
-      _fpill=$(ad_pill "$_fresh")
-      if [ -z "$_fpill" ]; then
-        # 리스트 재렌더로 순간적으로 판정이 흔들릴 수 있어 한 번 더 본다
-        sleep 1.2; _fresh=$(analyze_screen || true); _fpill=$(ad_pill "$_fresh")
-      fi
       _fkind=$(scan_kind "$_fresh")
-      if [ -z "$_fpill" ]; then
-        # 배너가 화면 밖으로 밀리면 구조 판정이 빈다. 그래도 리워드 화면이고 그 자리에
-        # 주황 버튼이 그대로 있으면 탭한다(탭 후 광고 화면인지 검증하고 아니면 되돌아온다).
-        # (12-13: 구조 판정이 빈다고 사이클을 통째로 취소해 광고를 한 번도 열지 못했다)
-        case "$_fkind" in
-          REWARD_MAIN|REWARD_SCROLL)
-            _fbtns=$(printf '%s\n' "$_fresh" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$cy" -v tol="$((H * 22 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
-            [ -n "$_fbtns" ] && _fpill="$_fbtns"
-            ;;
-        esac
+      case "$_fkind" in
+        REWARD_MAIN|REWARD_SCROLL) ;;
+        *)
+          sleep 1.2; _fresh=$(analyze_screen || true); _fkind=$(scan_kind "$_fresh")
+          ;;
+      esac
+      case "$_fkind" in
+        REWARD_MAIN|REWARD_SCROLL) ;;
+        *)
+          log INFO "탭 직전 화면이 리워드가 아님(${_fkind:-?}) — 광고 탭 취소"
+          fb_send "AD_STALE_SCAN $(printf '%s' "$_fresh" | cut -c1-190)"
+          return 3
+          ;;
+      esac
+      _fbtns=$(printf '%s\n' "$_fresh" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$cy" -v tol="$((H * 22 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
+      if [ -z "$_fbtns" ]; then
+        log INFO "후보 y=$cy 자리에 주황 버튼 미존재 — 다음 후보로"
+        continue
       fi
-      if [ -z "$_fpill" ]; then
-        log INFO "탭 직전 화면이 리워드가 아님(${_fkind:-?}) — 광고 탭 취소"
-        fb_send "AD_STALE_SCAN $(printf '%s' "$_fresh" | cut -c1-190)"
-        return 3
-      fi
-      cy="$_fpill"
+      cy="$_fbtns"
       tap $((W * 81 / 100)) "$cy"
       sleep 3
       local post_scan post_kind post_hash post_closec
