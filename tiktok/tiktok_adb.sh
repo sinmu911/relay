@@ -2528,6 +2528,12 @@ is_search_screen() {
   return 1
 }
 
+# 댓글 바텀시트/입력 화면인가? (하단 y=92%가 댓글 입력칸이라 폴백 탭 시 ime_open 루프 발생)
+is_comment_screen() {
+  [ "${UI_OK:-0}" = "1" ] || return 1
+  ui_has_any "댓글 추가" "댓글 입력" "댓글을 입력" "개의 댓글" "댓글 보기"
+}
+
 # 오탭한 광고 후보는 같은 사이클에서만 건너뛴다
 # (y값은 스크롤에 따라 같은 값이 정답 광고 카드일 때도 있어서 저장하지 않는다)
 
@@ -3346,6 +3352,12 @@ reward_flow() {
   fb_send "CYCLE_START n=$CYCLES swipes=$SWIPES today=$REWARDS_TODAY/$DAILY_REWARD_MAX checkin=$CHECKIN_DONE"
   ensure_screen || return 2
   ensure_tiktok || { log WARN "틱톡을 앞으로 못 가져옴"; fb_send "REWARD_SKIP:NO_TIKTOK"; return 2; }
+  ui_refresh >/dev/null 2>&1 || true
+  if is_comment_screen; then
+    log WARN "댓글창 열림 감지 → 뒤로가기로 닫고 진행"
+    fb_send "CLOSE_COMMENT_SHEET where=reward_start"
+    back; sleep 1.2
+  fi
   local _bscan=""
   _bscan=$(analyze_screen || true)
   case "$_bscan" in
@@ -3878,9 +3890,12 @@ run_loop() {
       # 댓글창을 열어 둔 채 자리를 비우면 자동화가 영영 멈춘다 → 5분 넘게 입력창이 열려 있으면
       # 키보드만 닫고 이어간다(영상이 재생 중이면 화면 해시가 계속 바뀌어 '무변화' 판정은 못 쓴다).
       if [ "$IME_HOLD" -ge 50 ]; then
-        log INFO "입력창이 5분째 열려 있음 — 키보드만 닫고 자동화 재개"
+        log INFO "입력창이 5분째 열려 있음 — 키보드/댓글창 닫고 자동화 재개"
         fb_send "IME_IDLE_CLOSE"
         back; sleep 1.5
+        if ui_refresh >/dev/null 2>&1 && is_comment_screen; then
+          back; sleep 1.2
+        fi
         IME_HOLD=0
       fi
       nap 6
