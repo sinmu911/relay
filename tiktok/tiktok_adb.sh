@@ -3461,6 +3461,24 @@ reward_flow() {
       set_phase feed
       return 4
     fi
+    if ui_has_any "TikTok 라이브" "님이 참여함" "크리에이터가 만 18세"; then
+      local _lclaim _lcx _lcy
+      _lclaim=$(ui_match "수령하기" exact 0 95 | head -1)
+      [ -z "$_lclaim" ] && _lclaim=$(ui_match "수령" exact 0 95 | head -1)
+      if [ -n "$_lclaim" ]; then
+        _lcx=$(printf '%s' "$_lclaim" | cut -f2); _lcy=$(printf '%s' "$_lclaim" | cut -f3)
+        if [ -n "$_lcx" ] && [ -n "$_lcy" ]; then
+          log INFO "틱톡 라이브 포인트 수령 탭 ($_lcx,$_lcy)"
+          tap "$_lcx" "$_lcy"
+          fb_send "LIVE_CLAIM xy=$_lcx,$_lcy"
+          sleep 1.5
+          back; sleep 1.2
+          NOT_ON_REWARDS_STREAK=0
+          [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ] && back_to_feed
+          return 2
+        fi
+      fi
+    fi
     NOT_ON_REWARDS_STREAK=$(( ${NOT_ON_REWARDS_STREAK:-0} + 1 ))
     log WARN "리워드 화면 아님(streak=$NOT_ON_REWARDS_STREAK) → $(ui_texts)"
     fb_send "REWARD_SKIP:NOT_ON_REWARDS streak=$NOT_ON_REWARDS_STREAK t=$(ui_texts)"
