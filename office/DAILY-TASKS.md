@@ -12,8 +12,10 @@
 ```
 
 - 날짜는 **KST 00:00 기준**이다(`2026-12-11`). 화면은 자정이 지나면 새 날짜 키로 자동 전환한다.
-- `memberKey`는 화면 좌석 키다: `yeolmaedal` `gyeouri` `macmorning` `claude` `gemini` `codex`
-  `gaeuli` `yeoreumi` `yeolharu` `shubongi` `bomi` `chijeu`
+- `memberKey`는 화면 좌석 키다: `yeolmaedal` `gyeouri` `macmorning` `seojuntab` `claude` `gemini` `codex`
+  `yeoreumi` `yeolharu` `keyring` `gublog` `tistory`
+  (2026-12-15: `gaeuli`(가을이) 좌석 삭제, `seojuntab`(서준탭) 추가. 옛 키 `shubongi`/`bomi`/`chijeu`는
+  화면 키 `keyring`/`gublog`/`tistory`로 매핑돼요.)
 - `taskId`는 아래 기본업무 id를 그대로 쓰거나, 지시업무는 임의의 키(예: Firebase `push()` 키)를 쓴다.
 - **배열 대신 id를 키로 한 객체**로 쓴다(예: `routine/blog`). 화면은 배열도 읽지만, 배열로 쓰면
   기본업무 id와 이어지지 않아 템플릿 항목이 한 번 더 보일 수 있다.
@@ -46,7 +48,7 @@
 | 클로드 | `claude` | `erp` | 맥미니 ERP·시스템 총괄 |
 | 제미나이 | `gemini` | `research` | 리서치·보조 분석 |
 | 코덱스 | `codex` | `code` | 코드·자동화 개발·검증 |
-| 가을이 | `gaeuli` | `muse_lead` | 인스타·스레드 운영 총괄 |
+| 서준탭 | `seojuntab` | `youtube_upload` | 유튜브 스튜디오 업로드·예약·자막·CTR 점검 |
 | 여름이 | `yeoreumi` | `instagram` | 인스타그램 포스팅·릴스 |
 | 열하루 | `yeolharu` | `threads` | 스레드 업로드·관리 |
 | 슈봉이 | `shubongi` | `keyring_lead` | 키링팀 진행 총괄·점검 |
