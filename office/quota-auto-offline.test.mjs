@@ -95,6 +95,7 @@ applyQuotaChips();
 check("제미나이 칩 → disabled + quota 클래스", chipGemini.disabled === true && chipGemini.classList.contains("quota"));
 check("제미나이 칩 → '한도' 표식", chipGemini.dataset.quotaLabel === "한도", chipGemini.dataset.quotaLabel);
 check("제미나이 칩 → 안내 title", /지금은 대화할 수 없어요/.test(chipGemini.title), chipGemini.title);
+check("제미나이 칩 → aria-label 안내", /대화할 수 없어요/.test(chipGemini.attrs["aria-label"] || ""), chipGemini.attrs);
 check("클로드 칩 → 그대로 사용 가능", chipClaude.disabled === false && !chipClaude.classList.contains("quota"));
 check("@전체 칩은 건드리지 않음", chipAll.disabled === false && !chipAll.classList.contains("quota"));
 
@@ -105,6 +106,7 @@ STATE = { gemini: "online", claude: "online" };
 applyQuotaChips();
 check("회복 → 제미나이 칩 다시 사용 가능", chipGemini.disabled === false && !chipGemini.classList.contains("quota"));
 check("회복 → 표식·title 제거", chipGemini.dataset.quotaLabel === undefined && chipGemini.title === "", [chipGemini.dataset, chipGemini.title]);
+check("회복 → aria-label 제거", chipGemini.attrs["aria-label"] === undefined, chipGemini.attrs);
 
 console.log("\n" + pass + "/" + (pass + fails.length) + " PASS");
 process.exit(fails.length ? 1 : 0);

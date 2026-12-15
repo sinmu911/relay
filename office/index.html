@@ -2683,10 +2683,12 @@ function applyQuotaChips() {
       c.setAttribute("aria-disabled", "true");
       c.dataset.quotaLabel = q.label === "한도 소진" ? "한도" : q.label;
       c.title = "@" + t.name + " — " + q.label + " · 지금은 대화할 수 없어요";
+      c.setAttribute("aria-label", c.title);
     } else {
       c.disabled = false;
       c.removeAttribute("aria-disabled");
       delete c.dataset.quotaLabel;
+      c.removeAttribute("aria-label");
       if (c.title && /지금은 대화할 수 없어요/.test(c.title)) c.removeAttribute("title");
     }
   });
@@ -2731,9 +2733,10 @@ function renderStatus(val) {
     const txt = (st.bubble || "").toString().trim();
     if (txt) { b.textContent = txt; b.hidden = false; } else { b.textContent = ""; b.hidden = true; }
     const label = `${nm} · ${STATE_TXT[shown]}${sess ? " · " + sess : ""} · ${t.role}`;
-    seat.setAttribute("aria-label", label + (quota.label && state !== "working" ? " · " + quota.label + " · 대화 불가" : " · 맡은 업무 보기"));
+    const unavail = !!(quota.label && state !== "working");
+    seat.setAttribute("aria-label", label + (unavail ? " · 대화 불가" : " · 맡은 업무 보기"));
     seat.dataset.tip = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음") +
-      (quota.label && state !== "working" ? " · " + quota.label + "(대화 불가)" : "");
+      (unavail ? " · 대화 불가" : "");
     seat.title = seat.dataset.tip + dailySeatTip(t.key);
     counts[t.team].n++;
     if (STATE_CONNECTED[shown]) counts[t.team].on++;
@@ -4537,12 +4540,15 @@ function fillUsage() {
       const u = DUAL_SEATS[t.key] ? sharedUsage(val, freeTier, t.key) : usageNode(val, freeTier, t);
       const g = statusOf(t, statusVal);
       const stateKey = g.state;
+      /* 카드 머리 상태도 좌석과 같은 기준으로 보여 준다(한도 0%면 '한도 소진'). */
+      const q = seatQuota(t, g, stateKey);
+      const shownKey = q.label && stateKey !== "working" ? q.state : stateKey;
       const meta = {
         key: t.key, team, name: t.name, role: t.role, color: t.color, badge: t.badge || "",
         example: !!u.example,
         updatedAt: u.updated_at || u.updatedAt,
         source: g.node.model || u.model || t.plate,
-        state: { txt: STATE_TXT[stateKey] + (g.from !== t.key ? " · " + g.label : ""), dot: stateDot(stateKey) }
+        state: { txt: STATE_TXT[shownKey] + (g.from !== t.key ? " · " + g.label : ""), dot: stateDot(shownKey) }
       };
       let spec;
       if (t.key === "claude") {
