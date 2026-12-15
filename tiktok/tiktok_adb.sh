@@ -2523,8 +2523,11 @@ is_search_screen() {
   local a
   a=$(fg_act)
   case "$a" in
-    *SearchResultActivity*|*SearchActivity*|*search.pages*) return 0 ;;
+    *SearchResultActivity*|*SearchActivity*|*search.pages*|*Search*) return 0 ;;
   esac
+  if [ "${UI_OK:-0}" = "1" ] && ui_has_any "회원님이 좋아할 만한 콘텐츠" "최근 검색어" "인기 검색어"; then
+    return 0
+  fi
   return 1
 }
 
@@ -3065,6 +3068,10 @@ reward_blind_flow() {
       fi
       back_to_feed; set_phase feed
       return 0
+    fi
+    if is_search_screen; then
+      log WARN "검색 화면 감지(BLIND_SCAN_FAIL) → 뒤로가기 후 리워드 복귀"
+      back; sleep 1.2
     fi
     ensure_reward_main >/dev/null || true
     if ui_refresh && on_rewards; then
