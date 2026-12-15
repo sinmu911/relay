@@ -177,11 +177,13 @@ REWARD_APP_MAX=0        # 앱 카드가 알려준 하루 20분 리워드 상한 
 AD_FULL_APP=0           # 앱 카드가 40/40 이라고 한 상태
 DAILY_PROBE=0           # 목표 완료 대기 중 재확인 플래그
 LAST_BLIND_REW_TS=0
+MIDNIGHT_APP_RESET=0    # 자정 넘어 날짜 바뀔 때 틱톡 앱 완전 종료 후 재실행 플래그
 
 load_daily() {
-  local today f
+  local today f prev_date
   today=$(date '+%Y%m%d')
   f="$STATE_DIR/daily_$today"
+  prev_date="$DAILY_DATE"
   if [ "$DAILY_DATE" != "$today" ]; then
     DAILY_DATE="$today"
     CHECKIN_DONE=0
@@ -189,6 +191,11 @@ load_daily() {
     REWARDS_TODAY=0
     ADS_TODAY=0
     SEARCH_DONE=0
+    if [ -n "$prev_date" ]; then
+      MIDNIGHT_APP_RESET=1
+      log INFO "자정 경과($prev_date → $today) — 틱톡 앱 완전 종료 후 재실행 예약"
+      fb_send "MIDNIGHT_ROLLOVER prev=$prev_date today=$today"
+    fi
   fi
   if [ -r "$f" ]; then
     local c rv r a s
@@ -3832,6 +3839,21 @@ run_loop() {
     fi
 
     load_daily
+    if [ "${MIDNIGHT_APP_RESET:-0}" = "1" ]; then
+      local mfg; mfg=$(fg_pkg)
+      if [ "$mfg" = "$PKG" ] || is_launcher_pkg "$mfg" || [ -z "$mfg" ]; then
+        MIDNIGHT_APP_RESET=0
+        log INFO "자정 경과 — 틱톡 앱 완전 종료 후 재실행"
+        fb_send "MIDNIGHT_FORCE_RESTART date=$DAILY_DATE"
+        ash "am force-stop $PKG" >/dev/null 2>&1 || true
+        sleep 2
+        launch_tiktok || true
+        sleep 4
+        next_reward=$(now_s)
+        set_phase feed
+        continue
+      fi
+    fi
     if [ "${DAILY_PROBE:-0}" = "1" ]; then
       DAILY_PROBE=0
       reward_flow
