@@ -725,6 +725,40 @@ wake_state() {
   ash "dumpsys power 2>/dev/null | grep -m1 -oE 'mWakefulness=[A-Za-z]+'" 2>/dev/null | cut -d= -f2
 }
 
+# ── '진짜 광고' 판정 (2026-12-16 실측) ─────────────────────────────────────────
+# 리워드 페이지 `매일 광고 시청하기` 의 [시작] 을 누르면
+#   com.ss.android.ugc.tiktok.lite/com.ss.android.ugc.aweme.rich.reward.ui.RewardAdActivity
+# 가 열리고, 그 화면에만 좌상단 '30 시청하고 3포인트 받기' 배지·우상단 ×(92.5%,7.3%)·하단 파란 CTA 가 있다.
+# 반면 같은 페이지의 다른 카드(라이브 영상 시청·잭팟·상자·영상 시청 등)는 LivePlayActivity·이벤트 화면을 열어
+# 화면 픽셀만 보면 광고처럼 보인다 → 12-16 새벽 AD_DONE 5/40 이 앱 카드 0/40 인 '가짜 적립'의 원인이었다.
+# 그래서 '광고 시작'의 확정 신호는 픽셀이 아니라 이 액티비티로 잡는다.
+is_ad_activity() { # $1 = pkg/activity → 0 = 리워드 광고 화면
+  case "$1" in
+    *RewardAdActivity*|*reward.ui.RewardAd*|*reward.ad.*|*FullScreenAdActivity*) return 0 ;;
+  esac
+  return 1
+}
+
+is_live_activity() { # $1 = pkg/activity → 0 = 틱톡 라이브 화면
+  case "$1" in
+    *LivePlayActivity*|*/aweme.live.*) return 0 ;;
+  esac
+  return 1
+}
+
+# 광고 탭 뒤 RewardAdActivity 가 뜨기를 기다린다. 0=뜸(표준출력=activity), 1=안 뜸(표준출력=마지막 activity)
+ad_wait_start() { # [최대초]
+  local max="${1:-7}" i=0 a=""
+  while [ "$i" -lt "$max" ]; do
+    a=$(fg_act)
+    if is_ad_activity "$a"; then printf '%s' "$a"; return 0; fi
+    i=$((i + 1))
+    sleep 1
+  done
+  printf '%s' "$a"
+  return 1
+}
+
 # 포커스 창(mCurrentFocus) — 시스템 알림창·퀵세팅이 앱 위에 떠 있는지 본다.
 focus_win() {
   ash "dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus'" 2>/dev/null | tr -d '\r'
@@ -2916,10 +2950,25 @@ ad_pill() { # ad_pill "<scan>"
 }
 
 ad_candidates() { # ad_candidates "<scan>" [max]
-  local scan="$1" max="${2:-3}" pill out="" b n
+  local scan="$1" max="${2:-3}" pill out="" b n _cy
+  # 12-16 실측: 광고 카드는 화면 아래(80~90%)에 걸릴 때가 많다. 옛 상한 82% 는 그 버튼을 후보에서 지웠다.
+  local hi=$((H * 93 / 100))
+  # 지난 사이클에서 '진짜 광고'로 확정된 y 를 1순위로 (있으면)
+  _cy=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
+  case "$_cy" in ''|*[!0-9]*) _cy="" ;; esac
+  if [ -n "$_cy" ]; then
+    b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$_cy" -v tol="$((H * 30 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
+    [ -n "$b" ] && out="$b"
+  fi
   pill=$(ad_pill "$scan" || true)
-  [ -n "$pill" ] && out="$pill"
-  for b in $(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v lo="$((H * 15 / 100))" -v hi="$((H * 82 / 100))" '$1+0>=lo && $1+0<=hi { print $1 }'); do
+  if [ -n "$pill" ]; then
+    case " $out " in *" $pill "*) : ;; *) out="${out:+$out }$pill" ;; esac
+    # 12-16 실측: 광고 카드는 '배너 위 카드' 규칙이 짚는 카드(영상 시청 등)의 바로 다음 카드다.
+    # 배너 위 카드가 광고가 아니면 한 장 아래를 먼저 시도한다(가짜 적립 5/40 를 만든 위치).
+    b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v p="$pill" '$1+0>p+5 { print; exit }')
+    [ -n "$b" ] && { case " $out " in *" $b "*) : ;; *) out="${out:+$out }$b" ;; esac; }
+  fi
+  for b in $(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v lo="$((H * 15 / 100))" -v hi="$hi" '$1+0>=lo && $1+0<=hi { print $1 }'); do
     n=$(printf '%s\n' $out | grep -c . || true)
     [ "${n:-0}" -ge "$max" ] && break
     case " $out " in *" $b "*) continue ;; esac
@@ -2933,6 +2982,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
 # 지금 위치 → (없으면) 맨 위로 올린 뒤 한 스텝씩 내려가며, 구조가 맞는 첫 위치에서 멈춘다.
 # 결과: 표준출력에 버튼 y, 전역 AD_SCAN/AD_BAN 에 그 스캔을 남긴다(스캔 재사용).
 AD_SCAN=""; AD_BAN=-1; AD_PILL=""
+AD_CONFIRMED=0
 AD_NO_CARD_STREAK=0
 SHADE_FAIL_STREAK=0
 find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN (서브셸 금지: 직접 호출)
@@ -2967,7 +3017,7 @@ find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN 
 #   ① 광고 우상단 ×(ADX) → ② '광고 시청하고 추가 리워드 받기' 팝업은 '나중에 하기'(50%,61.35%)
 #   ③ 일반 리워드 모달은 CLOSE_C → ④ 그래도 리워드가 아니면 뒤로가기
 blind_ad_close() { # 0=리워드 복귀 확인, 1=실패
-  local try=0 scan kind adx modalc adbar c fg
+  local try=0 scan kind adx modalc adbar c fg act
   while [ "$try" -lt 7 ]; do
     try=$((try + 1))
     fg=$(fg_pkg)
@@ -2981,8 +3031,24 @@ blind_ad_close() { # 0=리워드 복귀 확인, 1=실패
     modalc=$(printf '%s\n' "$scan" | sed -n 's/.*MODALC=\([01]\).*/\1/p')
     adbar=$(printf '%s\n' "$scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
     fg=$(fg_pkg)
+    act=$(fg_act)
     if [ "$kind" = "REWARD_MAIN" ] || { [ "$kind" = "REWARD_SCROLL" ] && [ "$fg" = "$PKG" ]; }; then
       return 0
+    fi
+    if is_ad_activity "$act"; then
+      # 추가 리워드 팝업(광고 위 흰 카드)이 떠 있으면 '나중에 하기'
+      if [ "$modalc" = "1" ] && [ "$adbar" = "1" ]; then
+        log INFO "추가 리워드 팝업 → 나중에 하기 (${try}번째)"
+        fb_send "AD_EXTRA_POPUP_SKIP try=$try"
+        tap $((W * 50 / 100)) $((H * 6135 / 10000)); sleep 2
+        continue
+      fi
+      # 12-16 실측: 리워드 광고(RewardAdActivity) 화면의 ×는 (92.5%, 7.3%) = (1332,228) 고정이다.
+      # 픽셀 분석은 ADX 를 못 잡고 CLOSE 를 45px 비껴 잡아서, 광고 화면일 때는 실측 좌표로 바로 닫는다.
+      log INFO "광고 화면(RewardAdActivity) — × 실측 좌표 탭 (${try}번째)"
+      fb_send "AD_CLOSE_TAP x=rewardad_fixed try=$try"
+      tap $((W * 925 / 1000)) $((H * 73 / 1000)); sleep 2.5
+      continue
     fi
     # ② 광고 위 흰 카드 = "광고 시청하고 추가 리워드 받기" → 나중에 하기
     if [ "$modalc" = "1" ] && [ "$adbar" = "1" ]; then
@@ -2998,11 +3064,11 @@ blind_ad_close() { # 0=리워드 복귀 확인, 1=실패
       tap ${adx%,*} ${adx#*,}; sleep 2.5
       continue
     fi
-    # ①-b × 글리프를 못 찾았지만 광고 화면(검정 띠)이면 실측 좌표(92.9%,7.3%)
+    # ①-b × 글리프를 못 찾았지만 광고 화면(검정 띠)이면 실측 좌표(92.5%,7.3% = 1332,228)
     if [ "$adbar" = "1" ] && [ "$modalc" != "1" ]; then
       log INFO "광고 화면(× 미검출) — 실측 좌표 탭 (${try}번째)"
       fb_send "AD_CLOSE_TAP x=fixed try=$try"
-      tap $((W * 929 / 1000)) $((H * 73 / 1000)); sleep 2.5
+      tap $((W * 925 / 1000)) $((H * 73 / 1000)); sleep 2.5
       continue
     fi
     # ③ 일반 리워드 모달(중앙 아래 × → 나중에 하기 자리)
@@ -3256,8 +3322,21 @@ reward_blind_flow() {
         back; sleep 1.2; back; sleep 1.5
         used_text=0
       else
-        log INFO "매일 광고 글자 탭"
-        ad_y="text"
+        # 글자로 찾아 눌렀어도 진짜 광고(RewardAdActivity)인지 확인한다.
+        # 12-16 실측: 리워드 페이지의 다른 카드를 누르면 라이브·이벤트 화면이 열려 광고처럼 보였다.
+        local _tact
+        if _tact=$(ad_wait_start 6); then
+          AD_CONFIRMED=1
+          log INFO "매일 광고 글자 탭 (act=${_tact##*/})"
+          fb_send "AD_ACT_CONFIRMED y=text act=${_tact##*/}"
+          ad_y="text"
+        else
+          log WARN "매일 광고 글자 탭 → 광고 아님(${_tact##*/}) — 되돌리고 다음 사이클"
+          fb_send "AD_BLIND_NOT_AD y=text act=${_tact##*/}"
+          back; sleep 1.2; back; sleep 1.5
+          used_text=0
+          return 3
+        fi
       fi
     fi
     if [ "$used_text" != "1" ] && [ "${AD_BLIND_CANDIDATES:-1}" != "1" ]; then
@@ -3275,6 +3354,7 @@ reward_blind_flow() {
       local cand="" cand_n=1 c_i=0 cy=0 started=1 wrong=0
     else
       local cand cand_n=0 c_i=0 cy=0 started=0 wrong=0
+      AD_CONFIRMED=0
       cand=$(ad_candidates "$scan" 5)
       if [ -z "$cand" ]; then
         log INFO "광고 후보 버튼 없음 — 픽셀 리워드 스위프"
@@ -3347,19 +3427,42 @@ reward_blind_flow() {
         fb_send "AD_BLIND_NOT_STARTED y=$cy"
         continue
       fi
-      # 광고 화면인지 확인: 우상단 ×/검정 띠(ADX·ADBAR). 아니면 이벤트·영상 화면이므로 되돌아간다.
-      local post_adx post_adbar
-      post_adx=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
-      post_adbar=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
-      if [ -z "$post_adx" ] && [ "$post_adbar" != "1" ] && [ "$post_kind" != "AD_OR_SUB" ]; then
-        wrong=$((wrong + 1))
-        log WARN "광고 후보 y=$cy → 광고 화면 아님($post_kind) — 되돌아가 다음 후보"
-        fb_send "AD_BLIND_WRONG_SCREEN y=$cy kind=$post_kind"
+      # ── 진짜 광고 확정: RewardAdActivity (2026-12-16 실측) ─────────────────
+      # 라이브(LivePlayActivity)·이벤트·영상 화면은 픽셀로는 광고처럼 보여도 광고가 아니다.
+      # 여기서 확정되지 않으면 ADS_TODAY 를 절대 올리지 않는다(12-16 0/40 가짜 적립 대책).
+      local _act
+      if _act=$(ad_wait_start 7); then
+        AD_CONFIRMED=1
+        printf '%s' "$cy" >"$STATE_DIR/ad_card_y" 2>/dev/null || true
+        log INFO "광고 액티비티 확인 y=$cy act=${_act##*/}"
+        fb_send "AD_ACT_CONFIRMED y=$cy act=${_act##*/}"
+        started=1; ad_y="$cy"
+        break
+      fi
+      wrong=$((wrong + 1))
+      fb_send "AD_BLIND_NOT_AD y=$cy act=${_act##*/}"
+      if is_live_activity "$_act"; then
+        log WARN "광고 후보 y=$cy → 라이브 화면(광고 아님) — 나가서 다음 후보"
+        # 라이브는 back 두 번이면 리워드로 돌아온다(한 번은 댓글창, 한 번은 라이브)
         back; sleep 1.2; back; sleep 1.5
         continue
       fi
-      started=1; ad_y="$cy"
-      break
+      # 액티비티를 못 읽는 상태(dumpsys 실패)만 예전 픽셀 판정으로 폴백한다
+      if [ -z "$_act" ]; then
+        local post_adx post_adbar
+        post_adx=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+        post_adbar=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
+        if { [ -n "$post_adx" ] || [ "$post_adbar" = "1" ] || [ "$post_kind" = "AD_OR_SUB" ]; }; then
+          log WARN "광고 후보 y=$cy — 액티비티 판독 불가, 픽셀 판정으로 시작 처리"
+          fb_send "AD_ACT_UNKNOWN y=$cy kind=$post_kind"
+          started=1; ad_y="$cy"
+          break
+        fi
+      else
+        log WARN "광고 후보 y=$cy → 광고 아님(${_act##*/}) — 되돌아가 다음 후보"
+      fi
+      back; sleep 1.2; back; sleep 1.5
+      continue
     done
     if [ "$started" -ne 1 ]; then
       log INFO "광고 후보 ${cand_n}개 모두 시작 확인 안 됨(오탭 ${wrong}) — 쿨다운"
@@ -3386,7 +3489,23 @@ reward_blind_flow() {
         fi
         return 1
       fi
+      # 광고 도중 액티비티가 라이브로 바뀌면 그건 광고가 아니다(카운트 금지)
+      local _wa
+      _wa=$(fg_act)
+      if is_live_activity "$_wa"; then
+        log WARN "광고 대기 중 라이브 화면 — 광고 아님으로 보고 중단"
+        fb_send "AD_NOT_AD_LIVE today=$ADS_TODAY/$DAILY_AD_MAX"
+        AD_CONFIRMED=0
+        back; sleep 1.2; back; sleep 1.5
+        return 3
+      fi
       [ "$watched" -ge 42 ] || continue
+      # 진짜 광고(RewardAdActivity)는 30초 시청 후 배지만 줄어들고 ×는 계속 있다(12-16 실측).
+      # ADX 가 안 잡혀 60초까지 끌지 않도록 48초에서 닫기로 넘어간다.
+      if [ "$watched" -ge 48 ] && [ "${AD_CONFIRMED:-0}" = "1" ]; then
+        log INFO "광고 30초 시청 완료(${watched}초) — 닫기로"
+        break
+      fi
       wscan=$(analyze_screen || true)
       wkind=$(printf '%s\n' "$wscan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
       wadx=$(printf '%s\n' "$wscan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
@@ -3447,7 +3566,7 @@ reward_blind_flow() {
     printf '0' >"$STATE_DIR/ad_fail_streak" 2>/dev/null || true
     [ "${UI_OK:-0}" = "1" ] && { ad_sync_from_app || true; }
     log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
-    fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind"
+    fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind confirmed=${AD_CONFIRMED:-0} act=$(fg_act | sed 's#.*/##')"
     fb_upload_live_screen "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX" &
 
     # 20분 타임혜택: 슬롯이 'O'(주황)이고 18% 이상일 때만 병행 수령
@@ -4498,6 +4617,29 @@ d	e')
   p=$(ui_pair "번 놓았어요")
   [ "$p" = "5 10" ] && echo "✔ 한 줄 리워드 수치 파싱 ($p)" || { echo "✘ 한 줄 리워드 수치 파싱 ($p)"; fail=1; }
   UI_TABLE=""
+
+  # 3c) 진짜 광고 판정·광고 카드 후보 (12-16 실측: RewardAdActivity / 광고 카드가 화면 85% 위치)
+  if is_ad_activity "com.ss.android.ugc.tiktok.lite/com.ss.android.ugc.aweme.rich.reward.ui.RewardAdActivity"; then
+    echo "✔ 광고 액티비티(RewardAdActivity) 인식"
+  else echo "✘ 광고 액티비티 인식 실패"; fail=1; fi
+  if is_ad_activity "com.ss.android.ugc.tiktok.lite/com.ss.android.ugc.aweme.live.LivePlayActivity"; then
+    echo "✘ 라이브 화면을 광고로 오인"; fail=1
+  else echo "✔ 라이브 화면(LivePlayActivity)을 광고로 오인 안 함"; fi
+  if is_live_activity "com.ss.android.ugc.tiktok.lite/com.ss.android.ugc.aweme.live.LivePlayActivity"; then
+    echo "✔ 라이브 액티비티 인식"
+  else echo "✘ 라이브 액티비티 인식 실패"; fail=1; fi
+  # 12-16 06:20 실제 로그 모양(BTNS 마지막 2650 = 85%): 옛 상한 82% 가 지우던 광고 카드 버튼이 후보에 들어와야 한다
+  local s_scan c_list
+  s_scan='KIND=REWARD_MAIN W=1440 H=3120 BANNER=2820 SLOTS=356:O,854:O,1520:O,2136:O,2650:O BTNS=356,854,1520,2136,2650 GRAYS=none CARDS=312:582,753:1278,1440:1893,2055:2379 GBOX=7 IMGC=none HASH=02d5cd8'
+  c_list=$(ad_candidates "$s_scan" 5 | tr '\n' ' ')
+  case " $c_list " in
+    *" 2136 "*) echo "✔ 광고 후보에 배너 위 카드(2136) 포함" ;;
+    *) echo "✘ 배너 위 카드 후보 누락 ($c_list)"; fail=1 ;;
+  esac
+  case " $c_list " in
+    *" 2650 "*) echo "✔ 광고 후보에 85% 위치 버튼(2650) 포함" ;;
+    *) echo "✘ 85% 위치 버튼 누락 — 옛 82% 상한 ($c_list)"; fail=1 ;;
+  esac
 
   # 4) 화면 크기 파싱
   local o="Physical size: 1440x3120"
