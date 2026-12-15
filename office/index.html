@@ -1015,7 +1015,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
     <section class="tab-panel panel-office" id="panel-office" role="tabpanel" aria-labelledby="tab-office">
       <section class="card people" id="officePanel" aria-label="비서실 현황">
         <div class="people-head">
-          <span class="t">함께 있는 12명</span>
+          <span class="t">함께 있는 11명</span>
           <span class="s" id="officeSub">이름 클릭 시 업무 보기</span>
           <span class="grow"></span>
           <button class="mini" id="collapse" type="button" aria-expanded="true">접기</button>
@@ -1029,10 +1029,6 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
             <section class="zone" data-team="ai" aria-label="AI 팀">
               <div class="zone-head"><span class="zt">AI 팀</span><span class="zs" id="sumAi">—</span></div>
               <div class="seats" data-team="ai"></div>
-            </section>
-            <section class="zone" data-team="muse" aria-label="뮤즈 팀">
-              <div class="zone-head"><span class="zt">뮤즈 팀</span><span class="zs" id="sumMuse">—</span></div>
-              <div class="seats" data-team="muse"></div>
             </section>
             <section class="zone" data-team="keyring" aria-label="키링 팀">
               <div class="zone-head"><span class="zt">키링 팀</span><span class="zs" id="sumKeyring">—</span></div>
@@ -1071,7 +1067,6 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <button class="chip" type="button" data-name="제미나이">@제미나이</button>
           <button class="chip" type="button" data-name="코덱스">@코덱스</button>
           <button class="chip" type="button" data-name="여름이">@여름이</button>
-          <button class="chip" type="button" data-name="열하루">@열하루</button>
           <button class="chip" type="button" data-name="팀장">@팀장</button>
           <button class="chip" type="button" data-name="구글">@구글</button>
           <button class="chip" type="button" data-name="카카오">@카카오</button>
@@ -1097,7 +1092,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
     <section class="tab-panel panel-usage" id="panel-usage" role="tabpanel" aria-labelledby="tab-usage" hidden>
       <div class="uhead">
         <h2>📊 남은 사용량</h2>
-        <p>피클 4인=일일 크레딧 · 코덱스=주간(코덱스+GPT 공용) · 클로드·제미나이=5시간·주간(클로드는 비서실장+블로그 공용) · 뮤즈 2인·키링 3인=측정 불가(외부 앱 자체 한도) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 뮤즈·키링 3인은 잔여량을 실제로 읽을 수 없어 숫자를 지어내지 않고 <b>측정 불가</b>(UNKNOWN)로 보여줘요.</p>
+        <p>피클 5인=일일 크레딧 · 코덱스=주간(코덱스+GPT 공용) · 클로드·제미나이=5시간·주간(클로드는 비서실장+블로그 공용) · 키링 3인=측정 불가(외부 앱 자체 한도) · Groq=일일 건수. 값은 RTDB <code>/usage</code>로 바로 갱신되고, 비어 있는 자리는 <b>—</b>(수치 미연동)로 보여요. 키링 3인은 잔여량을 실제로 읽을 수 없어 숫자를 지어내지 않고 <b>측정 불가</b>(UNKNOWN)로 보여줘요.</p>
       </div>
 
       <div class="usum" id="usageSummary" aria-live="polite"></div>
@@ -1116,13 +1111,6 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
         <div class="ugrid" id="usageAi"></div>
       </div>
 
-      <div class="ugroup" data-group="muse">
-        <button class="ugroup-head" type="button" aria-expanded="true" aria-controls="usageMuse">
-          <span class="zt muse">뮤즈 팀</span><span class="ugsub" id="usageMuseSub">측정 불가 · 외부 앱 자체 한도</span><span class="chev" aria-hidden="true">▾</span>
-        </button>
-        <div class="ugrid" id="usageMuse"></div>
-      </div>
-
       <div class="ugroup" data-group="keyring">
         <button class="ugroup-head" type="button" aria-expanded="true" aria-controls="usageKeyring">
           <span class="zt keyring">키링 팀</span><span class="ugsub" id="usageKeyringSub">측정 불가 · 외부 앱 자체 한도</span><span class="chev" aria-hidden="true">▾</span>
@@ -1138,11 +1126,11 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
       </div>
 
       <p class="ufoot">
-        필드 규약 — 피클 4인 <code>session_pct</code>(또는 <code>daily_remaining_pct</code>)·<code>daily_reset_at</code>·<code>full_tickets</code>·<code>half_tickets</code>·<code>event_badge</code>,
+        필드 규약 — 피클 5인 <code>session_pct</code>(또는 <code>daily_remaining_pct</code>)·<code>daily_reset_at</code>·<code>full_tickets</code>·<code>half_tickets</code>·<code>event_badge</code>,
         코덱스(<code>codex</code>)·GPT(<code>gpt</code>) <code>weekly_pct</code>·<code>weekly_reset_at</code>(또는 <code>reset_at</code>) — 두 세션은 같은 한도를 쓰므로 카드는 코덱스 한 장이고, 빈 칸은 서로 채워 줘요(중복 합산 없음),
         클로드 비서실장(<code>claude</code>) <code>session_pct</code>·<code>weekly_pct</code>·<code>session_reset_at</code>·<code>weekly_reset_at</code> — 클로드 블로그(<code>claude_blog</code>)도 같은 계정이라 같은 값을 함께 보여 줘요(중복 합산 없음),
         제미나이 <code>session_pct</code>·<code>weekly_pct</code>·<code>today_calls</code>,
-        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 여름이(<code>yeoreumi</code>)·열하루(<code>yeolharu</code>)는 <code>remaining_pct</code>·<code>session_pct</code>가 있으면 그 값을 쓰고, 없으면(측정 불가) <b>측정 불가</b>로 보여요. 팀장(<code>keyring</code>)·구글(<code>gublog</code>)·카카오(<code>tistory</code>)도 같은 규약이에요. 뮤즈·키링은 외부 앱 자체 한도만 있어 잔여량을 실제로 측정할 수 없으므로, 브리지는 <code>remaining_pct:null · reported:false</code>로만 기록하고 화면은 숫자 대신 <b>측정 불가</b>(UNKNOWN)를 띄웁니다.
+        Groq <code>daily_remaining_count</code>·<code>daily_limit</code>·<code>tpm</code>·<code>tpm_limit</code>, 여름이(<code>yeoreumi</code>)도 피클 규약(<code>session_pct</code>·<code>remaining_pct</code>)을 쓰고, 보고가 없으면 <b>측정 불가</b>로 보여요. 팀장(<code>keyring</code>)·구글(<code>gublog</code>)·카카오(<code>tistory</code>)는 외부 앱 자체 한도만 있어, 브리지는 <code>remaining_pct:null · reported:false</code>로만 기록하고 화면은 숫자 대신 <b>측정 불가</b>(UNKNOWN)를 띄웁니다.
       </p>
     </section>
   </main>
@@ -1190,11 +1178,12 @@ const TEAM = [
   /* 2026-12-15 서준님: 태블릿 계정 @seojuntaeb3 을 비서실에 초대 — 유튜브 4인 체제(업로드·자막·CTR).
      팀 내 호칭은 '봄이'지만 키링 구글의 옛 이름(bomi)과 겹쳐 라우팅은 @서준탭·@seojuntaeb3 을 쓴다. */
   { key: "seojuntab", team: "pickle", name: "서준탭", alias: ["seojuntaeb3", "seojuntaeb", "태블릿", "tablet", "유튜브봄이", "탭봄이"], plate: "@seojuntaeb3", color: "#3f6fae", role: "유튜브", duties: ["유튜브 스튜디오 업로드·예약", "자막·SEO·댓글", "CTR·이탈률 분석", "쇼츠 제작 보조"] },
+  /* 2026-12-15 서준님 "이름 여름이 바로 비서실 채팅 연결하고 위키 연결해줘" → "응 뮤지 다 지우고":
+     뮤즈팀을 없애고 여름이를 피클 계정 @aipaedeu1 의 자리(피클팀)로 옮겼다. 인스타·스레드 전담. */
+  { key: "yeoreumi", team: "pickle", name: "여름이", alias: ["여름", "yeoreum", "aipaedeu1", "aipaedeu", "아이패드", "아이패드1"], plate: "@aipaedeu1", color: "#c98a12", role: "인스타·스레드", duties: ["인스타그램 포스팅·릴스", "스레드 포스팅·관리"] },
   { key: "claude", team: "ai", name: "클로드", alias: [], plate: "claude-sonnet", color: "#b9623f", role: "코드", duties: ["비서실장", "코드"], badge: "비서실장" },
   { key: "gemini", team: "ai", name: "제미나이", alias: [], plate: "gemini-2.5-flash", color: "#5a68c9", role: "보조", duties: ["보조"] },
   { key: "codex", team: "ai", name: "코덱스", alias: [], plate: "codex", color: "#5b6472", role: "개발", duties: ["개발", "QA"] },
-  { key: "yeoreumi", team: "muse", name: "여름이", alias: ["yeoreum"], plate: "muse", color: "#c98a12", role: "인스타", duties: ["인스타그램 포스팅", "릴스"] },
-  { key: "yeolharu", team: "muse", name: "열하루", alias: ["haru"], plate: "muse", color: "#3a9e4a", role: "쓰레드 수시", duties: ["쓰레드 수시 포스팅", "AI · 신제품 정보"] },
   { key: "keyring", team: "keyring", name: "팀장", alias: ["keyring", "키링"], plate: "keyring", color: "#c0392b", role: "총괄", duties: ["키링팀 총괄", "검수 · 승인"] },
   { key: "gublog", team: "keyring", name: "구글", alias: ["구글블로그", "google", "gblog"], plate: "keyring", color: "#7cb342", role: "구글", duties: ["구글 블로그 글 작성", "매일 3편"] },
   { key: "tistory", team: "keyring", name: "카카오", alias: ["티스토리", "tstory", "tist"], plate: "keyring", color: "#00897b", role: "카카오", duties: ["카카오 티스토리 글 작성", "매일 3편"] }
@@ -1206,11 +1195,10 @@ const M = Object.fromEntries(TEAM.map((t) => [t.key, t]));
 /* 방은 RTDB messages의 room 필드로 나뉜다. room이 없는 옛 메시지는 'main'(전체)로 본다.
    답장(inReplyTo)은 원문이 속한 방을 따라가서, 브리지가 room을 안 붙여도 방에서 주고받은 답장이 그 방에 보인다. */
 const ROOMS = [
-  { key: "main", name: "전체", icon: "💬", sub: "12명 모두", members: KEYS.slice() },
+  { key: "main", name: "전체", icon: "💬", sub: "11명 모두", members: KEYS.slice() },
   { key: "leaders", name: "팀장방", icon: "👑", sub: "열매달 · 클로드 · 팀장", members: ["yeolmaedal", "claude", "keyring"] },
   { key: "ai", name: "AI팀", icon: "🤖", sub: "클로드 · 제미나이 · 코덱스", members: ["claude", "gemini", "codex"] },
-  { key: "pickle", name: "피클팀", icon: "🥒", sub: "열매달 · 겨울이 · 맥모닝 · 서준탭", members: ["yeolmaedal", "gyeouri", "macmorning", "seojuntab"] },
-  { key: "muse", name: "뮤즈팀", icon: "🎵", sub: "여름이 · 열하루", members: ["yeoreumi", "yeolharu"] },
+  { key: "pickle", name: "피클팀", icon: "🥒", sub: "열매달 · 겨울이 · 맥모닝 · 서준탭 · 여름이", members: ["yeolmaedal", "gyeouri", "macmorning", "seojuntab", "yeoreumi"] },
   { key: "keyring", name: "키링팀", icon: "🔑", sub: "팀장 · 구글 · 카카오", members: ["keyring", "gublog", "tistory"] }
 ];
 const ROOM_MAP = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
@@ -1238,7 +1226,9 @@ const NAME_TO_KEY = {
   "codex": "codex", "gpt-4o": "codex", "gpt-4o-mini": "codex",
   /* 2026-12-15 "응 지워" — 가을이 좌석은 없앴다. 옛 메시지 발신자 표기만 이름으로 남긴다(좌석 없음). */
   "가을이": "gaeuli", "가을": "gaeuli", "gaeuli": "gaeuli", "gaeul": "gaeuli",
+  /* 2026-12-15 "응 뮤지 다 지우고" — 열하루 좌석·뮤즈 방은 없앴다. 옛 메시지 발신자 표기만 이름으로 남긴다. */
   "여름이": "yeoreumi", "여름": "yeoreumi", "yeoreumi": "yeoreumi", "yeoreum": "yeoreumi",
+  "aipaedeu1": "yeoreumi", "aipaedeu": "yeoreumi", "아이패드": "yeoreumi", "아이패드1": "yeoreumi",
   "열하루": "yeolharu", "yeolharu": "yeolharu", "haru": "yeolharu",
   "팀장": "keyring", "keyring": "keyring", "키링": "keyring",
   /* 2026-12-13 이름 변경 — 옛 이름으로 남은 과거 메시지도 같은 자리로 묶는다 */
@@ -1563,9 +1553,9 @@ let feedFailKey = false;     // 마지막 전체 렌더 때의 '실패만 보기
 let feedRoomKey = null;      // 마지막 전체 렌더 때의 채팅방(방을 바꾸면 다시 그린다)
 const liveEl = $("#live"), liveTxt = $("#liveTxt"), live2 = $("#live2");
 const officePanel = $("#officePanel"), collapseBtn = $("#collapse"), toastEl = $("#toast");
-const sumPickle = $("#sumPickle"), sumAi = $("#sumAi"), sumMuse = $("#sumMuse"), sumKeyring = $("#sumKeyring");
+const sumPickle = $("#sumPickle"), sumAi = $("#sumAi"), sumKeyring = $("#sumKeyring");
 const filtEl = $("#filt"), filtName = $("#filtName"), filtClear = $("#filtClear");
-const usageEls = { pickle: $("#usagePickle"), ai: $("#usageAi"), muse: $("#usageMuse"), keyring: $("#usageKeyring"), free: $("#usageFree") };
+const usageEls = { pickle: $("#usagePickle"), ai: $("#usageAi"), keyring: $("#usageKeyring"), free: $("#usageFree") };
 const formEl = $("#form"), inputEl = $("#input"), sendBtn = $("#send"), chipsEl = $("#chips");
 const liveBarEl = $("#liveBar"), liveBarTxt = $("#liveBarTxt"), liveBarTime = $("#liveBarTime");
 const failChipEl = $("#failChip"), failChipNum = $("#failChipNum");
@@ -1845,8 +1835,7 @@ const DAILY_TEMPLATES = {
   tistory: [{ id: "tistory", title: "카카오 티스토리 일일 발행" }],
   keyring: [{ id: "keyring_lead", title: "키링팀 진행 총괄·점검" }],
   seojuntab: [{ id: "youtube_upload", title: "유튜브 스튜디오 업로드·예약·자막·CTR 점검" }],
-  yeoreumi: [{ id: "instagram", title: "인스타그램 포스팅·릴스" }],
-  yeolharu: [{ id: "threads", title: "스레드 업로드·관리" }],
+  yeoreumi: [{ id: "instagram", title: "인스타그램 포스팅·릴스" }, { id: "threads", title: "스레드 포스팅·관리" }],
   gyeouri: [{ id: "shorts", title: "틱톡·유튜브 쇼츠 제작·업로드" }],
   yeolmaedal: [{ id: "longform", title: "유튜브 롱폼·전체 운영 총괄" }],
   macmorning: [{ id: "macmini", title: "아침 전수 스캔·세무/ERP·합동비서실 관리" }],
@@ -2431,7 +2420,7 @@ function selectRoom(key) {
   if (panelOpen && window.matchMedia("(max-width:900px)").matches) closeMember();
 }
 /* 하단 멘션 칩: 방 안에서는 그 방 멤버 칩만 보여 준다(@전체·다른 팀 칩은 숨김).
-   전체(main) 방은 12명 전원의 방이므로 지금처럼 @전체 + 12명 칩을 모두 둔다. */
+   전체(main) 방은 11명 전원의 방이므로 지금처럼 @전체 + 11명 칩을 모두 둔다. */
 function applyRoomChips() {
   const inRoom = new Set(roomMembers(currentRoom));
   const isolated = currentRoom !== "main";
@@ -2624,7 +2613,7 @@ function statusOf(t, val) {
 function renderStatus(val) {
   val = val || {};
   lastStatusVal = val;
-  const counts = { pickle: { on: 0, n: 0 }, ai: { on: 0, n: 0 }, muse: { on: 0, n: 0 }, keyring: { on: 0, n: 0 } };
+  const counts = { pickle: { on: 0, n: 0 }, ai: { on: 0, n: 0 }, keyring: { on: 0, n: 0 } };
   TEAM.forEach((t) => {
     const g = statusOf(t, val);
     const st = g.node || {};
@@ -2655,9 +2644,8 @@ function renderStatus(val) {
   });
   sumPickle.textContent = counts.pickle.on + "/" + counts.pickle.n + " 온라인";
   sumAi.textContent = counts.ai.on + "/" + counts.ai.n + " 온라인";
-  sumMuse.textContent = counts.muse.on + "/" + counts.muse.n + " 온라인";
   sumKeyring.textContent = counts.keyring.on + "/" + counts.keyring.n + " 온라인";
-  sumPickle.title = sumAi.title = sumMuse.title = sumKeyring.title = "온라인 = 응답 검증 완료 · 작업 중 · 대기 중(연결 정상). 한도 소진·차단·확인 전은 빠집니다.";
+  sumPickle.title = sumAi.title = sumKeyring.title = "온라인 = 응답 검증 완료 · 작업 중 · 대기 중(연결 정상). 한도 소진·차단·확인 전은 빠집니다.";
   if (lastUsageVal) renderUsage(lastUsageVal);
   if (mcardKey) syncMemberState();
   renderLiveBar();
@@ -4370,9 +4358,6 @@ function externalLimitUsage(u, meta, kind, teamLabel) {
 function keyringUsage(u, meta) {
   return externalLimitUsage(u, meta, "keyring", "키링");
 }
-function museUsage(u, meta) {
-  return externalLimitUsage(u, meta, "muse", "뮤즈");
-}
 
 function mergeNode(a, b) {
   const out = Object.assign({}, b && typeof b === "object" ? b : {}, a && typeof a === "object" ? a : {});
@@ -4441,7 +4426,7 @@ function fillUsage() {
   const freeTier = val.free_tier && typeof val.free_tier === "object" ? val.free_tier : {};
   const rows = [];
 
-  ["pickle", "ai", "muse", "keyring"].forEach((team) => {
+  ["pickle", "ai", "keyring"].forEach((team) => {
     const box = usageEls[team];
     if (!box) return;
     box.textContent = "";
@@ -4465,7 +4450,6 @@ function fillUsage() {
         spec = weeklyUsage(u, meta);
         spec.chips.push({ label: "🤝", value: "코덱스+GPT", cls: "tk", title: "코덱스(codex)·GPT(gpt) 두 세션이 같은 한도 — 사용량은 합산하지 않아요" });
       } else if (t.key === "gemini") spec = sessionWeeklyUsage(u, meta, true);
-      else if (t.team === "muse") spec = museUsage(u, meta);
       else if (t.team === "keyring") spec = keyringUsage(u, meta);
       else spec = pickleUsage(u, meta);
       box.append(buildUsageCard(spec));

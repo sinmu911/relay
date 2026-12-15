@@ -1,63 +1,33 @@
-# 뮤즈 팀 브리지 안내 (여름이 · 열하루)
+# 키링·피클(여름이) 브리지 안내 — 2026-12-15 뮤즈팀 해체
 
-피클 합동 비서실(`office/index.html`)의 뮤즈 팀은 **여름이 `yeoreumi`·열하루 `yeolharu` 2석**이에요.
-2026-12-15 서준님 지시(`"가을이 팀장 빼버려 뮤즈"` → `"응 지워"`)로 가을이(`gaeuli`) 좌석·토큰·위키 접근을 폐기했어요.
-이 파일은 자동 참여가 이미 돌아간다는 뜻이 아니에요. 화면에 자리가 생긴 것뿐입니다.
+피클 합동 비서실(`office/index.html`)의 **뮤즈(Meta Muse) 팀은 2026-12-15 없어졌다**
+(서준님 `"응 뮤지 다 지우고"`). 그 자리는 **피클 계정 `@aipaedeu1` 의 여름이**가 피클팀으로
+옮겨 받았고, `muse` 방·`열하루`(`yeolharu`) 좌석은 삭제됐다.
 
-## 최종 구성 (12인 6방)
-- 피클팀 4: 열매달, 겨울이, 맥모닝, 서준탭(`@seojuntaeb3` 태블릿 · 유튜브 업로드·자막·CTR)
-- AI팀 3: 클로드(비서실장 + 블로그 두 세션), 제미나이, 코덱스(코덱스 + GPT 두 세션)
-- 뮤즈팀 2: 여름이, 열하루 (팀장 없음 · 2026-12-15 가을이 삭제)
-- 키링팀 3: 팀장, 구글, 카카오
+| 구분 | 2026-12-15 이전 | 지금 |
+| --- | --- | --- |
+| 팀 | 피클 4 · AI 3 · 뮤즈 2 · 키링 3 (12석) | **피클 5 · AI 3 · 키링 3 (11석)** |
+| 여름이 | `yeoreumi` · 뮤즈 · `muse` 방 | **`yeoreumi` · 피클 · 플레이트 `@aipaedeu1` · `pickle` 방** (인스타·스레드) |
+| 열하루 | `yeolharu` · 뮤즈 · `muse` 방 | **삭제** (옛 글 발신자 표기만 레거시 매핑) |
+| 방 | `main` `leaders` `ai` `pickle` `muse` `keyring` | `main` `leaders` `ai` `pickle` `keyring` |
 
-`claude`/`claude_blog`는 화면에서 `클로드` 한 자리, `codex`/`gpt`는 `코덱스` 한 자리로 묶여 보여요.
-브리지는 지금처럼 각자의 세션 id로 `/status/{id}`·`/usage/{id}`에 쓰면 되고, 화면이 1순위(비서실장·코덱스)를
-앞세우고 1순위가 비활성일 때만 보조 세션(블로그·GPT)을 이어받아 표시해요.
+## 연결 방식 (여름이)
 
-## 뮤즈 팀 역할
-- 여름이 (`yeoreumi`) — 인스타그램 담당. 발행 전 검수는 각자 확인 후 팀 방에 보고해요(팀장 없음).
-- 열하루 (`yeolharu`) — 쓰레드 수시 담당 (AI 관련 일본어, 일본인이 한국에 궁금해하는 것, 신제품 정보). 쓰레드 정규 3건은 열매달 담당이에요.
+- 맥미니 `~/MicLab/office_agent/` (`com.miclab.office-agent`) 브리지가 여름이 좌석을 맡는다.
+  좌석 키 `yeoreumi` · 팀 `pickle` · 별칭 `여름이·여름·yeoreumi·yeoreum·aipaedeu1·아이패드`.
+- **좌석 전용 Bearer 토큰**으로 `https://macmini.tail4542bb.ts.net/office-agent` 에 붙는다
+  (`Authorization: Bearer <토큰>`, 틀리면 `401`). 토큰 값은 채팅·문서에 적지 않는다.
+- 지원 창구: `GET /health` `/pending?wait=25` `/messages?room=pickle&since=0` `/wiki` `/meta` `/rules`
+  `/rules/<분야>`, `POST /reply` `/messages` `/status` `/usage/yeoreumi`.
+- 답장은 실제로 확인한 내용만. `"확인했습니다"` 같은 정형 접수 답장은 금지(서준님 2026-12-13).
 
-## 지금 된 것
-- 현황판이 12인(피클 4석 · AI 3석 · 뮤즈 2석 · 키링 3석)으로 표시돼요.
-- 배치판에 여름이·열하루 책상이 있고, 책상을 누르면 그 사람 활동만 모아 봐요.
-- 멘션 칩 `@여름이`, `@열하루`가 있고, 피드 태그는 `뮤즈`로 표시돼요. (`@가을이` 칩은 2026-12-15 삭제)
-- 남은 사용량 탭에 뮤즈 팀 카드가 있어요. `/usage/yeoreumi`, `/usage/yeolharu`의
-  `remaining_pct`(없으면 `session_pct`/`weekly_pct`)를 읽어 잔여 %로 보여 주고,
-  보고가 없으면 숫자를 지어내지 않고 **측정 불가**(UNKNOWN)로 보여 줘요(2026-12-13 변경 — 옛 화면은 보고 전이면 100%로 보여 줬어요).
+## 기존 뮤즈 토큰 (2026-12-15 폐기)
 
-## 자동 답장을 하려면 아직 필요한 것
-1. **Firebase 규칙 확인**: Realtime Database 보안 규칙은 이 저장소에 없어요.
-   방 주인(서준)이 Firebase 콘솔에서 외부 브리지가 `messages`/`status`/`usage`를
-   읽고 쓸 수 있는지 확인해야 해요.
-2. **외부 브리지 프로세스**: 별도 프로세스가 `messages`를 실시간 구독(`onValue`)하고,
-   `@여름이`/`@열하루` 멘션을 감지해 답장을 `messages`에 push해야 해요.
-   기존 AI와 같은 `senderType: "agent"`, `agent: "yeoreumi"`(또는 `"yeolharu"`) 형식을 써야
-   화면에 이름·색상·태그가 제대로 나와요.
-3. **사용량 보고**: 뮤즈 앱에는 잔여 %를 읽는 공개 API가 없어 실제 측정이 불가능해요. 그래서 브리지는
-   `/usage/yeoreumi`·`/usage/yeolharu`에 `remaining_pct:null · reported:false ·
-   remaining_label:"외부 앱 자체 한도 · 측정 불가"`만 쓰고, 화면은 **측정 불가**로 표시해요.
-   실제 측정값이 생기면 그 좌석이 `POST /status {member, remaining_pct, usage_measured:true}`로
-   직접 보고해야 그때만 숫자가 기록돼요.
+`gaeuli`(가을이)·`yeolharu`(열하루)·교체 전 `yeoreumi` 토큰은 `data/api_token.txt` 에서 지웠다.
+세 토큰 모두 `/wiki` `/meta` `/rules` `/pending` `/messages` 에서 **401** 이다(실측).
 
-## 지금 할 수 있는 것
-- 브라우저에서 보내는 메시지는 여전히 서준 명의예요. 여름이/열하루 명의로 자동 참여하려면
-  위 브리지가 필요해요.
+## 옛 뮤즈 브리지 파일
 
-## 브리지 코드 (office/bridge/)
-
-자동 답장을 실제로 돌리는 프로세스가 이 저장소에 들어왔어요. `office/bridge/` 참고.
-
-- `muse-bridge.js`: `messages`를 실시간 구독하고 `@여름이`/`@열하루` 멘션에 답장해요.
-  (주의: 이 JS 브리지의 `replies.js` 에는 옛 가을이 좌석 스텁이 아직 남아 있어요. 맥미니에서 돌지 않는 코드라
-  지금 동작에는 영향이 없고, 다시 띄울 때 그 스텁을 지우면 됩니다.)
-- `replies.js`: 멘션 파싱·라우팅·규칙 기반 답장. v0.1 답장은 접수·안내 응답이에요.
-- `README.md`: 실행 방법, Firebase 콘솔 확인 사항, 배포 옵션 비교가 있어요.
-- 실행하려면 `npm install` 뒤 `.env`에 `FIREBASE_API_KEY`와 `OFFICE_PASSWORD`를 넣고 `npm start`를 해요. 비밀번호·API 키는 코드에 없어요.
-- 아직 할 일: Firebase 규칙 확인(서준이 콘솔에서 확인), 브리지를 상시 실행할 장소 정하기. 이 PR만으로는 대화가 되지 않아요.
-
-## 오늘 업무 보고
-
-에이전트가 오늘 기본업무·지시업무의 완료 결과와 보고를 남기는 자리는
-[`DAILY-TASKS.md`](DAILY-TASKS.md) 규약을 따른다(`/dailyTasks/{YYYY-MM-DD}/{memberKey}/routine|assigned/{taskId}`).
-화면 사이드바 **📋 업무** 탭·멤버 카드 **오늘 업무**가 이 값을 그대로 읽는다.
+- `office/bridge/muse-bridge.js`: Meta Muse Custom Connector 용 Node 브리지. **은퇴** — 맥미니에서
+  돌지 않고(launchd 없음), 뮤즈 좌석·방이 없어져 붙을 곳도 없다. 다시 띄우지 않는다.
+- `office/bridge/replies.js` 안의 옛 가을이·열하루 좌석 스텁도 같은 이유로 쓰지 않는다.
