@@ -1030,6 +1030,21 @@ wrong_screen_kind() { # 틀린 화면이면 이름 출력, 아니면 빈 값
 
 close_popups() {
   local pass=0 acted line
+  # 글자 덤프가 죽어 있는 동안(UI_OK=0)에는 아래 덤프 기반 루프가 8초 타임아웃을 수십 번 돌아
+  # 한 사이클이 5~10분씩 멈춘다(12-16 06:52 캔디 이벤트 화면에서 실제로 멈춤).
+  # 이때는 back 두 번으로만 빠르게 빠져나온다(팝업·이벤트는 back 으로 닫힌다).
+  if [ "${UI_OK:-0}" != "1" ]; then
+    local _s _k _i
+    _i=0
+    while [ "$_i" -lt 2 ]; do
+      _s=$(analyze_screen || true)
+      _k=$(printf '%s\n' "$_s" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+      case "$_k" in REWARD_MAIN) return 0 ;; esac
+      _i=$((_i + 1))
+      back; sleep 1.2
+    done
+    return 0
+  fi
   while [ "$pass" -lt 2 ]; do
     acted=0
     ui_refresh || return 0
@@ -2950,9 +2965,11 @@ ad_pill() { # ad_pill "<scan>"
 }
 
 ad_candidates() { # ad_candidates "<scan>" [max]
-  local scan="$1" max="${2:-3}" pill out="" b n _cy
+  local scan="$1" max="${2:-3}" pill out="" b n _cy _im
   # 12-16 실측: 광고 카드는 화면 아래(80~90%)에 걸릴 때가 많다. 옛 상한 82% 는 그 버튼을 후보에서 지웠다.
   local hi=$((H * 93 / 100))
+  # 큰 그림 카드(잭팟·캔디병·원판 등 이벤트)는 광고가 아니다. 누르면 웹뷰 이벤트가 열려 닫는 데 수분이 걸린다.
+  _im=$(printf '%s\n' "$scan" | sed -n 's/.*IMGC=\([^ ]*\).*/\1/p')
   # 지난 사이클에서 '진짜 광고'로 확정된 y 를 1순위로 (있으면)
   _cy=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
   case "$_cy" in ''|*[!0-9]*) _cy="" ;; esac
@@ -2972,6 +2989,11 @@ ad_candidates() { # ad_candidates "<scan>" [max]
     n=$(printf '%s\n' $out | grep -c . || true)
     [ "${n:-0}" -ge "$max" ] && break
     case " $out " in *" $b "*) continue ;; esac
+    # 그림 카드(IMGC) 안의 버튼은 제외
+    case "$_im" in
+      ''|none) : ;;
+      *) if printf '%s' "$_im" | tr ',' '\n' | awk -v y="$b" -F: '{ if (y+0 >= $1+0 && y+0 <= $2+0) f=1 } END { exit f?0:1 }'; then continue; fi ;;
+    esac
     out="$out $b"
   done
   printf '%s\n' $out | head -n "$max"
@@ -4049,7 +4071,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216c"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216d"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4639,6 +4661,12 @@ d	e')
   case " $c_list " in
     *" 2650 "*) echo "✔ 광고 후보에 85% 위치 버튼(2650) 포함" ;;
     *) echo "✘ 85% 위치 버튼 누락 — 옛 82% 상한 ($c_list)"; fail=1 ;;
+  esac
+  # 그림 카드(잭팟·캔디병 이벤트) 안 버튼은 후보에서 빼야 웹뷰 이벤트를 열지 않는다
+  c_list=$(ad_candidates 'KIND=REWARD_MAIN W=1440 H=3120 BANNER=-1 SLOTS=1400:O,2650:O BTNS=1400,2650 GRAYS=none CARDS=1200:2500,2500:2900 GBOX=none IMGC=1200:2500 HASH=x' 5 | tr '\n' ' ')
+  case " $c_list " in
+    *" 1400 "*) echo "✘ 그림 카드 안 버튼(1400)이 후보에 남음 ($c_list)"; fail=1 ;;
+    *) echo "✔ 그림 카드(IMGC) 안 버튼 제외" ;;
   esac
 
   # 4) 화면 크기 파싱
