@@ -1233,9 +1233,20 @@ tap_rewards_tab() {
     line=$(ui_match "$k" sub 84 100 | head -1)
     [ -n "$line" ] && { tap_line "$line" && { dbg "pt_tab_sub=$k"; return 0; }; }
   done
-  # 좌표 폴백 (1440x3120 실측 30%,92%)
-  tap $((W * 30 / 100)) $((H * 92 / 100))
+  # 좌표 폴백 (1440x3120 실측 28.5%,95% = 하단 '포인트' 탭).
+  # 12-16 실측: 옛 폴백 (30%,92%)은 탭 바 위 캡션·리포스트 바를 눌러 피드 설명·댓글창으로 샜다.
+  tap $((W * 285 / 1000)) $((H * 95 / 100))
   dbg "pt_tab=coord"
+  local _ft=0
+  while [ "$_ft" -lt 2 ] && [ "$(fg_pkg)" != "$PKG" ]; do
+    _ft=$((_ft + 1))
+    log WARN "포인트 탭 후 앱 밖으로 나감 → 틱톡 복귀"
+    fb_send "PT_TAB_RELAUNCH try=$_ft"
+    ensure_tiktok || true
+    sleep 1.5
+    tap $((W * 285 / 1000)) $((H * 95 / 100))
+    sleep 1.2
+  done
   return 0
 }
 
