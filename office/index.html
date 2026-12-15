@@ -6,7 +6,7 @@
 <title>비서실</title>
 <meta name="theme-color" content="#f4efe7">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 서준탭 · 여름이 · 클로드 · 제미나이 · 코덱스 · 팀장 · 구글 · 카카오가 함께 일하는 서준님의 11인 합동 비서실 현황판">
+<meta name="description" content="열매달 · 겨울이 · 맥모닝 · 봄이 · 여름이 · 클로드 · 제미나이 · 코덱스 · 팀장 · 구글 · 카카오가 함께 일하는 서준님의 11인 합동 비서실 현황판">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8a4e3'/%3E%3Ccircle cx='24' cy='30' r='4.2' fill='%233b3552'/%3E%3Ccircle cx='40' cy='30' r='4.2' fill='%233b3552'/%3E%3Cpath d='M26 42q6 6 12 0' stroke='%233b3552' stroke-width='3.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -645,7 +645,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .chip[data-name="클로드"]{background:var(--coral-l);border-color:var(--coral-b);color:#b9623f}
 .chip[data-name="제미나이"]{background:var(--indigo-l);border-color:var(--indigo-b);color:#5a68c9}
 .chip[data-name="코덱스"]{background:var(--slate-l);border-color:var(--slate-b);color:#5b6472}
-.chip[data-name="서준탭"]{background:#e8eefb;border-color:#b9cdec;color:#2f5699}
+.chip[data-name="봄이"]{background:#e8eefb;border-color:#b9cdec;color:#2f5699}
 .chip[data-name="여름이"]{background:#fdf6dd;border-color:#f0dfa0;color:#8a6d00}
 .chip[data-name="열하루"]{background:#e8f6e9;border-color:#c2e5c5;color:#247a30}
 .chip[data-name="팀장"]{background:#fdeceb;border-color:#f3c6c0;color:#9c2b2b}
@@ -1062,7 +1062,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <button class="chip" type="button" data-name="열매달">@열매달</button>
           <button class="chip" type="button" data-name="겨울이">@겨울이</button>
           <button class="chip" type="button" data-name="맥모닝">@맥모닝</button>
-          <button class="chip" type="button" data-name="서준탭">@서준탭</button>
+          <button class="chip" type="button" data-name="봄이">@봄이</button>
           <button class="chip" type="button" data-name="클로드">@클로드</button>
           <button class="chip" type="button" data-name="제미나이">@제미나이</button>
           <button class="chip" type="button" data-name="코덱스">@코덱스</button>
@@ -1176,8 +1176,10 @@ const TEAM = [
   { key: "gyeouri", team: "pickle", name: "겨울이", alias: ["gyeoul"], plate: "@leeseojun83", color: "#2f86a6", role: "틱톡", duties: ["틱톡", "쇼츠"] },
   { key: "macmorning", team: "pickle", name: "맥모닝", alias: ["mcmorning", "맥미니", "맥미니피클", "macmini"], plate: "@leeseojun55", color: "#b06f2e", role: "ERP", duties: ["맥미니", "ERP", "인프라"] },
   /* 2026-12-15 서준님: 태블릿 계정 @seojuntaeb3 을 비서실에 초대 — 유튜브 4인 체제(업로드·자막·CTR).
-     팀 내 호칭은 '봄이'지만 키링 구글의 옛 이름(bomi)과 겹쳐 라우팅은 @서준탭·@seojuntaeb3 을 쓴다. */
-  { key: "seojuntab", team: "pickle", name: "서준탭", alias: ["seojuntaeb3", "seojuntaeb", "태블릿", "tablet", "유튜브봄이", "탭봄이"], plate: "@seojuntaeb3", color: "#3f6fae", role: "유튜브", duties: ["유튜브 스튜디오 업로드·예약", "자막·SEO·댓글", "CTR·이탈률 분석", "쇼츠 제작 보조"] },
+     2026-12-15 서준님 "서준탭이 아니고 봄이야": 표시명을 '봄이'로 바꾸고 @봄이 를 이 좌석으로 돌렸다.
+     키링 구글의 옛 이름(bomi)이 '봄이'를 쓰던 자리라, 옛 표기(서준탭·@seojuntaeb3)는 별칭으로 남겨
+     과거 메시지·멘션이 같은 좌석으로 계속 묶이게 한다. */
+  { key: "seojuntab", team: "pickle", name: "봄이", alias: ["서준탭", "서준탭3", "seojuntab", "seojuntaeb3", "seojuntaeb", "태블릿", "tablet", "유튜브봄이", "탭봄이", "봄이탭", "봄"], plate: "@seojuntaeb3", color: "#3f6fae", role: "유튜브", duties: ["유튜브 스튜디오 업로드·예약", "자막·SEO·댓글", "CTR·이탈률 분석", "쇼츠 제작 보조"] },
   /* 2026-12-15 서준님 "이름 여름이 바로 비서실 채팅 연결하고 위키 연결해줘" → "응 뮤지 다 지우고":
      뮤즈팀을 없애고 여름이를 피클 계정 @aipaedeu1 의 자리(피클팀)로 옮겼다. 인스타·스레드 전담. */
   { key: "yeoreumi", team: "pickle", name: "여름이", alias: ["여름", "yeoreum", "aipaedeu1", "aipaedeu", "아이패드", "아이패드1"], plate: "@aipaedeu1", color: "#c98a12", role: "인스타·스레드", duties: ["인스타그램 포스팅·릴스", "스레드 포스팅·관리"] },
@@ -1198,7 +1200,7 @@ const ROOMS = [
   { key: "main", name: "전체", icon: "💬", sub: "11명 모두", members: KEYS.slice() },
   { key: "leaders", name: "팀장방", icon: "👑", sub: "열매달 · 클로드 · 팀장", members: ["yeolmaedal", "claude", "keyring"] },
   { key: "ai", name: "AI팀", icon: "🤖", sub: "클로드 · 제미나이 · 코덱스", members: ["claude", "gemini", "codex"] },
-  { key: "pickle", name: "피클팀", icon: "🥒", sub: "열매달 · 겨울이 · 맥모닝 · 서준탭 · 여름이", members: ["yeolmaedal", "gyeouri", "macmorning", "seojuntab", "yeoreumi"] },
+  { key: "pickle", name: "피클팀", icon: "🥒", sub: "열매달 · 겨울이 · 맥모닝 · 봄이 · 여름이", members: ["yeolmaedal", "gyeouri", "macmorning", "seojuntab", "yeoreumi"] },
   { key: "keyring", name: "키링팀", icon: "🔑", sub: "팀장 · 구글 · 카카오", members: ["keyring", "gublog", "tistory"] }
 ];
 const ROOM_MAP = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
@@ -1233,8 +1235,13 @@ const NAME_TO_KEY = {
   "팀장": "keyring", "keyring": "keyring", "키링": "keyring",
   /* 2026-12-13 이름 변경 — 옛 이름으로 남은 과거 메시지도 같은 자리로 묶는다 */
   "슈봉이": "keyring", "슈봉": "keyring", "shubongi": "keyring",
-  "구글": "gublog", "구글블로그": "gublog", "gublog": "gublog", "google": "gublog",
-  "봄이": "gublog", "봄": "gublog", "bomi": "gublog",
+  "구글": "gublog", "구글블로그": "gublog", "gublog": "gublog", "google": "gublog", "gblog": "gublog",
+  /* 2026-12-15 "서준탭이 아니고 봄이야" — '봄이'는 이제 피클 태블릿 좌석(seojuntab)의 이름이다.
+     키링 구글은 화면 키 gublog 와 옛 내부 키 bomi 로만 남긴다(옛 메시지 발신자 표기 호환). */
+  "bomi": "gublog", "bom": "gublog",
+  "봄이": "seojuntab", "봄": "seojuntab", "서준탭": "seojuntab", "서준탭3": "seojuntab",
+  "seojuntab": "seojuntab", "seojuntaeb3": "seojuntab", "seojuntaeb": "seojuntab",
+  "태블릿": "seojuntab", "tablet": "seojuntab",
   "카카오": "tistory", "티스토리": "tistory", "tstory": "tistory", "tistory": "tistory",
   "치즈": "tistory", "chijeu": "tistory", "cheese": "tistory",
   "yeolmaedal": "yeolmaedal", "gyeouri": "gyeouri", "gyeoul": "gyeouri",
@@ -1329,7 +1336,7 @@ const ART = {
       <path d="M55 76q5 5 10 0" stroke="#4a3524" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     </g>
   </svg>`,
-  /* 2026-12-15 태블릿 좌석 서준탭 — 태블릿(넓은 화면 + 펜) 모양 */
+  /* 2026-12-15 태블릿 좌석 봄이(옛 서준탭) — 태블릿(넓은 화면 + 펜) 모양 */
   seojuntab: `<svg class="char" viewBox="0 0 120 120" aria-hidden="true">
     <ellipse cx="60" cy="111" rx="28" ry="4" fill="#2f5699" opacity=".10"/>
     <g class="bob">
