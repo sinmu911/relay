@@ -798,10 +798,15 @@ close_shade() { # 0=닫힘(이미 닫힘 포함), 1=여전히 열려 있음
 # 잠금 여부: 키가드 플래그 · 포커스가 키가드 · 시스템UI 키가드
 is_locked() {
   local out
+  # 12-16 07:01 실측: 이 기기(SM-S937N)는 mFocusedApp 이 틱톡이라 fg_pkg() 가 "틱톡이 앞"으로 통과했고,
+  # 키가드 플래그도 안 잡혀 잠금 대기 없이 6분마다 NOT_ON_REWARDS → 틱톡 재시작만 반복했다.
+  # 잠금해제 암호 입력창(Bouncer)이 포커스를 잡고 있으면 잠긴 상태로 본다.
+  out=$(focus_win)
+  case "$out" in *Bouncer*|*Keyguard*) return 0 ;; esac
   out=$(ash "dumpsys window 2>/dev/null | grep -E 'mShowingLockscreen|mDreamingLockscreen|KeyguardShowing|keyguardShowing|mKeyguardShowing|isStatusBarKeyguard'" 2>/dev/null)
   case "$out" in *"=true"*|*"isStatusBarKeyguard=true"*) return 0 ;; esac
   out=$(ash "dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp'" 2>/dev/null)
-  case "$out" in *eyguard*) return 0 ;; esac
+  case "$out" in *eyguard*|*Bouncer*) return 0 ;; esac
   return 1
 }
 
@@ -1229,9 +1234,17 @@ ensure_screen() { # 화면 켜짐·잠금 해제 보장. 실패 시 1
     fi
   fi
   case "${st}:${fg}" in
-    Awake:com.ss.android.ugc.tiktok.lite) return 0 ;;
+    Awake:com.ss.android.ugc.tiktok.lite)
+      # 틱톡이 뒤에 있어도 포커스가 잠금해제 창(Bouncer)이면 잠긴 상태다
+      case "$(focus_win)" in
+        *Bouncer*|*Keyguard*) : ;;
+        *) return 0 ;;
+      esac
+      ;;
+    *)
+      [ "$fg" = "com.android.systemui" ] || [ -z "$fg" ] || [ "$st" != "Awake" ] || return 0
+      ;;
   esac
-  [ "$fg" = "com.android.systemui" ] || [ -z "$fg" ] || [ "$st" != "Awake" ] || return 0
   if is_locked; then
     ash "wm dismiss-keyguard" >/dev/null 2>&1
     sleep 1
@@ -4078,7 +4091,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216e"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216f"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
