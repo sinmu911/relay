@@ -82,6 +82,7 @@
 
   /* ── 계기판 */
   .counters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  @media (min-width:680px){.counters{grid-template-columns:repeat(4,minmax(0,1fr))}}
   .ctr{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r);padding:12px 13px 13px;min-width:0}
   .ctr b{display:block;font-family:var(--disp);font-size:34px;line-height:.95;letter-spacing:-.01em;font-weight:600}
   .ctr b small{font-size:15px;font-weight:500;letter-spacing:0;margin-left:2px;color:var(--ink-3)}
@@ -110,8 +111,9 @@
     background:var(--panel);border:1px solid var(--rule);border-radius:999px;padding:6px 12px;
   }
   .filters button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
-  .cuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-  @media (min-width:520px){.cuts{grid-template-columns:repeat(5,minmax(0,1fr))}}
+  .cuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  @media (min-width:460px){.cuts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  @media (min-width:620px){.cuts{grid-template-columns:repeat(5,minmax(0,1fr))}}
   @media (min-width:820px){.cuts{grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}}
   .cut{
     position:relative;min-width:0;background:var(--panel);border:1px solid var(--rule);border-radius:8px;
@@ -123,8 +125,8 @@
     transition:border-color .15s;
   }
   .cut:active{border-color:var(--frost)}
-  .cut .img{height:112px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
-  .cut img{max-width:100%;max-height:112px;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.14))}
+  .cut .img{height:118px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+  .cut img{max-width:100%;max-height:118px;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.14))}
   .cut .gl{height:1px;background:var(--rule);margin:5px 0 0;position:relative}
   .cut .gl::before{content:"";position:absolute;left:0;top:-2px;width:1px;height:5px;background:var(--rule)}
   .cut .gl::after{content:"";position:absolute;right:0;top:-2px;width:1px;height:5px;background:var(--rule)}
@@ -139,6 +141,7 @@
   .gate div{display:grid;grid-template-columns:18px 1fr;gap:9px;font-size:13px;color:var(--ink-2)}
   .gate em{font-family:var(--mono);font-style:normal;font-size:10.5px;color:var(--frost);padding-top:2px}
   .tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:12.5px}
+  .tbl.narrow{max-width:760px}
   .tbl th,.tbl td{text-align:left;padding:7px 8px;border-top:1px solid var(--rule-2);vertical-align:top}
   .tbl thead th{
     border-top:0;border-bottom:1px solid var(--rule);font-family:var(--mono);
@@ -155,7 +158,7 @@
   .panel h3{font-size:14.5px;font-weight:700;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
   .panel h3 span{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);font-weight:400;white-space:nowrap}
   .panel ul{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:7px}
-  .panel li{font-size:12.5px;color:var(--ink-2);display:grid;grid-template-columns:14px 1fr;gap:8px}
+  .panel li{font-size:12.5px;color:var(--ink-2);display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px}
   .panel li b{color:var(--ink);font-weight:600}
   .panel li s{font-family:var(--mono);text-decoration:none;font-size:10.5px;color:var(--frost);display:block;margin-top:1px}
 
@@ -168,8 +171,8 @@
     display:flex;justify-content:space-between;align-items:center;gap:10px;text-decoration:none;
     border:1px solid var(--rule);border-radius:var(--r);padding:12px 13px;background:var(--panel);color:var(--ink);
   }
-  .links a span{font-size:13.5px;font-weight:600}
-  .links a code{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);word-break:break-all}
+  .links a span{display:flex;flex-direction:column;gap:3px;font-size:13.5px;font-weight:600}
+  .links a code{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);word-break:break-all;font-weight:400}
   .links a i{font-style:normal;color:var(--frost);font-size:15px}
 
   footer{border-top:1px solid var(--rule);padding-top:14px;font-size:11.5px;color:var(--ink-3);line-height:1.7}
@@ -209,7 +212,7 @@
     <div>
       <p class="eyebrow">검수 · 수집 현황판</p>
       <h1>겨울이 담당 현황</h1>
-      <p class="meta">2026-12-16 04:06 KST 기준 · 포즈 12 + 10컷 · 검수 기록은 각 실행 JSON의 mtime</p>
+      <p class="meta">2026-12-16 04:09 KST 기준 · 포즈 12 + 10컷 · 검수 기록은 각 실행 JSON의 mtime</p>
     </div>
     <div class="seal" role="img" aria-label="포즈 22컷 전수 통과">
       <span class="k">PASS</span><span class="v">22 / 22</span>
@@ -233,7 +236,7 @@
   </section>
 
   <section id="duty">
-    <h2>담당 6 <span class="n">/ 12-16</span></h2>
+    <h2>담당 <span class="n">6</span></h2>
     <p class="lede">맡은 일마다 지금 어디까지 왔는지, 근거 파일과 함께 둡니다.</p>
     <div class="duty">
       <div class="row">
@@ -278,7 +281,7 @@
       <button type="button" data-f="new" aria-pressed="false">신규 10</button>
     </div>
     <div class="cuts" id="cuts"></div>
-    <p class="note">신규 10컷 착장은 W-C(실내·차량) 4컷 · W-A 2컷 · W-B 2컷 · 기본 3컷. W-C 실내 베이스 <code>base_wc_white.png</code>도 함께 받았습니다. 규격은 <code>work/shorts-standard/CARTOON_B_WINTER_SCENE.md</code>와 Drive <code>STYLE_B_INTERACTIVE_POSES.md</code>.</p>
+    <p class="note">정본 12컷은 pose_01~13 중 07이 결번입니다. 신규 10컷 착장은 W-C(실내·차량) 4컷 · W-A 2컷 · W-B 2컷 · 기본 3컷. W-C 실내 베이스 <code>base_wc_white.png</code>도 함께 받았습니다. 규격은 <code>work/shorts-standard/CARTOON_B_WINTER_SCENE.md</code>와 Drive <code>STYLE_B_INTERACTIVE_POSES.md</code>.</p>
   </section>
 
   <section id="qc">
@@ -293,15 +296,15 @@
       </div>
     </div>
     <div class="deliver">
-      <table class="tbl">
+      <table class="tbl narrow">
         <thead><tr><th>시각</th><th>대상</th><th>수량</th><th>결과</th></tr></thead>
         <tbody>
           <tr><td class="v">12-15 04:29</td><td>B 포즈 정본 12컷</td><td class="v">12컷</td><td class="res">PASS</td></tr>
-          <tr><td class="v">12-15 08:44</td><td>롱폼 6편 덕유산 실사</td><td class="v">9장</td><td class="res">PASS</td></tr>
           <tr><td class="v">12-15 08:05</td><td>화암사 실사</td><td class="v">5장</td><td class="res">PASS</td></tr>
-          <tr><td class="v">12-15 10:29</td><td>롱폼 6편 카툰 합성</td><td class="v">16컷</td><td class="res">PASS</td></tr>
+          <tr><td class="v">12-15 08:44</td><td>롱폼 6편 덕유산 실사</td><td class="v">9장</td><td class="res">PASS</td></tr>
           <tr><td class="v">12-15 10:28</td><td>롱폼 6편 정보 카드</td><td class="v">13컷</td><td class="res">PASS</td></tr>
           <tr><td class="v">12-15 10:28</td><td>롱폼 6편 썸네일</td><td class="v">3컷</td><td class="res warn">PASS · 경고 1</td></tr>
+          <tr><td class="v">12-15 10:29</td><td>롱폼 6편 카툰 합성</td><td class="v">16컷</td><td class="res">PASS</td></tr>
           <tr><td class="v">12-16 04:03</td><td>B 포즈 신규 10컷</td><td class="v">10컷</td><td class="res">PASS</td></tr>
         </tbody>
       </table>
@@ -362,7 +365,7 @@
   </section>
 
   <footer>
-    <p>2026-12-16 04:06 KST 기준 · 포즈 12 + 10컷 · 검수 기록은 각 실행 JSON의 mtime</p>
+    <p>같은 파일을 미니앱과 비서실 게시판 페이지로 함께 씁니다. 내용이 바뀌면 두 곳을 같이 다시 빌드합니다.</p>
     <p>근거: <code>work/qc_suite/winter_qc.py</code> · <code>work/shorts-standard/CARTOON_B_WINTER_SCENE.md</code> · <code>work/longform6_assets_20261215/README_FOR_ASSEMBLY.md</code> · <code>work/longform5_r2/out/QA_LONGFORM5_ASSETS.md</code> · <code>work/longform4_qa/REPORT.md</code> · <code>work/shorts45_20261213/REPORT.md</code> · <code>scheduled-actions/🇯🇵-일본-스레드-쇼츠-트렌드-키워드-조사/notes.md</code> · <code>scheduled-actions/📢-공개-공고-모니터링/notes.md</code></p>
   </footer>
 </main>
