@@ -3483,7 +3483,14 @@ reward_blind_flow() {
       else
         log WARN "광고 후보 y=$cy → 광고 아님(${_act##*/}) — 되돌아가 다음 후보"
       fi
-      back; sleep 1.2; back; sleep 1.5
+      # 되돌리기: 한 번 back 으로 리워드로 돌아오면 더 누르지 않는다(두 번 누르면 리워드 페이지를 나간다)
+      back; sleep 1.2
+      local _bk
+      _bk=$(analyze_screen || true)
+      case "$(printf '%s\n' "$_bk" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')" in
+        REWARD_MAIN|REWARD_SCROLL) continue ;;
+      esac
+      back; sleep 1.5
       continue
     done
     if [ "$started" -ne 1 ]; then
@@ -4071,7 +4078,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216d"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216e"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
