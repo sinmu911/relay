@@ -176,6 +176,17 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .seat[data-state="working"] .dot{animation:pulse 1.8s infinite}
 .seat:not([aria-pressed="true"]):is([data-state="offline"],[data-state="standby"],[data-state="unknown"]){opacity:.5}
 .seat:not([aria-pressed="true"]):is([data-state="offline"],[data-state="standby"],[data-state="unknown"]):hover{opacity:.86}
+/* 2026-12-15 서준님 "대화 못하니깐 비활 해놓든가 이게 자동으로 되야지":
+   한도 소진(잔여 0%)·오프라인·차단 좌석은 흐리게 내리고 이름 옆에 배지로 대화 불가를 알린다. */
+.seat .qbadge{order:4;align-self:center;max-width:100%;font-size:9px;font-weight:800;line-height:1.6;
+  border-radius:999px;padding:0 6px;background:#fdecea;border:1px solid #efc4bd;color:#a8392f;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat .qbadge[hidden]{display:none}
+.seat[data-state="offline"] .qbadge,.seat[data-state="blocked"] .qbadge{background:#f1eee9;border-color:#ded7cb;color:#7a6a5e}
+.seat:not([aria-pressed="true"])[data-quota="out"],
+.seat:not([aria-pressed="true"])[data-state="limit"]{opacity:.5}
+.seat:not([aria-pressed="true"])[data-quota="out"]:hover,
+.seat:not([aria-pressed="true"])[data-state="limit"]:hover{opacity:.86}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .seat .state{order:5;width:100%;font-size:9.5px;line-height:1.3;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 이름 밑 업무 배지 — 12명 모두 같은 자리·같은 모양으로 둔다(팀장만 있던 '팀장' 표시를 직책 배지로 올리고,
@@ -264,6 +275,11 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 }
 .chips .chip.inroom{box-shadow:inset 0 0 0 1.5px currentColor}
 .chips .chip.dim{opacity:.45}
+/* 한도 소진·오프라인 좌석의 멘션 칩 — 누를 수 없는 회색 칩으로 바꿔 대화 불가를 한눈에 */
+.chips .chip.quota{opacity:.45;filter:grayscale(.75);cursor:not-allowed;text-decoration:line-through}
+.chips .chip.quota:hover{filter:grayscale(.75)}
+.chips .chip.quota::after{content:attr(data-quota-label);margin-left:3px;font-size:8.5px;font-weight:800;
+  border:1px solid currentColor;border-radius:999px;padding:0 3px;text-decoration:none}
 
 .side-head{display:flex;align-items:center;gap:7px;position:sticky;top:-17px;z-index:3;background:var(--card);
   padding:2px 0 9px;border-bottom:1px solid var(--line2)}
@@ -687,6 +703,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .usum .pill.info b{color:#4a3b7e}
 .usum .pill.list{background:#fbf6ee;border-color:var(--line);color:#7a6a52;font-weight:600}
 .usum .pill.mute{background:#f6f3ee;border-color:#ece6dc;color:var(--muted)}
+.usum .pill.out{background:#f7e6e2;border-color:#e9b3ab;color:#8f2a22;font-weight:800}
 .ugroup{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);
   border-radius:18px;padding:4px 12px 12px;box-shadow:var(--sh)}
 .ugroup-head{display:flex;align-items:center;gap:8px;padding:10px 4px;width:100%;background:none;border:0;
@@ -1651,6 +1668,7 @@ function seatHTML(t) {
     <span class="av">${ART[t.key]}</span>
     <span class="meta"><i class="dot"></i><b>${t.name}</b><span class="dprog" data-role="dprog" hidden></span></span>
     ${badge}
+    <span class="qbadge" data-role="qbadge" hidden>한도 소진</span>
     <span class="state">확인 중</span>
     <span class="bubble" data-role="bubble" hidden></span>
     <span class="task">${t.role}</span>
@@ -2617,6 +2635,63 @@ function statusOf(t, val) {
   return { node, state: stateFromNode(node), ts: nodeTs(node, "updatedAt"), from: t.key, label: "" };
 }
 
+/* ---------- 한도 소진 자동 비활성 (2026-12-15 서준님 지시) ----------
+   지시: "그러면 대화 못하니까 비활 해놓든가 이게 자동으로 되야지"
+   기준: ① /status 의 state 가 offline·blocked·limit 이거나 ② /usage 의 잔여 %(주간·5시간·남음)가 0이면
+   그 좌석과 멘션 칩을 "대화 불가"로 내리고, 값이 돌아오면 저절로 다시 살린다.
+   한 자리에 두 세션이 쓰는 좌석(클로드=비서실장+블로그, 코덱스=코덱스+GPT)은 둘 다 본다. */
+const QUOTA_SEAT_KEYS = {
+  claude: ["claude", "claude_blog"],
+  codex: ["codex", "gpt"],
+  gpt: ["codex", "gpt"],
+  gemini: ["gemini"]
+};
+function usageQuotaOut(t) {
+  const keys = QUOTA_SEAT_KEYS[t.key];
+  if (!keys || !lastUsageVal) return false;
+  for (const k of keys) {
+    const u = lastUsageVal[k];
+    if (!u || typeof u !== "object") continue;
+    for (const f of ["weekly_pct", "session_pct", "remaining_pct"]) {
+      const n = numOf(u[f]);
+      if (n !== null && n !== undefined && n <= 0) return true;
+    }
+  }
+  return false;
+}
+/* 좌석이 지금 대화 불가인가 — 보여 줄 상태와 배지 문구를 함께 돌려준다 */
+function seatQuota(t, g, state) {
+  if (usageQuotaOut(t)) return { out: true, label: "한도 소진", state: "limit" };
+  if (state === "limit") return { out: true, label: "한도 소진", state: "limit" };
+  if (state === "offline") return { out: true, label: "오프라인", state: "offline" };
+  if (state === "blocked") return { out: true, label: "차단", state: "blocked" };
+  return { out: false, label: "", state: state };
+}
+/* 멘션 칩(@제미나이 등)도 같은 기준으로 회색·비활성으로 바꾼다 */
+function applyQuotaChips() {
+  if (!chipsEl) return;
+  chipsEl.querySelectorAll(".chip").forEach((c) => {
+    const k = NAME_TO_KEY[c.dataset.name];
+    const t = k && M[k];
+    if (!t) return;
+    const g = statusOf(t, lastStatusVal || {});
+    const q = seatQuota(t, g, g.state);
+    const out = q.out && g.state !== "working";
+    c.classList.toggle("quota", out);
+    if (out) {
+      c.disabled = true;
+      c.setAttribute("aria-disabled", "true");
+      c.dataset.quotaLabel = q.label === "한도 소진" ? "한도" : q.label;
+      c.title = "@" + t.name + " — " + q.label + " · 지금은 대화할 수 없어요";
+    } else {
+      c.disabled = false;
+      c.removeAttribute("aria-disabled");
+      delete c.dataset.quotaLabel;
+      if (c.title && /지금은 대화할 수 없어요/.test(c.title)) c.removeAttribute("title");
+    }
+  });
+}
+
 function renderStatus(val) {
   val = val || {};
   lastStatusVal = val;
@@ -2632,28 +2707,43 @@ function renderStatus(val) {
        좌석 표기가 흔들리지 않게 한다(상태·작업·모델·말풍선만 노드 값을 쓴다). */
     const nm = t.name;
     const sess = g.from && g.from !== t.key ? g.label + " 세션" : "";
-    seat.dataset.state = state;
+    /* 한도 소진·오프라인·차단이면 좌석을 비활성(흐림 + 배지)으로 내린다. 작업 중이면 작업 중을 우선한다. */
+    const quota = seatQuota(t, g, state);
+    const shown = quota.out && state !== "working" ? quota.state : state;
+    const qb = seat.querySelector('[data-role="qbadge"]');
+    seat.dataset.state = shown;
+    if (quota.label && state !== "working") {
+      seat.dataset.quota = "out";
+      seat.setAttribute("aria-disabled", "true");
+      if (qb) { qb.textContent = quota.label; qb.hidden = false; }
+    } else {
+      delete seat.dataset.quota;
+      seat.removeAttribute("aria-disabled");
+      if (qb) { qb.hidden = true; qb.textContent = ""; }
+    }
     if (sess) seat.dataset.session = g.from; else delete seat.dataset.session;
     seat.querySelector(".meta b").textContent = nm;
-    seat.querySelector(".state").textContent = STATE_TXT[state] + (ts ? " · " + rel(ts) : "") + (sess ? " · " + sess : "");
+    seat.querySelector(".state").textContent = STATE_TXT[shown] + (ts ? " · " + rel(ts) : "") + (sess ? " · " + sess : "");
     /* 카드에는 짧은 업무 키워드만 둔다(긴 상태 문구·담당 멘트는 멤버 카드에서). */
     seat.querySelector(".task").textContent = t.role;
     seat.querySelector(".plate").textContent = (st.model || st.handle || t.plate) + (sess ? " · " + g.label : "");
     const b = seat.querySelector('[data-role="bubble"]');
     const txt = (st.bubble || "").toString().trim();
     if (txt) { b.textContent = txt; b.hidden = false; } else { b.textContent = ""; b.hidden = true; }
-    const label = `${nm} · ${STATE_TXT[state]}${sess ? " · " + sess : ""} · ${t.role}`;
-    seat.setAttribute("aria-label", label + " · 맡은 업무 보기");
-    seat.dataset.tip = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음");
+    const label = `${nm} · ${STATE_TXT[shown]}${sess ? " · " + sess : ""} · ${t.role}`;
+    seat.setAttribute("aria-label", label + (quota.label && state !== "working" ? " · " + quota.label + " · 대화 불가" : " · 맡은 업무 보기"));
+    seat.dataset.tip = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음") +
+      (quota.label && state !== "working" ? " · " + quota.label + "(대화 불가)" : "");
     seat.title = seat.dataset.tip + dailySeatTip(t.key);
     counts[t.team].n++;
-    if (STATE_CONNECTED[state]) counts[t.team].on++;
+    if (STATE_CONNECTED[shown]) counts[t.team].on++;
   });
   sumPickle.textContent = counts.pickle.on + "/" + counts.pickle.n + " 온라인";
   sumAi.textContent = counts.ai.on + "/" + counts.ai.n + " 온라인";
   sumKeyring.textContent = counts.keyring.on + "/" + counts.keyring.n + " 온라인";
   sumPickle.title = sumAi.title = sumKeyring.title = "온라인 = 응답 검증 완료 · 작업 중 · 대기 중(연결 정상). 한도 소진·차단·확인 전은 빠집니다.";
-  if (lastUsageVal) renderUsage(lastUsageVal);
+  if (lastUsageVal) fillUsage();
+  applyQuotaChips();
   if (mcardKey) syncMemberState();
   renderLiveBar();
 }
@@ -4423,6 +4513,12 @@ function renderUsageSummary(rows) {
     pill("ok", "✅ 소진 임박 없음", "", "20% 아래로 떨어진 자리가 없어요");
   }
   pill("info", "🛠 작업 중 ", String(working) + "석", "지금 응답 상태가 작업 중인 자리(/status 기준)");
+  /* 잔여 0% 석 — 자리와 멘션 칩이 자동 비활성된다(2026-12-15). 주간·5시간 어느 쪽이든 0이면 해당. */
+  const outRows = rows.filter((r) => (r.pcts && r.pcts.length ? r.pcts : [r.pct]).some((p) => p === 0));
+  if (outRows.length) {
+    pill("out", "⛔ 한도 소진 ", String(outRows.length) + "석",
+      "잔여 0% — 지금은 대화할 수 없는 자리: " + outRows.map((r) => r.name).join(" · "));
+  }
   if (unknown.length) pill("mute", "🚫 측정 불가 ", String(unknown.length) + "석", "외부 앱 자체 한도만 있어 잔여량을 측정할 수 없는 자리: " + unknown.map((r) => r.name).join(" · "));
   if (blank.length) pill("mute", "미보고 ", String(blank.length) + "석", "아직 /usage 보고가 없는 자리: " + blank.map((r) => r.name).join(" · "));
 }
@@ -4461,7 +4557,8 @@ function fillUsage() {
       else spec = pickleUsage(u, meta);
       box.append(buildUsageCard(spec));
       const hero = (spec.metrics || [])[0] || {};
-      rows.push({ key: t.key, name: spec.name, pct: hero.pct === undefined ? null : hero.pct, unknown: !!spec.unknown });
+      rows.push({ key: t.key, name: spec.name, pct: hero.pct === undefined ? null : hero.pct, unknown: !!spec.unknown,
+                  pcts: (spec.metrics || []).map((m) => m.pct).filter((v) => v !== null && v !== undefined) });
     });
   });
 
@@ -4507,6 +4604,9 @@ function fillUsage() {
 function renderUsage(val) {
   lastUsageVal = val;
   fillUsage();
+  /* 사용량 값이 바뀌면 좌석·멘션 칩의 한도 비활성 표시도 같이 맞춘다(온라인/오프라인 복구 포함). */
+  if (lastStatusVal) renderStatus(lastStatusVal);
+  else applyQuotaChips();
 }
 
 /* ---------- tabs ---------- */
