@@ -231,6 +231,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .mcard-act button:hover{background:var(--sunk)}
 .mcard-act button.primary{background:var(--dark);border-color:var(--dark);color:#fff}
 .mcard-act button.primary:hover{filter:brightness(1.08)}
+.mcard-act button:disabled{opacity:.45;cursor:not-allowed}
+.mcard-act button.primary:disabled:hover{filter:none}
 .mcard-live.is-empty{color:var(--muted);background:var(--sunk)}
 
 /* ---------- 채팅방 선택 칩 · 왼쪽 사이드바 ---------- */
@@ -795,7 +797,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .zone-head{padding-bottom:0}
 }
 @media (max-width:900px){
-  .topbar{padding:9px 12px;padding-top:calc(9px + env(safe-area-inset-top))}
+  .topbar{padding:4px 12px;padding-top:calc(4px + env(safe-area-inset-top))}
+  /* 로그아웃도 손가락 44px — 탑바 총 높이는 그대로(53px 안팎) 둔다 */
+  #logout{min-height:44px;padding:9px 14px;display:inline-flex;align-items:center}
   .brand small{display:none}
   .tabs{padding:9px 10px 0}
   .tab{padding:8px 13px;font-size:12px;min-height:40px;display:inline-flex;align-items:center}
@@ -849,14 +853,15 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .mcard[data-stab="dec"] .side-pane:not([data-pane="dec"]),
   .mcard[data-stab="member"] .side-pane:not([data-pane="member"]){display:none}
 
-  /* 6개 방은 2열 카드로 — 방과 결정 배지가 한 화면에 들어온다 */
+  /* 방 목록은 2열 카드로 — 방과 결정 배지가 한 화면에 들어온다 */
   .roomlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
   .roomitem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ic nm tail" "sub sub sub";
     gap:1px 7px;align-items:center;padding:7px 9px;border-radius:12px}
   .roomitem .ri{grid-area:ic;width:24px;height:24px;border-radius:8px;font-size:12px}
   .roomitem .rn{display:contents}
   .roomitem .rn b{grid-area:nm;font-size:12px;letter-spacing:-.02em}
-  .roomitem .rn small{grid-area:sub;font-size:9.5px;line-height:1.4}
+  /* 방 멤버 목록(피클팀 5명)은 자르지 않고 필요하면 두 줄로 접는다 */
+  .roomitem .rn small{grid-area:sub;font-size:9.5px;line-height:1.4;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all}
   .roomitem .rtail{grid-area:tail;gap:3px}
   .roomitem .rc{font-size:9px;padding:0 5px;line-height:1.7}
   .roomitem .rdec{font-size:9px;padding:0 5px;line-height:1.7}
@@ -897,6 +902,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .room-chip{max-width:112px;min-height:40px;padding:4px 10px;font-size:11.5px}
   .dec-chip{max-width:116px;min-height:40px;padding:4px 9px;font-size:11.5px}
   .fail-chip{max-width:98px;min-height:40px;padding:4px 9px;font-size:11.5px}
+  /* 필터 칩과 그 안의 ×도 누를 수 있는 높이(40px)를 준다 — 폭은 3px만 는다 */
+  .filt{min-height:40px;padding:2px 0 2px 8px;gap:3px}
+  .filt button{min-width:28px;min-height:36px;padding:0;display:inline-grid;place-items:center;font-size:15px}
   .livebar{padding:5px 12px;font-size:11px}
   .mention-pop{left:8px;right:8px;width:auto;max-height:min(34vh,240px)}
   .f-list{padding:12px 12px 10px;gap:11px}
@@ -906,6 +914,15 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   #send{width:44px;height:44px}
   #attachBtn{width:44px;height:44px}
   .f-reply{min-height:32px;padding:0 8px;display:inline-flex;align-items:center;font-size:11px}
+  /* 답장 취소 ×·시트 닫기 ×·방 멤버 칩·멤버 카드 버튼·멘션 후보도 손가락 높이로 */
+  .reply-bar button{min-width:40px;min-height:40px;padding:0;display:inline-grid;place-items:center;font-size:18px}
+  .side-x{width:44px;height:44px;font-size:18px}
+  .mempick{min-height:44px;padding:4px 12px 4px 4px}
+  .mcard-act button{min-height:44px}
+  .mp-opt{min-height:44px}
+  /* 사용량 그룹 머리: 긴 안내문은 잘라 내지 않고 두 줄까지 보여 준다 */
+  .ugroup-head{min-height:44px}
+  .ugroup-head .ugsub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35;min-width:0;flex:1 1 auto}
   .people-head .mini{min-height:36px;padding:4px 13px}
   .mn{padding:1px 6px;border-radius:7px}
   .f-who b{font-size:12.5px}
@@ -927,6 +944,23 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .feed-head{gap:4px}
   .feed-head .grow{display:none}
   .feed-head .cnt{margin-left:auto}
+}
+/* 440px 이하: 필터 칩이 끼어도 방·결정·실패·필터·건수·상태 점이 첫 줄에 남는다.
+   flex-wrap 으로는 'AI · 제미나이'처럼 긴 필터 이름에서 상태 점이 혼자 다음 줄로 떨어졌으므로(375px),
+   첫 줄을 그리드로 고정하고 필터 칸만 남은 폭(1fr)으로 줄어들며 이름을 … 로 줄인다. */
+@media (max-width:440px){
+  .feed-head{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;
+    column-gap:4px;row-gap:4px;align-items:center;padding:8px 8px}
+  .feed-head .grow{display:none}
+  #roomChip{grid-column:1;grid-row:1}
+  #decChip{grid-column:2;grid-row:1}
+  #failChip{grid-column:3;grid-row:1}
+  #filt{grid-column:4;grid-row:1;min-width:0;max-width:100%;justify-self:start}
+  #feedCnt{grid-column:5;grid-row:1}
+  #live2{grid-column:6;grid-row:1}
+  .unread-bar{grid-column:1 / -1;grid-row:2}
+  .room-chip{padding:4px 8px}
+  .filt-team{display:none!important}
 }
 /* 400px 이하: '안 본 글' 글자를 빼고 칩과 ✓(모두 읽음)에 자리를 준다 — 방 이름과 건수가 곧 설명이다 */
 @media (max-width:400px){
@@ -1047,7 +1081,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <button class="room-chip" id="roomChip" type="button" aria-haspopup="dialog" aria-expanded="false" title="채팅방 바꾸기"><span class="ri" id="roomChipIcon" aria-hidden="true">💬</span><span id="roomChipTxt">전체</span><span class="cv" aria-hidden="true">▾</span></button>
           <button class="room-chip dec-chip" id="decChip" type="button" aria-haspopup="dialog" aria-expanded="false" data-n="0" title="결정할 것 보기" aria-label="결정할 것 보기"><span aria-hidden="true">☑️</span><span>결정</span><span class="dnum" id="decChipNum">0</span></button>
           <button class="room-chip fail-chip" id="failChip" type="button" aria-pressed="false" data-n="0" title="이 방에서 실패로 끝난 응답만 보기" aria-label="실패한 응답만 보기"><span aria-hidden="true">⚠️</span><span>실패</span><span class="dnum" id="failChipNum">0</span></button>
-          <span class="filt" id="filt" hidden><span id="filtName"></span><button type="button" id="filtClear" aria-label="필터 해제">×</button></span>
+          <span class="filt" id="filt" hidden><span class="filt-team" id="filtTeam" hidden></span><span id="filtName"></span><button type="button" id="filtClear" aria-label="필터 해제">×</button></span>
           <!-- 안 본 글 — 방·결정·실패 칩 바로 뒤. 방마다 몇 건 안 봤는지, 누르면 그 방으로. 없으면 자리를 비운다 -->
           <div class="unread-bar" id="unreadBar" data-n="0" role="group" aria-label="방별 안 본 글">
             <span class="ub-label">안 본 글</span>
@@ -1140,6 +1174,12 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
     if (!b) return;
     b.innerHTML = '<div class="b-wrap" style="text-align:center"><p style="font-size:13.5px;color:#544e5d">화면을 불러오지 못했어요.<br>잠시 뒤 다시 열어 주세요.</p><button type="button" onclick="location.reload()" style="margin-top:10px;border:1px solid #e8e0d3;background:#fff;border-radius:10px;padding:8px 14px;font-size:13px;cursor:pointer">새로고침</button></div>';
   }, 9000);
+</script>
+
+<script>
+  /* 오피스 화면도 루트 서비스워커(/relay/sw.js, 캐시 저장 없음·no-store)의 제어를 받게 해
+     GitHub Pages 의 10분 HTML 캐시에 묶이지 않고, 올린 화면을 다음에 열 때 바로 받는다. */
+  if (navigator.serviceWorker) navigator.serviceWorker.register("../sw.js").catch(function () {});
 </script>
 
 <script type="module">
@@ -1486,7 +1526,7 @@ let feedRoomKey = null;      // 마지막 전체 렌더 때의 채팅방(방을 
 const liveEl = $("#live"), liveTxt = $("#liveTxt"), live2 = $("#live2");
 const officePanel = $("#officePanel"), collapseBtn = $("#collapse"), toastEl = $("#toast");
 const sumPickle = $("#sumPickle"), sumAi = $("#sumAi");
-const filtEl = $("#filt"), filtName = $("#filtName"), filtClear = $("#filtClear");
+const filtEl = $("#filt"), filtName = $("#filtName"), filtTeam = $("#filtTeam"), filtClear = $("#filtClear");
 const usageEls = { pickle: $("#usagePickle"), ai: $("#usageAi"), free: $("#usageFree") };
 const formEl = $("#form"), inputEl = $("#input"), sendBtn = $("#send"), chipsEl = $("#chips");
 const liveBarEl = $("#liveBar"), liveBarTxt = $("#liveBarTxt"), liveBarTime = $("#liveBarTime");
@@ -2156,7 +2196,13 @@ function memberCardHTML(key) {
   const t = M[key];
   const g = statusOf(t, lastStatusVal || {});
   const st = g.node || {};
-  const state = g.state;
+  /* 좌석과 같은 기준(seatQuota)으로 보여 줄 상태를 정한다 — 한도 소진 좌석을 열었는데
+     카드가 '오프라인'·'온라인'으로 따로 놀지 않게 한다. 작업 중(working)이면 덮지 않는다. */
+  const quota = seatQuota(t, g, g.state);
+  const unavail = !!(quota.label && g.state !== "working");
+  const state = unavail ? quota.state : g.state;
+  const stateTxt = unavail ? (quota.label || STATE_TXT[state]) : STATE_TXT[state];
+  const mentionTitle = unavail ? ("@" + t.name + " — " + (quota.label || "대화 불가") + " · 지금은 대화할 수 없어요") : "";
   const sess = g.from && g.from !== t.key ? " · " + esc(g.label) + " 세션" : "";
   const live = (st.task || "").toString().trim();
   const duties = (t.duties && t.duties.length ? t.duties : [t.role])
@@ -2169,7 +2215,7 @@ function memberCardHTML(key) {
         <span class="team">${teamTitle(t.team)}${sess}</span>
       </div>
     </div>
-    <p class="mcard-state" data-state="${state}"><i class="dot" id="mcardDot" style="background:${stateDot(state)}"></i><span id="mcardStateTxt">${STATE_TXT[state]}${g.ts ? " · " + rel(g.ts) : ""}</span></p>
+    <p class="mcard-state" data-state="${state}"><i class="dot" id="mcardDot" style="background:${stateDot(state)}"></i><span id="mcardStateTxt">${esc(stateTxt)}${g.ts ? " · " + rel(g.ts) : ""}</span></p>
     <div class="mcard-sec dsec" data-daily-box="${key}">${dailySectionHTML(key)}</div>
     <div class="mcard-sec">
       <h3>맡은 업무</h3>
@@ -2180,7 +2226,7 @@ function memberCardHTML(key) {
       <p class="mcard-live${live ? "" : " is-empty"}" id="mcardLive">${live ? esc(live) : "지금 보고된 작업이 없어요."}</p>
     </div>
     <div class="mcard-act">
-      <button type="button" class="primary" id="mcardMention">@${esc(t.name)} 멘션</button>
+      <button type="button" class="primary" id="mcardMention"${unavail ? ' disabled aria-disabled="true" title="' + esc(mentionTitle) + '"' : ""}>@${esc(t.name)} 멘션</button>
       <button type="button" id="mcardFilter">${filterKey === key ? "대화 전체 보기" : "대화만 보기"}</button>
     </div>`;
 }
@@ -2247,10 +2293,26 @@ function syncMemberState() {
   if (!panelOpen || !mcardKey) return;
   const t = M[mcardKey];
   const g = statusOf(t, lastStatusVal || {});
+  const quota = seatQuota(t, g, g.state);
+  const unavail = !!(quota.label && g.state !== "working");
+  const state = unavail ? quota.state : g.state;
+  const stateTxt = unavail ? (quota.label || STATE_TXT[state]) : STATE_TXT[state];
   const txt = $("#mcardStateTxt"), dot = $("#mcardDot"), box = mcardInner.querySelector(".mcard-state");
-  if (txt) txt.textContent = STATE_TXT[g.state] + (g.ts ? " · " + rel(g.ts) : "");
-  if (dot) dot.style.background = stateDot(g.state);
-  if (box) box.dataset.state = g.state;
+  if (txt) txt.textContent = stateTxt + (g.ts ? " · " + rel(g.ts) : "");
+  if (dot) dot.style.background = stateDot(state);
+  if (box) box.dataset.state = state;
+  /* 상태가 바뀌면 멘션 버튼도 좌석·멘션 칩과 같은 기준으로 잠그거나 되살린다 */
+  const mb = $("#mcardMention");
+  if (mb) {
+    mb.disabled = unavail;
+    if (unavail) {
+      mb.setAttribute("aria-disabled", "true");
+      mb.title = "@" + t.name + " — " + (quota.label || "대화 불가") + " · 지금은 대화할 수 없어요";
+    } else {
+      mb.removeAttribute("aria-disabled");
+      mb.removeAttribute("title");
+    }
+  }
   const liveEl = $("#mcardLive");
   if (liveEl) {
     const live = ((g.node && g.node.task) || "").toString().trim();
@@ -3506,7 +3568,9 @@ function toggleFilter(key, silent) {
     s.setAttribute("aria-pressed", s.dataset.key === key ? "true" : "false");
   });
   if (key && M[key]) {
-    filtName.textContent = (M[key].team === "ai" ? "AI · " : "") + M[key].name;
+    /* "AI · " 팀 꼬리표는 넓은 화면에서만 보여 준다(좁은 폭에서는 이름 자리를 지키게) */
+    if (filtTeam) { filtTeam.textContent = M[key].team === "ai" ? "AI · " : ""; filtTeam.hidden = !filtTeam.textContent; }
+    filtName.textContent = M[key].name;
     filtEl.hidden = false;
   } else {
     filtEl.hidden = true;
