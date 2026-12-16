@@ -2844,15 +2844,26 @@ ensure_reward_main() {
 
 # 페이지 맨 위로 올린다 (위로 미는 손가락 동작 여러 번)
 rewards_scroll_top() {
-  local i=0
-  # x 를 카드 여백(4%W)으로 잡는다. 카드 가운데를 잡으면 카드 안 가로 스크롤(칩 줄)에 먹혀
-  # 페이지가 거의 안 움직인다(12-13 실측: 중앙 468px 드래그 → 120px 이동, 왼쪽 여백 드래그 → 600~700px).
-  while [ "$i" -lt 4 ]; do
+  local i=0 j=0 h0 h1
+  # 12-16 실측: 이 리워드 페이지는 왼쪽 여백(4%W) 스와이프를 **전혀** 먹지 않았다(화면이 그대로).
+  # 화면 가운데를 길고 늦게(1000ms) 밀어야 스크롤됐고, 그래서 옛 경로는 맨 위로 못 돌아가
+  # 계속 아래 위치에서 AD_NO_CARD 만 반복했다. 가운데 → (안 변하면) 여백 순으로 시도한다.
+  h0=$(analyze_screen 2>/dev/null | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+  while [ "$i" -lt 3 ]; do
     user_using_other_app && return 2
     i=$((i+1))
-    swipe $((W * 4 / 100)) $((H * 25 / 100)) $((W * 4 / 100)) $((H * 80 / 100)) 800 || return 2
-    sleep 0.7
+    swipe $((W * 50 / 100)) $((H * 72 / 100)) $((W * 50 / 100)) $((H * 30 / 100)) 1000 || return 2
+    sleep 0.8
   done
+  h1=$(analyze_screen 2>/dev/null | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+  if [ -n "$h0" ] && [ "$h0" = "$h1" ]; then
+    while [ "$j" -lt 3 ]; do
+      user_using_other_app && return 2
+      j=$((j+1))
+      swipe $((W * 4 / 100)) $((H * 25 / 100)) $((W * 4 / 100)) $((H * 80 / 100)) 800 || return 2
+      sleep 0.7
+    done
+  fi
 }
 
 # 리워드 페이지는 uiautomator 가 idle 을 안 줘서(ERROR: could not get idle state)
@@ -3137,13 +3148,20 @@ ad_candidates() { # ad_candidates "<scan>" [max]
     # 12-16 실측: 광고 카드는 '배너 위 카드' 규칙이 짚는 카드(영상 시청 등)의 바로 다음 카드다.
     # 배너 위 카드가 광고가 아니면 한 장 아래를 먼저 시도한다(가짜 적립 5/40 를 만든 위치).
     b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v p="$pill" '$1+0>p+5 { print; exit }')
-    [ -n "$b" ] && {
+    if [ -n "$b" ]; then
+      # 12-16 실측: 캔디병 카드처럼 그림(IMGC)이 큰 카드의 버튼을 누르면 이벤트가 열린다 — 후보에서 뺀다
+      case "$_im" in
+        ''|none) : ;;
+        *) if printf '%s' "$_im" | tr ',' '\n' | awk -v y="$b" -F: '{ if (y+0 >= $1+0 && y+0 <= $2+0) f=1 } END { exit f?0:1 }'; then b=""; fi ;;
+      esac
+    fi
+    if [ -n "$b" ]; then
       if bad_card_is "$b" || ! y_in_cards "$b" "$_cards"; then
         case " $deferred " in *" $b "*) : ;; *) deferred="${deferred:+$deferred }$b" ;; esac
       else
         case " $out " in *" $b "*) : ;; *) out="${out:+$out }$b" ;; esac
       fi
-    }
+    fi
   fi
   for b in $(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v lo="$((H * 15 / 100))" -v hi="$hi" '$1+0>=lo && $1+0<=hi { print $1 }'); do
     n=$(printf '%s\n' $out | grep -c . || true)
@@ -4301,7 +4319,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216i"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216j"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
