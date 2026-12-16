@@ -3169,7 +3169,10 @@ ad_candidates() { # ad_candidates "<scan>" [max]
       fi
     fi
   fi
-  for b in $(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v lo="$((H * 15 / 100))" -v hi="$hi" '$1+0>=lo && $1+0<=hi { print $1 }'); do
+  # 12-16 실측: 스크롤 위치에 따라 카드1의 버튼이 422px(13.5%)까지 올라온다. 예전 하한 15% 는 그
+  # 카드(광고카드일 수 있음)를 통째로 버렸다. 카드 범위(CARDS) 밖 버튼은 아래에서 후순위로 밀리므로
+  # 하한을 낮춰도 오탭 위험은 그대로다.
+  for b in $(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v lo="$((H * 8 / 100))" -v hi="$hi" '$1+0>=lo && $1+0<=hi { print $1 }'); do
     n=$(printf '%s\n' $out | grep -c . || true)
     [ "${n:-0}" -ge "$max" ] && break
     case " $out " in *" $b "*) continue ;; esac
@@ -4327,7 +4330,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216m"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216n"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
