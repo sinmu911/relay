@@ -3722,15 +3722,17 @@ reward_blind_flow() {
         local _spl=0
         case "$_act" in *SplashActivity*|*splash*) _spl=1 ;; esac
         if [ "$_spl" = "1" ] && y_in_cards "$cy" "$_cards_in"; then
-          local _pi=0 _ps _pax _pbar _pa2
+          local _pi=0 _ps _pax _pbar _pa2 _pa2_spl
           while [ "$_pi" -lt 2 ]; do
             _pi=$((_pi + 1))
             sleep 2
             _pa2=$(fg_act)
+            _pa2_spl=0
+            case "$_pa2" in *SplashActivity*|*splash*) _pa2_spl=1 ;; esac
             _ps=$(analyze_screen || true)
             _pax=$(printf '%s\n' "$_ps" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
             _pbar=$(printf '%s\n' "$_ps" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
-            if is_ad_activity "$_pa2" || [ -n "$_pax" ] || [ "$_pbar" = "1" ]; then
+            if is_ad_activity "$_pa2" || { [ "$_pa2_spl" = "0" ] && ! is_live_activity "$_pa2" && { [ -n "$_pax" ] || [ "$_pbar" = "1" ]; }; }; then
               AD_CONFIRMED=1
               printf '%s' "$cy" >"$STATE_DIR/ad_card_y" 2>/dev/null || true
               log INFO "스플래시 뒤 광고 확인 y=$cy act=${_pa2##*/} ADX=${_pax:-none} ADBAR=${_pbar:-0}"
@@ -4330,7 +4332,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216n"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216o"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
