@@ -3506,12 +3506,13 @@ reward_blind_flow() {
   #    슬롯 순서로 찍는 픽셀 후보 탭은 잭팟·상자·검색을 눌러 이벤트 화면을 여는 원인이라 기본 꺼둔다.
   if ui_refresh; then ad_sync_from_app || true; fi
   # 앱 카드는 0/40식으로 다시 시작되는데 우리 카운터만 40에 머무를 수 있다(12-13 실제 발생).
-  # 배너 위 광고 카드 버튼이 주황이면 앱이 아직 받을 게 있다는 뜻이므로 오늘 광고를 다시 연다.
-  if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
+  # 단, 블라인드(UI_OK!=1)에서 주황 버튼(라이브/이벤트)만으로 40/40을 리셋하면 완주 후에도 무한 헛스캔에 빠진다(12-17 실측).
+  # UI_OK=1로 앱의 실제 (N/40회)가 아직 미완료(AD_FULL_APP=0)임을 확인한 경우에만 재시작한다.
+  if [ "$AD_MODE" != "off" ] && [ "${UI_OK:-0}" = "1" ] && [ "${AD_FULL_APP:-1}" = "0" ] && [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
     local _ap
     _ap=$(ad_card_pill "$scan")
     if [ -n "$_ap" ]; then
-      log INFO "광고 카드 버튼이 살아 있음(y=$_ap) — 앱 카운터 재시작으로 보고 오늘 광고 다시 시작"
+      log INFO "앱 실제 카운터 미완료 확인(y=$_ap) — 오늘 광고 다시 시작"
       fb_send "AD_APP_RESET was=$ADS_TODAY/$DAILY_AD_MAX"
       ADS_TODAY=0; save_daily
     fi
@@ -4332,7 +4333,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216o"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1217a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
