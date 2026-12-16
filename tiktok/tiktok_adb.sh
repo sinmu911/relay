@@ -861,6 +861,14 @@ return_to_rewards() { # [최대 시도]
     case "$k" in
       REWARD_MAIN|REWARD_SCROLL) return 0 ;;
     esac
+    # 12-16 실측: 이벤트(캔디병) 화면은 스캔이 리워드 페이지처럼 보여(카드·슬롯이 뒤에 비침)
+    # back 한 번으로 안 닫힌다. 포인트 탭을 먼저 누르면 모달 안 버튼을 눌러 더 깊이 들어가므로
+    # back 을 한 번 더 먼저 누른 뒤에만 탭으로 돌아간다.
+    back; sleep 1.6
+    s=$(analyze_screen || true); k=$(scan_kind "$s")
+    case "$k" in
+      REWARD_MAIN|REWARD_SCROLL) return 0 ;;
+    esac
     [ "$(fg_pkg)" = "$PKG" ] || { ensure_tiktok >/dev/null 2>&1 || true; sleep 1.5; }
     tap_rewards_tab >/dev/null 2>&1 || true
     sleep 3
@@ -3392,11 +3400,23 @@ reward_blind_flow() {
           AD_NO_CARD_STREAK=$(( ${AD_NO_CARD_STREAK:-0} + 1 ))
           log WARN "광고 카드(배너 위 카드) 미검출 — 다음 사이클에 다시 훑는다 (streak=$AD_NO_CARD_STREAK)"
           fb_send "AD_NO_CARD streak=$AD_NO_CARD_STREAK $(printf '%s' "$scan" | cut -c1-175)"
-          if [ "$AD_NO_CARD_STREAK" -ge 3 ]; then
-            local _ncs=$AD_NO_CARD_STREAK
-            log WARN "AD_NO_CARD ${_ncs}연속 — 알림창 확인 후 리워드 화면 재정렬"
+          if [ "$AD_NO_CARD_STREAK" -ge 2 ]; then
+            local _ncs=$AD_NO_CARD_STREAK _bh _ah _bhs _as
+            _bh=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+            log WARN "AD_NO_CARD ${_ncs}연속 — 이벤트·모달 탈출(back) 후 리워드 화면 재정렬"
             fb_send "AD_NO_CARD_RECOVER n=$_ncs"
             close_shade >/dev/null 2>&1 || true
+            # 12-16 실측: 캔디병 이벤트는 뒤의 리워드 페이지가 비쳐 스캔이 리워드(REWARD_SCROLL)로
+            # 읽힌다. 이때 포인트 탭을 먼저 누르면 모달 안 버튼을 눌러 더 깊이 들어간다 — back 이 먼저다.
+            back; sleep 1.6
+            _as=$(analyze_screen || true)
+            _ah=$(printf '%s\n' "$_as" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+            _bhs=$(scan_kind "$_as")
+            if [ -n "$_ah" ] && [ "$_ah" != "$_bh" ]; then
+              log INFO "이벤트·모달 탈출 (KIND=$_bhs HASH $_bh → $_ah)"
+              fb_send "AD_NO_CARD_ESCAPE kind=$_bhs from=$_bh to=$_ah"
+              case "$_bhs" in REWARD_MAIN|REWARD_SCROLL) scan="$_as" ;; esac
+            fi
             ensure_reward_main >/dev/null 2>&1 || true
             find_ad_card_pill 6 >/dev/null 2>&1 || true
             if [ -n "${AD_PILL:-}" ]; then
@@ -4281,7 +4301,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216h"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216i"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
