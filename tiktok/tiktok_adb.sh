@@ -3592,6 +3592,18 @@ reward_blind_flow() {
         pixel_reward_sweep || true
         return 3
       fi
+      # 12-16 실측: 리워드 페이지에 '매일 광고 시청하기' 카드 자체가 없는 날이 있다(이벤트 카드만 잔득).
+      # 후보가 전부 이미 '광고 아님'으로 판명된 자리면 또 누르지 않고 쿨다운으로 넘긴다
+      # (라이브·이벤트 화면을 여는 낭비와 사용자 화면 방해를 줄인다).
+      local _cb _allbad=1
+      for _cb in $cand; do
+        bad_card_is "$_cb" || { _allbad=0; break; }
+      done
+      if [ "$_allbad" = "1" ]; then
+        log INFO "후보 $(printf '%s ' $cand)— 모두 이미 광고 아님으로 확인된 자리, 탭 없이 쿨다운"
+        fb_send "AD_ALL_BAD cand=$(printf '%s,' $cand)"
+        return 3
+      fi
       started=0
     fi
     # 이번 사이클에서 '광고 아님'으로 확인된 자리·미션 카드 범위를 들고 다니며 후보를 줄인다
@@ -4325,7 +4337,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216k"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216l"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
