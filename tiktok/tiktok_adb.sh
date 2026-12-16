@@ -778,6 +778,101 @@ live_return_to_rewards() {
   return 0
 }
 
+# ── '광고 아님'으로 판명된 버튼 자리 기억 (2026-12-16) ───────────────────────────
+# 리워드 페이지의 주황 버튼은 광고 카드만이 아니다. 라이브 카드(LivePlayActivity)와
+# 캔디병·이벤트 카드(SplashActivity 로 튐)도 똑같이 주황 버튼이다.
+# 한 번 '광고 아님'으로 판명된 자리를 기억하지 않으면 매 사이클 같은 자리를 먼저 눌러
+# (live_card_y=2150 → 매번 y=2638/2640/2642) 광고 카드까지 가지 못하고 AD_STALE_SCAN 으로 끝났다.
+near_y() { # $1=y $2=기준 y $3=허용오차 → 0=가까움
+  local a="$1" b="$2" t="${3:-$((H * 30 / 1000))}"
+  case "$a" in ''|*[!0-9]*) return 1 ;; esac
+  case "$b" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$a" -ge $((b - t)) ] && [ "$a" -le $((b + t)) ]
+}
+
+y_in_cards() { # $1=y $2="a:b,c:d" — 0=미션 카드 안 버튼(카드 밖은 배너·이벤트 CTA)
+  local y="$1" cards="$2"
+  case "$y" in ''|*[!0-9]*) return 1 ;; esac
+  case "$cards" in ''|none) return 1 ;; esac
+  printf '%s' "$cards" | tr ',' '\n' | awk -v y="$y" -F: '{ if (y+0 >= $1+0 && y+0 <= $2+0) f=1 } END { exit f?0:1 }'
+}
+
+# $1=y → 0=후순위(라이브·광고 아님으로 확인된 자리). ad_card_y 로 확정된 광고 자리는 제외한다.
+bad_card_is() {
+  local y="$1" cy ly x ts now tol
+  tol=$((H * 30 / 1000))
+  cy=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
+  near_y "$y" "$cy" "$tol" && return 1
+  ly=$(cat "$STATE_DIR/live_card_y" 2>/dev/null || true)
+  near_y "$y" "$ly" "$tol" && return 0
+  now=$(now_s)
+  while read -r x ts; do
+    case "$x" in ''|*[!0-9]*) continue ;; esac
+    case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
+    [ $((now - ts)) -gt "${BAD_CARD_SEC:-600}" ] && continue
+    near_y "$y" "$x" "$tol" && return 0
+  done <<BADCARD
+$(cat "$STATE_DIR/bad_card_y" 2>/dev/null || true)
+BADCARD
+  return 1
+}
+
+# $1=y — '광고 아님'으로 확인된 자리를 기록한다(최근 3곳, BAD_CARD_SEC 동안 유지).
+mark_bad_card_y() {
+  local y="$1" cy x ts now tol out=""
+  case "$y" in ''|*[!0-9]*) return 0 ;; esac
+  tol=$((H * 30 / 1000))
+  cy=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
+  near_y "$y" "$cy" "$tol" && return 0        # 확정된 광고 자리는 목록에 넣지 않는다
+  now=$(now_s)
+  while read -r x ts; do
+    case "$x" in ''|*[!0-9]*) continue ;; esac
+    case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
+    [ $((now - ts)) -gt "${BAD_CARD_SEC:-600}" ] && continue
+    near_y "$y" "$x" "$tol" && continue      # 같은 자리는 한 번만
+    out="${out}${x} ${ts}
+"
+  done <<BADCARD
+$(cat "$STATE_DIR/bad_card_y" 2>/dev/null || true)
+BADCARD
+  printf '%s%s %s\n' "$out" "$y" "$now" | tail -n 3 >"$STATE_DIR/bad_card_y" 2>/dev/null || true
+  return 0
+}
+
+# 광고가 아닌 화면(라이브·이벤트·스플래시·팝업)에서 리워드로 확실히 돌아온다.
+# 0=리워드 확인, 1=실패(이번 사이클 중단), 2=사용자가 다른 앱 사용 중.
+# 한 번 back 으로 못 돌아오면 남은 이벤트 화면·로딩이므로 조금 기다렸다 다시 보고,
+# 그래도 아니면 포인트 탭으로 되돌린다(두 번 back 하면 리워드 페이지를 나간다).
+return_to_rewards() { # [최대 시도]
+  local tries="${1:-2}" i=0 s k
+  while [ "$i" -lt "$tries" ]; do
+    i=$((i + 1))
+    user_using_other_app && return 2
+    [ "$(fg_pkg)" = "$PKG" ] || { ensure_tiktok >/dev/null 2>&1 || true; sleep 2; }
+    back; sleep 1.4
+    s=$(analyze_screen || true); k=$(scan_kind "$s")
+    case "$k" in
+      REWARD_MAIN|REWARD_SCROLL) return 0 ;;
+      POPUP_MODAL) close_popups >/dev/null 2>&1 || true ;;
+    esac
+    # 이벤트·웹뷰·스플래시 로딩은 몇 초 걸린다 — 한 번 더 기다렸다 본다
+    sleep 2.2
+    s=$(analyze_screen || true); k=$(scan_kind "$s")
+    case "$k" in
+      REWARD_MAIN|REWARD_SCROLL) return 0 ;;
+    esac
+    [ "$(fg_pkg)" = "$PKG" ] || { ensure_tiktok >/dev/null 2>&1 || true; sleep 1.5; }
+    tap_rewards_tab >/dev/null 2>&1 || true
+    sleep 3
+    s=$(analyze_screen || true); k=$(scan_kind "$s")
+    case "$k" in
+      REWARD_MAIN|REWARD_SCROLL) return 0 ;;
+    esac
+    log WARN "리워드 복귀 시도 $i/$tries 실패 (KIND=${k:-?})"
+  done
+  return 1
+}
+
 # 광고 탭 뒤 RewardAdActivity 가 뜨기를 기다린다. 0=뜸(표준출력=activity), 1=안 뜸(표준출력=마지막 activity)
 ad_wait_start() { # [최대초]
   local max="${1:-7}" i=0 a=""
@@ -3010,15 +3105,13 @@ ad_pill() { # ad_pill "<scan>"
 }
 
 ad_candidates() { # ad_candidates "<scan>" [max]
-  local scan="$1" max="${2:-3}" pill out="" deferred="" b n _cy _ly _im _tol
+  local scan="$1" max="${2:-3}" pill out="" deferred="" b n _cy _im _tol _cards
   # 12-16 실측: 광고 카드는 화면 아래(80~90%)에 걸릴 때가 많다. 옛 상한 82% 는 그 버튼을 후보에서 지웠다.
   local hi=$((H * 93 / 100))
   # 큰 그림 카드(잭팟·캔디병·원판 등 이벤트)는 광고가 아니다. 누르면 웹뷰 이벤트가 열려 닫는 데 수분이 걸린다.
   _im=$(printf '%s\n' "$scan" | sed -n 's/.*IMGC=\([^ ]*\).*/\1/p')
+  _cards=$(printf '%s\n' "$scan" | sed -n 's/.*CARDS=\([^ ]*\).*/\1/p')
   _tol=$((H * 30 / 1000))
-  # 직전에 라이브 화면(LivePlayActivity)으로 판명된 y 는 일반 후보 뒤로 민다(ad_card_y 와 같으면 무시)
-  _ly=$(cat "$STATE_DIR/live_card_y" 2>/dev/null || true)
-  case "$_ly" in ''|*[!0-9]*) _ly="" ;; esac
   # 지난 사이클에서 '진짜 광고'로 확정된 y 를 1순위로 (있으면)
   _cy=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
   case "$_cy" in ''|*[!0-9]*) _cy="" ;; esac
@@ -3028,7 +3121,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
   fi
   pill=$(ad_pill "$scan" || true)
   if [ -n "$pill" ]; then
-    if [ -n "$_ly" ] && [ "$pill" -ge $((_ly - _tol)) ] && [ "$pill" -le $((_ly + _tol)) ] && [ "$pill" != "$_cy" ]; then
+    if bad_card_is "$pill"; then
       deferred="$pill"
     else
       case " $out " in *" $pill "*) : ;; *) out="${out:+$out }$pill" ;; esac
@@ -3037,7 +3130,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
     # 배너 위 카드가 광고가 아니면 한 장 아래를 먼저 시도한다(가짜 적립 5/40 를 만든 위치).
     b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v p="$pill" '$1+0>p+5 { print; exit }')
     [ -n "$b" ] && {
-      if [ -n "$_ly" ] && [ "$b" -ge $((_ly - _tol)) ] && [ "$b" -le $((_ly + _tol)) ] && [ "$b" != "$_cy" ]; then
+      if bad_card_is "$b" || ! y_in_cards "$b" "$_cards"; then
         case " $deferred " in *" $b "*) : ;; *) deferred="${deferred:+$deferred }$b" ;; esac
       else
         case " $out " in *" $b "*) : ;; *) out="${out:+$out }$b" ;; esac
@@ -3053,7 +3146,9 @@ ad_candidates() { # ad_candidates "<scan>" [max]
       ''|none) : ;;
       *) if printf '%s' "$_im" | tr ',' '\n' | awk -v y="$b" -F: '{ if (y+0 >= $1+0 && y+0 <= $2+0) f=1 } END { exit f?0:1 }'; then continue; fi ;;
     esac
-    if [ -n "$_ly" ] && [ "$b" -ge $((_ly - _tol)) ] && [ "$b" -le $((_ly + _tol)) ] && [ "$b" != "$_cy" ]; then
+    # 라이브·이벤트로 판명된 자리, 미션 카드(CARDS) 밖의 배너·이벤트 CTA 는 후순위로 민다.
+    # (12-16 실측: 카드 밖 버튼 y=2638/2640/2642/2494 는 눌렀다 하면 SplashActivity 로 튀었다)
+    if bad_card_is "$b" || ! y_in_cards "$b" "$_cards"; then
       case " $deferred " in *" $b "*) : ;; *) deferred="${deferred:+$deferred }$b" ;; esac
       continue
     fi
@@ -3455,10 +3550,22 @@ reward_blind_flow() {
       fi
       started=0
     fi
+    # 이번 사이클에서 '광고 아님'으로 확인된 자리·미션 카드 범위를 들고 다니며 후보를 줄인다
+    local _bad_this="" _cards_in _bx _skip
+    _cards_in=$(printf '%s\n' "$scan" | sed -n 's/.*CARDS=\([^ ]*\).*/\1/p')
     for cy in $cand; do
       [ "$c_i" -ge 5 ] && break
       c_i=$((c_i + 1))
       cand_n=$((cand_n + 1))
+      # 이미 '광고 아님'으로 확인된 자리(±tolerance)는 같은 사이클에서 다시 누르지 않는다
+      _skip=0
+      for _bx in $_bad_this; do
+        near_y "$cy" "$_bx" && { _skip=1; break; }
+      done
+      if [ "$_skip" = "1" ]; then
+        log INFO "후보 y=$cy — 이번 사이클에서 광고 아님으로 확인된 자리, 건너뜀"
+        continue
+      fi
       # 탭 직전에 다시 스캔해 화면이 리워드인지, 이번 후보(cy) 근처에 주황 버튼이 남아있는지 확인한다
       local _fresh _fbtns _fkind
       _fresh=$(analyze_screen || true)
@@ -3472,9 +3579,19 @@ reward_blind_flow() {
       case "$_fkind" in
         REWARD_MAIN|REWARD_SCROLL) ;;
         *)
-          log INFO "탭 직전 화면이 리워드가 아님(${_fkind:-?}) — 광고 탭 취소"
+          log WARN "탭 직전 화면이 리워드가 아님(${_fkind:-?}) — 리워드 복귀 시도"
           fb_send "AD_STALE_SCAN $(printf '%s' "$_fresh" | cut -c1-190)"
-          return 3
+          # 앞 후보의 오탭으로 열린 화면이 남아 있을 뿐일 수 있다 — 복귀되면 계속 순회한다
+          if return_to_rewards 2; then
+            _fresh=$(analyze_screen || true); _fkind=$(scan_kind "$_fresh")
+            case "$_fkind" in
+              REWARD_MAIN|REWARD_SCROLL) ;;
+              *) log INFO "리워드 복귀 실패 — 다음 사이클"; return 3 ;;
+            esac
+          else
+            log INFO "리워드 복귀 실패 — 다음 사이클"
+            return 3
+          fi
           ;;
       esac
       _fbtns=$(printf '%s\n' "$_fresh" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$cy" -v tol="$((H * 22 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
@@ -3532,35 +3649,61 @@ reward_blind_flow() {
       fi
       wrong=$((wrong + 1))
       fb_send "AD_BLIND_NOT_AD y=$cy act=${_act##*/}"
+      _bad_this="${_bad_this:+$_bad_this }$cy"
       if is_live_activity "$_act"; then
         log WARN "광고 후보 y=$cy → 라이브 화면(광고 아님) — 수령 확인 후 다음 후보"
+        mark_bad_card_y "$cy"
         printf '%s' "$cy" >"$STATE_DIR/live_card_y" 2>/dev/null || true
         live_try_claim || true
-        live_return_to_rewards
-        continue
-      fi
-      # 액티비티를 못 읽는 상태(dumpsys 실패)만 예전 픽셀 판정으로 폴백한다
-      if [ -z "$_act" ]; then
-        local post_adx post_adbar
-        post_adx=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
-        post_adbar=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
-        if { [ -n "$post_adx" ] || [ "$post_adbar" = "1" ] || [ "$post_kind" = "AD_OR_SUB" ]; }; then
-          log WARN "광고 후보 y=$cy — 액티비티 판독 불가, 픽셀 판정으로 시작 처리"
-          fb_send "AD_ACT_UNKNOWN y=$cy kind=$post_kind"
-          started=1; ad_y="$cy"
-          break
-        fi
       else
-        log WARN "광고 후보 y=$cy → 광고 아님(${_act##*/}) — 되돌아가 다음 후보"
+        # 액티비티를 못 읽는 상태(dumpsys 실패)만 예전 픽셀 판정으로 폴백한다
+        if [ -z "$_act" ]; then
+          local post_adx post_adbar
+          post_adx=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+          post_adbar=$(printf '%s\n' "$post_scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
+          if { [ -n "$post_adx" ] || [ "$post_adbar" = "1" ] || [ "$post_kind" = "AD_OR_SUB" ]; }; then
+            log WARN "광고 후보 y=$cy — 액티비티 판독 불가, 픽셀 판정으로 시작 처리"
+            fb_send "AD_ACT_UNKNOWN y=$cy kind=$post_kind"
+            started=1; ad_y="$cy"
+            break
+          fi
+        fi
+        # 스플래시는 두 가지다. 캔디병·이벤트 카드(카드 밖 CTA)는 그냥 이벤트 화면이고,
+        # 미션 카드 안 버튼이 스플래시로 넘어가면 전면 광고가 로딩되는 경우가 있다(×·진행바 확인).
+        local _spl=0
+        case "$_act" in *SplashActivity*|*splash*) _spl=1 ;; esac
+        if [ "$_spl" = "1" ] && y_in_cards "$cy" "$_cards_in"; then
+          local _pi=0 _ps _pax _pbar _pa2
+          while [ "$_pi" -lt 2 ]; do
+            _pi=$((_pi + 1))
+            sleep 2
+            _pa2=$(fg_act)
+            _ps=$(analyze_screen || true)
+            _pax=$(printf '%s\n' "$_ps" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+            _pbar=$(printf '%s\n' "$_ps" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
+            if is_ad_activity "$_pa2" || [ -n "$_pax" ] || [ "$_pbar" = "1" ]; then
+              AD_CONFIRMED=1
+              printf '%s' "$cy" >"$STATE_DIR/ad_card_y" 2>/dev/null || true
+              log INFO "스플래시 뒤 광고 확인 y=$cy act=${_pa2##*/} ADX=${_pax:-none} ADBAR=${_pbar:-0}"
+              fb_send "AD_ACT_CONFIRMED y=$cy act=${_pa2##*/} via=splash"
+              started=1; ad_y="$cy"; _spl=2
+              break
+            fi
+          done
+          if [ "$_spl" = "2" ]; then break; fi
+        fi
+        log WARN "광고 후보 y=$cy → 광고 아님(${_act##*/}) — 리워드 복귀 후 다음 후보"
+        # 광고가 아닌 자리는 기억해 다음 사이클부터 후순위로 민다(같은 자리 반복 탭 방지)
+        mark_bad_card_y "$cy"
       fi
-      # 되돌리기: 한 번 back 으로 리워드로 돌아오면 더 누르지 않는다(두 번 누르면 리워드 페이지를 나간다)
-      back; sleep 1.2
-      local _bk
-      _bk=$(analyze_screen || true)
-      case "$(printf '%s\n' "$_bk" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')" in
-        REWARD_MAIN|REWARD_SCROLL) continue ;;
-      esac
-      back; sleep 1.5
+      # 되돌리기: 리워드 화면이 확인될 때까지(최대 2회) back·포인트 탭으로 복귀한다.
+      # 12-16 실측: back 한 번 뒤 화면이 KIND=AD_OR_SUB(로딩)로 남으면 다음 후보가
+      # AD_STALE_SCAN 으로 끊겨 사이클 전체가 끝났다 — 복귀를 확인해야 1508·842·349 를 계속 순회한다.
+      if ! return_to_rewards 2; then
+        log WARN "광고 아님 화면에서 리워드 복귀 실패 — 다음 사이클"
+        fb_send "AD_RETURN_FAIL y=$cy act=${_act##*/}"
+        return 3
+      fi
       continue
     done
     if [ "$started" -ne 1 ]; then
@@ -4138,7 +4281,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216g"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216h"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4736,12 +4879,68 @@ d	e')
     *) echo "✔ 그림 카드(IMGC) 안 버튼 제외" ;;
   esac
 
-  # live_card_y(2136) 로 기록된 버튼은 일반 후보 뒤로 밀려 다음 카드(2650)가 먼저 시도되어야 한다
+  # live_card_y(2136) 로 기록된 버튼은 일반 후보 뒤로 밀린다(카드 안 버튼이 먼저)
   ( _td=$(mktemp -d); STATE_DIR="$_td"; printf '2136' >"$STATE_DIR/live_card_y"
+    _c=$(ad_candidates "$s_scan" 5 | tr '\n' ' ')
+    rm -rf "$_td"
+    _first=${_c%% *}
+    case "$_c" in
+      "2136 "*|"" ) echo "✘ 라이브 카드(live_card_y=2136) 가 여전히 1순위 ($_c)"; exit 1 ;;
+    esac
+    case " $_c " in
+      *" 2650 "*) echo "✔ 카드 밖 버튼(2650) 후보 포함" ;;
+      *) echo "✘ 카드 밖 버튼(2650) 누락 ($_c)"; exit 1 ;;
+    esac
+    echo "✔ 라이브 카드(live_card_y=2136) 후순위 → 첫 후보 $_first" )
+  [ $? -ne 0 ] && fail=1
+
+  # 12-16: '광고 아님'으로 판명된 자리(bad_card_y)는 다음 사이클부터 일반 후보 뒤로 밀린다
+  ( _td=$(mktemp -d); STATE_DIR="$_td"; printf '%s %s\n' 1520 "$(date +%s)" >"$STATE_DIR/bad_card_y"
+    _c=$(ad_candidates "$s_scan" 5 | tr '\n' ' ')
+    rm -rf "$_td"
+    _first=${_c%% *}
+    [ "$_first" = "1520" ] && { echo "✘ 광고 아님 자리(bad_card_y=1520)가 1순위 ($_c)"; exit 1; }
+    case " $_c " in
+      *" 1520 "*) echo "✔ 카드 안 버튼 전부 뒤로 밀린 bad_card_y(1520)는 후보에 남음" ;;
+      *) echo "✘ bad_card_y(1520) 자체가 후보에서 빠짐 ($_c)"; exit 1 ;;
+    esac
+    echo "✔ 광고 아님 자리(bad_card_y=1520) 후순위 → 첫 후보 $_first" )
+  [ $? -ne 0 ] && fail=1
+
+  # ad_card_y 로 확정된 자리는 bad_card_y 에 있어도 무시된다(진짜 광고를 밀어내지 않는다)
+  ( _td=$(mktemp -d); STATE_DIR="$_td"
+    printf '1520' >"$STATE_DIR/ad_card_y"; printf '%s %s\n' 1520 "$(date +%s)" >"$STATE_DIR/bad_card_y"
     _c=$(ad_candidates "$s_scan" 5 | head -1)
     rm -rf "$_td"
-    [ "$_c" = "2650" ] && echo "✔ 라이브 카드(live_card_y=2136) 후순위 밀림 → 2650 우선" || { echo "✘ 라이브 카드 후순위 실패 (first=$_c)"; exit 1; } )
+    [ "$_c" = "1520" ] && echo "✔ 확정 광고(ad_card_y=1520)는 bad_card_y 에 있어도 1순위" || { echo "✘ 확정 광고가 후순위로 밀림 (first=$_c)"; exit 1; } )
   [ $? -ne 0 ] && fail=1
+
+  # mark_bad_card_y: 같은 자리는 한 번만, 최근 3곳만 남기고, ad_card_y 자리는 기록하지 않는다
+  ( _td=$(mktemp -d); STATE_DIR="$_td"
+    mark_bad_card_y 2650; mark_bad_card_y 2655; mark_bad_card_y 1520; mark_bad_card_y 350; mark_bad_card_y 850
+    _n=$(grep -c . "$STATE_DIR/bad_card_y")
+    _has1520=$(awk '$1+0==1520' "$STATE_DIR/bad_card_y" | grep -c . )
+    mark_bad_card_y 350
+    _n2=$(grep -c . "$STATE_DIR/bad_card_y")
+    printf '1520' >"$STATE_DIR/ad_card_y"; mark_bad_card_y 1520
+    _n3=$(grep -c . "$STATE_DIR/bad_card_y")
+    rm -rf "$_td"
+    [ "$_n" -le 3 ] || { echo "✘ bad_card_y 최대 3곳 초과 ($_n)"; exit 1; }
+    [ "$_has1520" = "1" ] || { echo "✘ 최근 3곳 유지 실패(1520 사라짐)"; exit 1; }
+    [ "$_n2" = "$_n" ] || { echo "✘ 같은 자리 중복 기록 ($_n → $_n2)"; exit 1; }
+    echo "✔ bad_card_y 기록·중복제거·최근 3곳·확정광고 제외 (n=$_n)" )
+  [ $? -ne 0 ] && fail=1
+
+  # bad_card_is: 오래된(10분 초과) 기록은 후순위 대상이 아니다
+  ( _td=$(mktemp -d); STATE_DIR="$_td"; printf '%s %s\n' 2650 $(( $(date +%s) - 3600 )) >"$STATE_DIR/bad_card_y"
+    if bad_card_is 2650; then _r=old_deferred; else _r=fresh; fi
+    rm -rf "$_td"
+    [ "$_r" = "fresh" ] && echo "✔ 오래된 bad_card_y(1시간 전)는 제외" || { echo "✘ 오래된 bad_card_y 가 계속 후순위"; exit 1; } )
+  [ $? -ne 0 ] && fail=1
+
+  # 카드 범위(CARDS) 밖 버튼은 배너·이벤트 CTA 로 보고 후순위(12-16 실측: 눌렀다 하면 SplashActivity)
+  if y_in_cards 2136 '312:582,753:1278,1440:1893,2055:2379'; then echo "✔ 카드 안 버튼 판정(2136)"; else echo "✘ 카드 안 버튼 판정 실패"; fail=1; fi
+  if y_in_cards 2650 '312:582,753:1278,1440:1893,2055:2379'; then echo "✘ 카드 밖 버튼(2650)을 카드 안으로 판정"; fail=1; else echo "✔ 카드 밖 버튼 판정(2650)"; fi
 
   # 4) 화면 크기 파싱
   local o="Physical size: 1440x3120"

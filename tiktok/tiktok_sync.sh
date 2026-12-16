@@ -227,7 +227,7 @@ print(d.get("id",""), d.get("action",""), d.get("status",""), sep="\t")' 2>/dev/
   last_id=$(cat "${CMD_ID_FILE}" 2>/dev/null || true)
   [ "${cid}" != "${last_id}" ] || return 0
   case "${caction}" in
-    bg|restart|launch|screen|adb|launch_app|stop_app|probe)
+    bg|restart|update|launch|screen|adb|launch_app|stop_app|probe)
       if ! adb devices 2>/dev/null | grep -qE '[[:space:]]device$'; then
         bash "${TARGET}" connect >/dev/null 2>&1 || true
       fi
@@ -243,11 +243,12 @@ print(d.get("id",""), d.get("action",""), d.get("status",""), sep="\t")' 2>/dev/
   echo "[tiktok-sync] $(date '+%H:%M:%S') 원격 명령 수신: ${caction} (${cid})"
   out=""
   case "${caction}" in
-    bg|restart)
+    bg|restart|update)
       bash "${TARGET}" stop >/dev/null 2>&1 || true
       for _ in 1 2 3 4 5 6 7 8; do [ -d "${HOME}/.tiktok_adb/lock" ] || pgrep -f "tiktok_adb\.sh" >/dev/null 2>&1 || break; sleep 1; done
       bash "${TARGET}" bg >/dev/null 2>&1 || true
-      out="restarted"
+      # update = 위 루프에서 받아 둔 최신 main 을 그대로 적용하고 재시작한 것으로 본다
+      if [ "${caction}" = "update" ]; then out="updated"; else out="restarted"; fi
       ;;
     launch)
       bash "${TARGET}" stop >/dev/null 2>&1 || true
