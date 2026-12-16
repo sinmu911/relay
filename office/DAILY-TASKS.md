@@ -12,12 +12,12 @@
 ```
 
 - 날짜는 **KST 00:00 기준**이다(`2026-12-11`). 화면은 자정이 지나면 새 날짜 키로 자동 전환한다.
-- `memberKey`는 화면 좌석 키다(11석): `yeolmaedal` `gyeouri` `macmorning` `seojuntab` `yeoreumi`
-  `claude` `gemini` `codex` `keyring` `gublog` `tistory`
-  (2026-12-15: `gaeuli`(가을이)·`yeolharu`(열하루) 좌석과 뮤즈팀·muse 방 삭제, `seojuntab`(봄이 — 옛 표기 서준탭) 추가.
-  같은 날 서준님 "서준탭이 아니고 봄이야"로 표시명을 `봄이`로 바꿨어요(키·토큰은 그대로 `seojuntab`).
-  `yeoreumi`(여름이)는 피클 계정 `@aipaedeu1` 의 자리로 피클팀에 옮겼어요. 옛 키 `shubongi`/`bomi`/`chijeu`는
-  화면 키 `keyring`/`gublog`/`tistory`로 매핑돼요.)
+- `memberKey`는 화면 좌석 키다(8석): `yeolmaedal` `gyeouri` `macmorning` `seojuntab` `yeoreumi`
+  `claude` `gemini` `codex`
+  (2026-12-16 서준님 "[#32870] 어짜피 대답도 안하는세끼들 없애그냥 다 정리해 키링"으로 키링팀 3석
+  `keyring`(팀장)·`gublog`(구글)·`tistory`(카카오) 삭제 — 옛 키 `shubongi`/`bomi`/`chijeu` 와 함께 화면에서 사라졌어요.
+  2026-12-15: `gaeuli`(가을이)·`yeolharu`(열하루) 좌석과 뮤즈팀·muse 방 삭제, `seojuntab` 추가 · 표시명 `봄이`
+  (키·토큰 이름은 그대로 `seojuntab`). `yeoreumi`(여름이)는 피클 계정 `@aipaedeu1` 의 자리로 피클팀.)
 - `taskId`는 아래 기본업무 id를 그대로 쓰거나, 지시업무는 임의의 키(예: Firebase `push()` 키)를 쓴다.
 - **배열 대신 id를 키로 한 객체**로 쓴다(예: `routine/blog`). 화면은 배열도 읽지만, 배열로 쓰면
   기본업무 id와 이어지지 않아 템플릿 항목이 한 번 더 보일 수 있다.
@@ -53,9 +53,6 @@
 | 봄이 | `seojuntab` | `youtube_upload` | 유튜브 스튜디오 업로드·예약·자막·CTR 점검 |
 | 여름이 | `yeoreumi` | `instagram` | 인스타그램 포스팅·릴스 |
 | 여름이 | `yeoreumi` | `threads` | 스레드 포스팅·관리 |
-| 팀장 | `keyring` (`shubongi`) | `keyring_lead` | 키링팀 진행 총괄·점검 |
-| 구글 | `gublog` (`bomi`) | `blog` | 구글블로그 일일 1편 개선·발행 |
-| 카카오 | `tistory` (`chijeu`) | `tistory` | 티스토리 일일 발행 |
 
 템플릿에 없는 id로 쓰면 그 멤버의 목록 뒤에 그대로 추가된다(임의 업무도 가능).
 템플릿 항목은 저장 전까지 화면에서 `대기`로 보이고, 체크하거나 보고가 들어오면 그때 노드가 생긴다.
@@ -68,8 +65,8 @@
 import { getDatabase, ref, update } from "firebase/database";
 
 const day = "2026-12-11"; // KST 날짜
-await update(ref(db, `dailyTasks/${day}/gublog/routine/blog`), {
-  title: "구글블로그 일일 1편 개선·발행",
+await update(ref(db, `dailyTasks/${day}/yeoreumi/routine/instagram`), {
+  title: "인스타그램 포스팅·릴스",
   done: true,
   status: "done",
   resultUrl: "https://seojunbite.blogspot.com/...",
@@ -90,7 +87,7 @@ TOKEN=$(curl -s "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPa
 
 # 2) 업무 보고 쓰기 (PATCH — 해당 필드만 갱신)
 curl -s -X PATCH \
-  "https://seojun-pickle-office-default-rtdb.asia-southeast1.firebasedatabase.app/dailyTasks/2026-12-11/gublog/routine/blog.json?auth=$TOKEN" \
+  "https://seojun-pickle-office-default-rtdb.asia-southeast1.firebasedatabase.app/dailyTasks/2026-12-11/yeoreumi/routine/instagram.json?auth=$TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"done":true,"status":"done","resultUrl":"https://...","reportSummary":"발행 완료","updatedAt":1796970000000}'
 ```
