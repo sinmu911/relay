@@ -864,10 +864,16 @@ return_to_rewards() { # [최대 시도]
     # 12-16 실측: 이벤트(캔디병) 화면은 스캔이 리워드 페이지처럼 보여(카드·슬롯이 뒤에 비침)
     # back 한 번으로 안 닫힌다. 포인트 탭을 먼저 누르면 모달 안 버튼을 눌러 더 깊이 들어가므로
     # back 을 한 번 더 먼저 누른 뒤에만 탭으로 돌아간다.
-    back; sleep 1.6
-    s=$(analyze_screen || true); k=$(scan_kind "$s")
+    # 단, 리워드 페이지에서 back 을 두 번 누르면 앱 밖(런처)까지 나가므로(12-16 11:08 실측),
+    # 빈 화면·모달처럼 카드도 슬롯도 없는 경우에만 back 을 하나 더 누른다.
     case "$k" in
-      REWARD_MAIN|REWARD_SCROLL) return 0 ;;
+      AD_OR_SUB|''|ERR*)
+        back; sleep 1.6
+        s=$(analyze_screen || true); k=$(scan_kind "$s")
+        case "$k" in
+          REWARD_MAIN|REWARD_SCROLL) return 0 ;;
+        esac
+        ;;
     esac
     [ "$(fg_pkg)" = "$PKG" ] || { ensure_tiktok >/dev/null 2>&1 || true; sleep 1.5; }
     tap_rewards_tab >/dev/null 2>&1 || true
@@ -4319,7 +4325,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216j"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216k"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
