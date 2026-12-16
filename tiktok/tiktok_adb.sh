@@ -809,7 +809,7 @@ bad_card_is() {
   while read -r x ts; do
     case "$x" in ''|*[!0-9]*) continue ;; esac
     case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
-    [ $((now - ts)) -gt "${BAD_CARD_SEC:-600}" ] && continue
+    [ $((now - ts)) -gt "${BAD_CARD_SEC:-300}" ] && continue
     near_y "$y" "$x" "$tol" && return 0
   done <<BADCARD
 $(cat "$STATE_DIR/bad_card_y" 2>/dev/null || true)
@@ -828,7 +828,7 @@ mark_bad_card_y() {
   while read -r x ts; do
     case "$x" in ''|*[!0-9]*) continue ;; esac
     case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
-    [ $((now - ts)) -gt "${BAD_CARD_SEC:-600}" ] && continue
+    [ $((now - ts)) -gt "${BAD_CARD_SEC:-300}" ] && continue
     near_y "$y" "$x" "$tol" && continue      # 같은 자리는 한 번만
     out="${out}${x} ${ts}
 "
@@ -3592,18 +3592,8 @@ reward_blind_flow() {
         pixel_reward_sweep || true
         return 3
       fi
-      # 12-16 실측: 리워드 페이지에 '매일 광고 시청하기' 카드 자체가 없는 날이 있다(이벤트 카드만 잔득).
-      # 후보가 전부 이미 '광고 아님'으로 판명된 자리면 또 누르지 않고 쿨다운으로 넘긴다
-      # (라이브·이벤트 화면을 여는 낭비와 사용자 화면 방해를 줄인다).
-      local _cb _allbad=1
-      for _cb in $cand; do
-        bad_card_is "$_cb" || { _allbad=0; break; }
-      done
-      if [ "$_allbad" = "1" ]; then
-        log INFO "후보 $(printf '%s ' $cand)— 모두 이미 광고 아님으로 확인된 자리, 탭 없이 쿨다운"
-        fb_send "AD_ALL_BAD cand=$(printf '%s,' $cand)"
-        return 3
-      fi
+      # 12-16 실측: 후보 y 는 스캔이 멈춘 스크롤 위치마다 달라진다(±170px). 그래서 '전부 광고 아님'이라도
+      # 사이클을 통째로 건너뛰지 않는다(진짜 광고 카드가 다른 위치에 있을 수 있다) — 순서만 뒤로 밀어 둔다.
       started=0
     fi
     # 이번 사이클에서 '광고 아님'으로 확인된 자리·미션 카드 범위를 들고 다니며 후보를 줄인다
@@ -4337,7 +4327,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216l"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1216m"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
