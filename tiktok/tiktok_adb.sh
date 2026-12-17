@@ -851,6 +851,11 @@ return_to_rewards() { # [최대 시도]
     [ "$(fg_pkg)" = "$PKG" ] || { ensure_tiktok >/dev/null 2>&1 || true; sleep 2; }
     back; sleep 1.4
     s=$(analyze_screen || true); k=$(scan_kind "$s")
+    if [ "$(scan_kcp "$s")" = "1" ]; then
+      dismiss_kcp_modal || true
+      recover_from_withdraw || true
+      s=$(analyze_screen || true); k=$(scan_kind "$s")
+    fi
     case "$k" in
       REWARD_MAIN|REWARD_SCROLL) return 0 ;;
       POPUP_MODAL) close_popups >/dev/null 2>&1 || true ;;
@@ -858,6 +863,11 @@ return_to_rewards() { # [최대 시도]
     # 이벤트·웹뷰·스플래시 로딩은 몇 초 걸린다 — 한 번 더 기다렸다 본다
     sleep 2.2
     s=$(analyze_screen || true); k=$(scan_kind "$s")
+    if [ "$(scan_kcp "$s")" = "1" ]; then
+      dismiss_kcp_modal || true
+      recover_from_withdraw || true
+      s=$(analyze_screen || true); k=$(scan_kind "$s")
+    fi
     case "$k" in
       REWARD_MAIN|REWARD_SCROLL) return 0 ;;
     esac
@@ -870,6 +880,11 @@ return_to_rewards() { # [최대 시도]
       AD_OR_SUB|''|ERR*)
         back; sleep 1.6
         s=$(analyze_screen || true); k=$(scan_kind "$s")
+        if [ "$(scan_kcp "$s")" = "1" ]; then
+          dismiss_kcp_modal || true
+          recover_from_withdraw || true
+          s=$(analyze_screen || true); k=$(scan_kind "$s")
+        fi
         case "$k" in
           REWARD_MAIN|REWARD_SCROLL) return 0 ;;
         esac
@@ -1168,14 +1183,14 @@ wrong_screen_kind() { # 틀린 화면이면 이름 출력, 아니면 빈 값
   if ui_has "튜토리얼" sub || ui_has "돌리고 받으세요" sub || { ui_has "기회 더 받기" sub && ui_has "남은 횟수" sub; } || { ui_has "돌리기" sub && ui_has_any "남은 횟수" "기회" "룰렛" "포인트" "리워드"; }; then echo roulette; return; fi
   if ui_has "히트" sub && ui_has "챌린지" sub; then echo hit; return; fi
   if ui_has "최근 검색어" sub || ui_has "인기 검색어" sub; then echo search; return; fi
-  if ui_has "본인 인증" sub || ui_has "교환 센터" sub || ui_has "출금 방법" sub || ui_has "출금 계좌" sub; then echo withdraw; return; fi
+  if ui_has "본인 인증" sub || ui_has "출금하려면" sub || ui_has "교환 센터" sub || ui_has "출금 방법" sub || ui_has "출금 계좌" sub; then echo withdraw; return; fi
   if ui_has "이벤트 설명" sub || ui_has "랭킹 대전" sub || ui_has "친구 초대하고 티켓" sub; then echo eventdesc; return; fi
   if ui_has "We use cookies" sub || ui_has "Accept all" sub; then echo browser; return; fi
   echo ""
 }
 
 close_popups() {
-  local pass=0 acted line
+  local pass=0 acted line _ks
   # 글자 덤프가 죽어 있는 동안(UI_OK=0)에는 아래 덤프 기반 루프가 8초 타임아웃을 수십 번 돌아
   # 한 사이클이 5~10분씩 멈춘다(12-16 06:52 캔디 이벤트 화면에서 실제로 멈춤).
   # 이때는 back 두 번으로만 빠르게 빠져나온다(팝업·이벤트는 back 으로 닫힌다).
@@ -1184,10 +1199,16 @@ close_popups() {
     _i=0
     while [ "$_i" -lt 2 ]; do
       _s=$(analyze_screen || true)
+      # KCP 본인인증 팝업은 back 으로 안 닫힌다 — '나중에'로 닫고 교환 센터면 리워드로 복귀
+      if [ "$(scan_kcp "$_s")" = "1" ]; then
+        dismiss_kcp_modal || true
+        recover_from_withdraw || true
+        _s=$(analyze_screen || true)
+      fi
       _k=$(printf '%s\n' "$_s" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
       case "$_k" in REWARD_MAIN) return 0 ;; esac
       _i=$((_i + 1))
-      back; sleep 1.2
+      [ "$(scan_kcp "$_s")" = "1" ] || { back; sleep 1.2; }
     done
     return 0
   fi
@@ -1260,8 +1281,8 @@ close_popups() {
       }
     fi
     # 3) '추가 리워드' / '광고 시청하고 획득하기' 유도 팝업 → 광고 보지 않고 닫기
-    if ui_has "추가 리워드" sub || ui_has "나중에 하기" sub || ui_has "광고 시청" sub || ui_has "획득하기" sub; then
-      if tap_text "나중에 하기" sub || tap_text "건너뛰기" sub || tap_text "닫기" sub; then
+    if ui_has "추가 리워드" sub || ui_has "나중에 하기" sub || ui_has "나중에" exact || ui_has "광고 시청" sub || ui_has "획득하기" sub; then
+      if tap_text "나중에 하기" sub || tap_text "나중에" exact || tap_text "건너뛰기" sub || tap_text "닫기" sub; then
         sleep 1; acted=1
       else
         tap $((W * 50 / 100)) $((H * 676 / 1000))
@@ -1282,25 +1303,61 @@ close_popups() {
       }
       dbg "pop=extra_reward_later"
     fi
-    [ "$acted" = "1" ] || break
+    [ "$acted" = "1" ] || {
+      # UI_OK=1 이어도 덤프에 '나중에'가 안 잡히는 팝업(예: KCP 본인인증)은 픽셀로 확인해 닫는다
+      _ks=$(analyze_screen || true)
+      if [ "$(scan_kcp "$_ks")" = "1" ]; then
+        log INFO "KCP 본인인증 팝업(픽셀) → 나중에로 닫고 복귀"
+        dismiss_kcp_modal || true
+        recover_from_withdraw || true
+        pass=$((pass + 1)); continue
+      fi
+      break
+    }
     pass=$((pass + 1))
   done
   return 0
 }
 
 recover_wrong_screen() { # 잘못 들어간 화면에서 빠져나오기
-  local kind
-  ui_refresh || return 0
-  on_rewards && return 0
-  kind=$(wrong_screen_kind)
+  local kind sc k
+  if ui_refresh; then
+    on_rewards && return 0
+    kind=$(wrong_screen_kind)
+  else
+    kind=""
+  fi
+  # 픽셀 판정(블라인드 포함): KCP 본인인증 팝업이면 먼저 '나중에'로 닫는다 — '계속'은 절대 누르지 않는다
+  sc=$(analyze_screen || true)
+  if [ "$(scan_kcp "$sc")" = "1" ]; then
+    log WARN "KCP 본인인증 팝업 감지 → 나중에로 닫기"
+    fb_send "KCP_MODAL_DETECT where=recover"
+    dismiss_kcp_modal || true
+    sc=$(analyze_screen || true)
+    k=$(scan_kind "$sc")
+    case "$k" in REWARD_MAIN|REWARD_SCROLL) return 0 ;; esac
+    kind="withdraw"
+  fi
+  if [ -z "$kind" ] && [ "${UI_OK:-0}" = "1" ] && on_rewards; then return 0; fi
   case "$kind" in
     roulette|hit|eventdesc|terms|search|browser|withdraw)
       log WARN "화면 이탈($kind) → 뒤로가기"
       back; sleep 1
-      ui_refresh || return 0
+      ui_refresh || true
       if [ -n "$(wrong_screen_kind)" ] && ! on_rewards; then
         tap $((W * 70 / 1000)) $((H * 63 / 1000)); sleep 1   # 좌상단 ＜
       fi
+      # 교환 센터에서 back 후에도 리워드가 아니면(팝업 잔존 등) 한 번 더 정리한다
+      sc=$(analyze_screen || true)
+      case "$(scan_kind "$sc")" in
+        REWARD_MAIN|REWARD_SCROLL) ;;
+        *)
+          if [ "$kind" = "withdraw" ]; then
+            if [ "$(scan_kcp "$sc")" = "1" ]; then dismiss_kcp_modal || true; fi
+            recover_from_withdraw || true
+          fi
+          ;;
+      esac
       ;;
   esac
   return 0
@@ -2215,6 +2272,24 @@ min9 = min(center_pts)
 modalc = 1 if min9 >= 200 else 0
 is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
 
+# KCP 본인인증 팝업(출금 인증, 12-17 실측): 흰 카드 중앙의 분홍 '계속' 버튼(중심 49.8%,54.1%, rgb≈254,43,86)과
+# 그 아래 회색 글자 '나중에'(중심 49.9%,59.9%). '계속'을 누르면 KCP 페이지로 나가므로 절대 누르지 않는다.
+# 중심 샘플(52%)이 분홍 버튼에 걸려 min9<200 → MODALC=0 이 되므로 KIND 와 별개로 KCP=1 을 낸다.
+kcp = 0
+try:
+    _pky = int(h * 541 / 1000)
+    _pink = []
+    for _pxr in (30, 50, 70):
+        _r, _g, _b = im.getpixel((int(w * _pxr / 100), _pky))
+        _pink.append(_r > 200 and _g < 120 and _b < 150 and (_r - _g) >= 100)
+    _r1, _g1, _b1 = im.getpixel((int(w * 50 / 100), int(h * 47 / 100)))
+    _r2, _g2, _b2 = im.getpixel((int(w * 50 / 100), int(h * 57 / 100)))
+    _wht = ((_r1 + _g1 + _b1) // 3 >= 200) and ((_r2 + _g2 + _b2) // 3 >= 200)
+    if edge_avg < 115 and all(_pink) and _wht:
+        kcp = 1
+except Exception:
+    kcp = 0
+
 # 화면 종류 판정 (실제 하늘색 배너가 보일 때만 REWARD_MAIN — 상단 원판/돼지저금통 오탐 방지)
 kind = "AD_OR_SUB"
 if is_modal:
@@ -2363,7 +2438,7 @@ btnblk = 1 if (btot and bdark * 100 // btot >= 50) else 0
 slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
 btns_str = ",".join(str(y) for y in orange_btns)
 grays_str = ",".join(str(y) for y in gray_btns)
-print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} IMGC={imgc_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk}")
+print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} IMGC={imgc_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk} KCP={kcp}")
 PY
 }
 
@@ -2593,6 +2668,23 @@ with open(sys.argv[1], "rb") as f:
     modalc = 1 if min9 >= 200 else 0
     is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
 
+    # KCP 본인인증 팝업(출금 인증, 12-17 실측) — 흰 카드의 분홍 '계속'(49.8%,54.1%)과 아래 '나중에'(49.9%,59.9%).
+    # 중심 샘플(52%)이 분홍 버튼에 걸려 min9<200 → MODALC=0 이 되므로 KIND 와 별개로 KCP=1 을 낸다.
+    kcp = 0
+    try:
+        _pky = int(h * 541 / 1000)
+        _pink = []
+        for _pxr in (30, 50, 70):
+            _r, _g, _b = px(int(w * _pxr / 100), _pky)
+            _pink.append(_r > 200 and _g < 120 and _b < 150 and (_r - _g) >= 100)
+        _r1, _g1, _b1 = px(int(w * 50 / 100), int(h * 47 / 100))
+        _r2, _g2, _b2 = px(int(w * 50 / 100), int(h * 57 / 100))
+        _wht = ((_r1 + _g1 + _b1) // 3 >= 200) and ((_r2 + _g2 + _b2) // 3 >= 200)
+        if edge_avg < 115 and all(_pink) and _wht:
+            kcp = 1
+    except Exception:
+        kcp = 0
+
     kind = "AD_OR_SUB"
     if is_modal:
         kind = "POPUP_MODAL"
@@ -2752,7 +2844,7 @@ with open(sys.argv[1], "rb") as f:
     slots_str = ",".join(f"{y}:{t}" for y, t in dedup_slots)
     btns_str = ",".join(str(y) for y in orange_btns)
     grays_str = ",".join(str(y) for y in gray_btns)
-    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} IMGC={imgc_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk}")
+    print(f"KIND={kind} W={w} H={h} BANNER={ban_y} SLOTS={slots_str or 'none'} BTNS={btns_str} GRAYS={grays_str or 'none'} CARDS={cards_str or 'none'} GBOX={gbox_str or 'none'} IMGC={imgc_str or 'none'} HASH={fhash} CLOSE={close_xy} CLOSE_C={close_c} ADX={adx} ADBAR={adbar} MODALC={modalc} DOTCHK={dotchk} BTNBLK={btnblk} KCP={kcp}")
 PY
 }
 
@@ -2828,7 +2920,14 @@ ensure_reward_main() {
     res=$(analyze_screen || true)
     kind=$(printf '%s\n' "$res" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
     [ "$kind" = "REWARD_MAIN" ] && { printf '%s\n' "$res"; return 0; }
-    if [ "$kind" = "POPUP_MODAL" ]; then
+    if [ "$(scan_kcp "$res")" = "1" ]; then
+      # KCP 본인인증 팝업(교환 센터) — '나중에'로 닫고, 교환 센터면 back 후 리워드로
+      dismiss_kcp_modal || true
+      recover_from_withdraw || true
+      res=$(analyze_screen || true)
+      kind=$(printf '%s\n' "$res" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+      [ "$kind" = "REWARD_MAIN" ] && { printf '%s\n' "$res"; return 0; }
+    elif [ "$kind" = "POPUP_MODAL" ]; then
       tap $((W * 50 / 100)) $((H * 72 / 100)); sleep 1
       back; sleep 1
     elif [ "$try" -eq 0 ]; then
@@ -2876,15 +2975,20 @@ rewards_scroll_top() {
 # 글자 덤프가 막힌다. 그래서 맨 위 고정 레이아웃에서 '추천 리워드' 카드들의 주황 버튼을 픽셀로 눌러 받는다.
 PIXEL_SWEEP_TS=0
 pixel_reward_sweep() {
-  local res btns y i=0 n=0 lo hi
+  local res btns y i=0 n=0 lo hi k
   [ "${PIXEL_SWEEP:-1}" = "1" ] || return 0
   [ $(( $(now_s) - ${PIXEL_SWEEP_TS:-0} )) -lt 600 ] && return 0
   PIXEL_SWEEP_TS=$(now_s)
   rewards_scroll_top
-  lo=$((H * 60 / 100)); hi=$((H * 86 / 100))
+  # 12-17 실측: 보상 페이지 맨 위에서 60~63% 주황 버튼(≈y 1930)은 '출금/교환' 진입이라 누르면
+  # 교환 센터 → KCP 본인인증 팝업이 뜬다. 하한을 66% 로 올려 상단 출금 영역을 제외한다.
+  lo=$((H * 66 / 100)); hi=$((H * 86 / 100))
   while [ "$i" -lt 3 ]; do
     i=$((i+1))
     res=$(analyze_screen || true)
+    if kcp_guard "$res"; then res="$KCP_LAST_SCAN"; fi
+    k=$(scan_kind "$res")
+    case "$k" in REWARD_MAIN|REWARD_SCROLL) ;; *) break ;; esac
     btns=$(printf '%s\n' "$res" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p')
     [ -n "$btns" ] || break
     y=$(printf '%s' "$btns" | tr ',' '\n' | awk -v lo="$lo" -v hi="$hi" '$1+0>=lo && $1+0<=hi { print; exit }')
@@ -2892,6 +2996,9 @@ pixel_reward_sweep() {
     tap $((W * 81 / 100)) "$y"
     n=$((n+1))
     sleep 2.2
+    res=$(analyze_screen || true)
+    if kcp_guard "$res"; then res="$KCP_LAST_SCAN"; fi
+    case "$(scan_kind "$res")" in REWARD_MAIN|REWARD_SCROLL) ;; *) recover_from_withdraw >/dev/null 2>&1 || true ;; esac
     close_popups
     ui_refresh 2>/dev/null && { on_rewards || { back; sleep 1.2; }; }
     log INFO "픽셀 리워드 탭 y=$y (${n}번째)"
@@ -2984,6 +3091,82 @@ scan_kind() { # scan_kind "<scan>"
     [ "${b:-0}" -gt 0 ] 2>/dev/null && k="REWARD_MAIN"
   fi
   printf '%s' "$k"
+}
+
+# KCP 본인인증 팝업(교환 센터 출금 인증) 판독 — 흰 카드의 분홍 '계속'(49.8%,54.1%) + 아래 회색 '나중에'(49.9%,59.9%)
+scan_kcp() { # scan_kcp "<scan>" → 1/0
+  local v
+  v=$(printf '%s\n' "$1" | sed -n 's/.*KCP=\([01]\).*/\1/p')
+  printf '%s' "${v:-0}"
+}
+
+# KCP 본인인증 팝업 닫기 — 분홍 '계속'은 절대 누르지 않는다.
+#   12-17 실측(1440x3120 환산): 카드 x 228..1141, y 1137..1982 / '계속' 중심 (718,1689)=54.1% / '나중에' 중심 (718,1870)=59.9%
+#   UI 덤프가 되면 글자 '나중에' exact, 블라인드면 (50%, 59.9%) 좌표.
+dismiss_kcp_modal() { # 0=닫힘(또는 없음), 1=안 닫힘
+  local i=0 sc
+  while [ "$i" -lt 2 ]; do
+    i=$((i + 1))
+    if [ "${UI_OK:-0}" = "1" ] && ui_refresh && tap_text "나중에" exact; then
+      dbg "kcp_later=text"
+    else
+      tap $((W * 50 / 100)) $((H * 599 / 1000))
+      dbg "kcp_later=coord"
+    fi
+    fb_send "KCP_LATER try=$i"
+    sleep 1.4
+    sc=$(analyze_screen || true)
+    [ "$(scan_kcp "$sc")" = "1" ] || { log INFO "KCP 본인인증 팝업 → 나중에 탭으로 닫음 (${i}번째)"; return 0; }
+  done
+  log WARN "KCP 본인인증 팝업이 '나중에' 탭으로 닫히지 않음"
+  return 1
+}
+
+# 교환 센터(KCP 팝업이 떠 있던 서브 화면)에서 리워드 페이지로 복귀한다.
+#   KCP 팝업이 남아 있으면 먼저 '나중에' → back 1회 → (안 되면) 좌상단 ＜ → 포인트 탭
+recover_from_withdraw() {
+  local i=0 sc k
+  while [ "$i" -lt 2 ]; do
+    i=$((i + 1))
+    sc=$(analyze_screen || true)
+    if [ "$(scan_kcp "$sc")" = "1" ]; then dismiss_kcp_modal || true; sc=$(analyze_screen || true); fi
+    k=$(scan_kind "$sc")
+    case "$k" in REWARD_MAIN|REWARD_SCROLL) return 0 ;; esac
+    back; sleep 1.4
+    sc=$(analyze_screen || true)
+    if [ "$(scan_kcp "$sc")" = "1" ]; then dismiss_kcp_modal || true; sc=$(analyze_screen || true); fi
+    k=$(scan_kind "$sc")
+    case "$k" in REWARD_MAIN|REWARD_SCROLL) return 0 ;; esac
+    if [ "${UI_OK:-0}" = "1" ] && ui_refresh; then
+      on_rewards && return 0
+      if [ "$(wrong_screen_kind)" = "withdraw" ]; then
+        tap $((W * 70 / 1000)) $((H * 63 / 1000)); sleep 1.2   # 좌상단 ＜
+        sc=$(analyze_screen || true)
+        k=$(scan_kind "$sc")
+        case "$k" in REWARD_MAIN|REWARD_SCROLL) return 0 ;; esac
+      fi
+    fi
+  done
+  tap_rewards_tab >/dev/null 2>&1 || true
+  sleep 3
+  sc=$(analyze_screen || true)
+  k=$(scan_kind "$sc")
+  case "$k" in REWARD_MAIN|REWARD_SCROLL) return 0 ;; esac
+  return 1
+}
+
+# 스캔에 KCP 팝업이 있으면 '나중에'로 닫고 교환 센터면 리워드로 복귀. 새 스캔은 KCP_LAST_SCAN 에.
+# 반환 0=KCP 였음, 1=아니었음.
+KCP_LAST_SCAN=""
+kcp_guard() { # kcp_guard "<scan>"
+  local sc="$1"
+  [ "$(scan_kcp "$sc")" = "1" ] || return 1
+  log WARN "KCP 본인인증 팝업 감지 → 나중에로 닫고 리워드 복귀"
+  fb_send "KCP_MODAL_DETECT"
+  dismiss_kcp_modal || true
+  recover_from_withdraw || true
+  KCP_LAST_SCAN=$(analyze_screen || true)
+  return 0
 }
 
 # ── 글자 덤프 없는 미션 (12-13 실측 경로) ─────────────────────────────────────
@@ -3133,6 +3316,9 @@ ad_candidates() { # ad_candidates "<scan>" [max]
   local scan="$1" max="${2:-3}" pill out="" deferred="" b n _cy _im _tol _cards
   # 12-16 실측: 광고 카드는 화면 아래(80~90%)에 걸릴 때가 많다. 옛 상한 82% 는 그 버튼을 후보에서 지웠다.
   local hi=$((H * 93 / 100))
+  # 12-17 실측: 맨 위 레이아웃의 60~65%(≈y 1930) 주황 버튼은 '출금/교환' 진입이다 — 누르면 교환 센터→KCP 팝업(자주 뜸).
+  # 이 대역을 후보에서 빼지게 해 상단 출금 영역 오탭을 막는다.
+  local wlo=$((H * 60 / 100)) whi=$((H * 65 / 100))
   # 큰 그림 카드(잭팟·캔디병·원판 등 이벤트)는 광고가 아니다. 누르면 웹뷰 이벤트가 열려 닫는 데 수분이 걸린다.
   _im=$(printf '%s\n' "$scan" | sed -n 's/.*IMGC=\([^ ]*\).*/\1/p')
   _cards=$(printf '%s\n' "$scan" | sed -n 's/.*CARDS=\([^ ]*\).*/\1/p')
@@ -3154,6 +3340,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
     # 12-16 실측: 광고 카드는 '배너 위 카드' 규칙이 짚는 카드(영상 시청 등)의 바로 다음 카드다.
     # 배너 위 카드가 광고가 아니면 한 장 아래를 먼저 시도한다(가짜 적립 5/40 를 만든 위치).
     b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v p="$pill" '$1+0>p+5 { print; exit }')
+    if [ -n "$b" ] && [ "$b" -ge "$wlo" ] && [ "$b" -le "$whi" ]; then b=""; fi
     if [ -n "$b" ]; then
       # 12-16 실측: 캔디병 카드처럼 그림(IMGC)이 큰 카드의 버튼을 누르면 이벤트가 열린다 — 후보에서 뺀다
       case "$_im" in
@@ -3176,7 +3363,8 @@ ad_candidates() { # ad_candidates "<scan>" [max]
     n=$(printf '%s\n' $out | grep -c . || true)
     [ "${n:-0}" -ge "$max" ] && break
     case " $out " in *" $b "*) continue ;; esac
-    # 그림 카드(IMGC) 안의 버튼은 제외
+    # 상단 출금/교환 버튼 대역(y 60~65%)은 절대 누르지 않는다
+    [ "$b" -ge "$wlo" ] && [ "$b" -le "$whi" ] && continue
     case "$_im" in
       ''|none) : ;;
       *) if printf '%s' "$_im" | tr ',' '\n' | awk -v y="$b" -F: '{ if (y+0 >= $1+0 && y+0 <= $2+0) f=1 } END { exit f?0:1 }'; then continue; fi ;;
@@ -3195,6 +3383,8 @@ ad_candidates() { # ad_candidates "<scan>" [max]
     case " $out " in *" $b "*) continue ;; esac
     out="${out:+$out }$b"
   done
+  # 상단 출금/교환 대역은 확정 광고(ad_card_y) 경로로도 다시 들어올 수 있어 최종 출력에서도 뺀다
+  out=$(printf '%s\n' $out | awk -v lo="$wlo" -v hi="$whi" 'NF && !($1+0>=lo && $1+0<=hi)' | tr '\n' ' ')
   printf '%s\n' $out | head -n "$max"
 }
 
@@ -3255,6 +3445,14 @@ blind_ad_close() { # 0=리워드 복귀 확인, 1=실패
     act=$(fg_act)
     if [ "$kind" = "REWARD_MAIN" ] || { [ "$kind" = "REWARD_SCROLL" ] && [ "$fg" = "$PKG" ]; }; then
       return 0
+    fi
+    # KCP 본인인증 팝업(교환 센터) — ADBAR=1 · MODALC=0 이라 광고 닫기 좌표를 누르면 안 된다
+    if [ "$(scan_kcp "$scan")" = "1" ]; then
+      log INFO "KCP 본인인증 팝업 → 나중에로 닫고 복귀 (${try}번째)"
+      fb_send "KCP_MODAL_IN_ADCLOSE try=$try"
+      dismiss_kcp_modal || true
+      recover_from_withdraw || true
+      continue
     fi
     if is_ad_activity "$act"; then
       # 추가 리워드 팝업(광고 위 흰 카드)이 떠 있으면 '나중에 하기'
@@ -3332,6 +3530,8 @@ reward_blind_flow() {
   user_using_other_app && return 2
   local scan="" kind="" ban="-1" slots="" fhash="" _i=0
   scan=$(analyze_screen) || { [ $? -eq 2 ] && return 2; scan="$scan"; }
+  # KCP 본인인증 팝업이면 '나중에'로 닫고(계속 금지) 교환 센터면 리워드로 복귀
+  if kcp_guard "$scan"; then scan="$KCP_LAST_SCAN"; fi
   kind=$(scan_kind "$scan")
   ban=$(scan_ban "$scan")
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
@@ -3357,9 +3557,11 @@ reward_blind_flow() {
     while [ "$kind" = "POPUP_MODAL" ] && [ "$_m" -lt 3 ]; do
       _m=$((_m + 1))
       _pc=$(printf '%s\n' "$scan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
-      if [ -n "$_pc" ]; then
+      if [ "$(scan_kcp "$scan")" = "1" ]; then
+        tap $((W * 50 / 100)) $((H * 599 / 1000))   # KCP 본인인증 → '나중에' ( '계속' 금지)
+      elif [ -n "$_pc" ]; then
         tap ${_pc%,*} ${_pc#*,}
-      elif ui_refresh && { tap_text "나중에 하기" exact || tap_text "확인" exact || tap_text "닫기" exact; }; then
+      elif ui_refresh && { tap_text "나중에 하기" exact || tap_text "나중에" exact || tap_text "확인" exact || tap_text "닫기" exact; }; then
         :
       else
         tap $((W * 50 / 100)) $((H * 703 / 1000))
@@ -3378,12 +3580,30 @@ reward_blind_flow() {
     fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
   fi
 
+  # 모달을 닫았는데 그 화면이 교환 센터(KCP 팝업이 떠 있던 서브 화면)면 리워드로 복귀한다
+  if kcp_guard "$scan"; then
+    scan="$KCP_LAST_SCAN"; kind=$(scan_kind "$scan"); ban=$(scan_ban "$scan")
+    slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+    fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+  fi
+  case "$kind" in REWARD_MAIN|REWARD_SCROLL) ;; *)
+    if [ "${UI_OK:-0}" = "1" ] && ui_refresh && [ "$(wrong_screen_kind)" = "withdraw" ]; then
+      log WARN "교환 센터(withdraw) 화면 → 리워드 복귀"
+      fb_send "RECOVER_FROM_WITHDRAW"
+      recover_from_withdraw || true
+      scan=$(analyze_screen || true); kind=$(scan_kind "$scan"); ban=$(scan_ban "$scan")
+      slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+      fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+    fi ;;
+  esac
+
   # 글자 기반 미션 한 바퀴 (출석·내일 예약·20분 혜택·검색 6회·시간당 추가 보상).
   # 화면을 움직이므로 배너·슬롯 판정보다 먼저 돌리고, 광고 직전에 다시 스캔한다.
   rewards_text_pass || true
   # 글자 덤프가 막혀 있으면(UI_OK=0) 내일 리워드 예약을 픽셀(회색 박스 + 주황 버튼)로 처리한다
   if [ "${UI_OK:-0}" != "1" ]; then reserve_blind_flow || true; fi
   scan=$(analyze_screen || true)
+  if kcp_guard "$scan"; then scan="$KCP_LAST_SCAN"; fi
   kind=$(scan_kind "$scan")
   ban=$(scan_ban "$scan")
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
@@ -3619,11 +3839,14 @@ reward_blind_flow() {
       # 탭 직전에 다시 스캔해 화면이 리워드인지, 이번 후보(cy) 근처에 주황 버튼이 남아있는지 확인한다
       local _fresh _fbtns _fkind
       _fresh=$(analyze_screen || true)
+      if kcp_guard "$_fresh"; then _fresh="$KCP_LAST_SCAN"; fi
       _fkind=$(scan_kind "$_fresh")
       case "$_fkind" in
         REWARD_MAIN|REWARD_SCROLL) ;;
         *)
-          sleep 1.2; _fresh=$(analyze_screen || true); _fkind=$(scan_kind "$_fresh")
+          sleep 1.2; _fresh=$(analyze_screen || true)
+          if kcp_guard "$_fresh"; then _fresh="$KCP_LAST_SCAN"; fi
+          _fkind=$(scan_kind "$_fresh")
           ;;
       esac
       case "$_fkind" in
@@ -3671,6 +3894,17 @@ reward_blind_flow() {
         return 3
       fi
       post_scan=$(analyze_screen || true)
+      # KCP 본인인증 팝업(교환 센터 출금)은 광고 아님 — '나중에'로 닫고 이 자리는 다시 누르지 않는다
+      if [ "$(scan_kcp "$post_scan")" = "1" ]; then
+        log WARN "광고 후보 y=$cy 탭 직후 KCP 본인인증 팝업 → 나중에로 닫고 복귀"
+        fb_send "KCP_MODAL_AFTER_TAP y=$cy"
+        wrong=$((wrong + 1))
+        _bad_this="${_bad_this:+$_bad_this }$cy"
+        mark_bad_card_y "$cy"
+        dismiss_kcp_modal || true
+        recover_from_withdraw || true
+        continue
+      fi
       post_kind=$(printf '%s\n' "$post_scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
       post_hash=$(printf '%s\n' "$post_scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
       post_closec=$(printf '%s\n' "$post_scan" | sed -n 's/.*CLOSE_C=\([0-9]*,[0-9]*\).*/\1/p')
@@ -3897,6 +4131,7 @@ reward_flow() {
   fi
   local _bscan=""
   _bscan=$(analyze_screen || true)
+  if kcp_guard "$_bscan"; then _bscan="$KCP_LAST_SCAN"; fi
   case "$_bscan" in
     *KIND=REWARD_MAIN*|*KIND=REWARD_SCROLL*)
       DUMP_FAIL_STREAK=0; NOT_ON_REWARDS_STREAK=0
@@ -3905,6 +4140,7 @@ reward_flow() {
   esac
   tap_rewards_tab; sleep 4
   _bscan=$(analyze_screen || true)
+  if kcp_guard "$_bscan"; then _bscan="$KCP_LAST_SCAN"; fi
   case "$_bscan" in
     *KIND=REWARD_MAIN*|*KIND=REWARD_SCROLL*|*KIND=POPUP_MODAL*)
       DUMP_FAIL_STREAK=0; NOT_ON_REWARDS_STREAK=0
@@ -4149,8 +4385,17 @@ hard_swipe() {
 
 guard_screen() { # 스와이프 사이 화면 점검
   if ! ui_refresh; then
-    local act
+    local act _gsc
     act=$(fg_act)
+    # KCP 본인인증 팝업(교환 센터 출금)이면 '나중에'로 닫고 복귀 — '계속' 금지
+    _gsc=$(analyze_screen || true)
+    if [ "$(scan_kcp "$_gsc")" = "1" ]; then
+      log WARN "KCP 본인인증 팝업 감지 → 나중에로 닫고 복귀"
+      fb_send "KCP_MODAL_IN_GUARD"
+      dismiss_kcp_modal || true
+      recover_from_withdraw || true
+      return 0
+    fi
     case "$act" in
       *Ad*|*ad*|*WebView*|*Landing*|*Reward*|*Interstitial*|*Popup*|*Browser*|*Spark*|*Bullet*|*Lynx*)
         log WARN "광고/웹뷰 화면 감지($act) → 상단 X·뒤로가기"
@@ -4168,10 +4413,17 @@ guard_screen() { # 스와이프 사이 화면 점검
     esac
     return 0
   fi
-  if ui_has_any "광고 시청" "획득하기" "추가 리워드" "나중에 하기" "축하합니다" "출석체크" "건너뛰기" "Skip" "닫기" "Close" \
+  if ui_has_any "광고 시청" "획득하기" "추가 리워드" "나중에 하기" "나중에" "축하합니다" "출석체크" "건너뛰기" "Skip" "닫기" "Close" \
      || printf '%s' "${UI_RAW:-}" | grep -qiE 'resource-id="[^"]*(ad_close|close_btn|btn_close|iv_close|skip_btn)'; then
     log WARN "피드 위 팝업/광고 감지 → 닫기"
     close_popups
+    # 팝업을 닫은 화면이 교환 센터(withdraw)면 바로 빠져나간다
+    if [ "${UI_OK:-0}" = "1" ] && ui_refresh && [ "$(wrong_screen_kind)" = "withdraw" ]; then
+      log WARN "교환 센터(withdraw) 화면 → 복귀"
+      fb_send "GUARD kind=withdraw"
+      recover_wrong_screen
+      back_to_feed
+    fi
     return 0
   fi
   local kind
@@ -4333,7 +4585,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1217a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1217b"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4994,6 +5246,13 @@ d	e')
   if y_in_cards 2136 '312:582,753:1278,1440:1893,2055:2379'; then echo "✔ 카드 안 버튼 판정(2136)"; else echo "✘ 카드 안 버튼 판정 실패"; fail=1; fi
   if y_in_cards 2650 '312:582,753:1278,1440:1893,2055:2379'; then echo "✘ 카드 밖 버튼(2650)을 카드 안으로 판정"; fail=1; else echo "✔ 카드 밖 버튼 판정(2650)"; fi
 
+  # 12-17 상단 출금/교환 버튼 대역(y 60~65%, ≈1930)은 교환 센터→KCP 팝업을 열어서 후보에서 빠져야 한다
+  c_list=$(ad_candidates 'KIND=REWARD_MAIN W=1440 H=3120 BANNER=2304 SLOTS=722:O,1490:O,1930:O,2135:O BTNS=722,1490,1930,2135 GRAYS=none CARDS=312:477,642:1248,1410:1863,1851:2064,2034:2652 GBOX=none IMGC=none HASH=x' 5 | tr '\n' ' ')
+  case " $c_list " in
+    *" 1930 "*) echo "✘ 상단 출금/교환 버튼(1930, 61.9%)이 후보에 남음 ($c_list)"; fail=1 ;;
+    *) echo "✔ 상단 출금/교환 버튼 대역(60~65%) 광고 후보 제외" ;;
+  esac
+
   # 4) 화면 크기 파싱
   local o="Physical size: 1440x3120"
   local ov
@@ -5075,7 +5334,7 @@ d	e')
     CHECKIN_DONE=0; RESERVE_DONE=0; REWARDS_TODAY=0; ADS_TODAY=0; DAILY_DATE=""; load_daily
     [ "$CHECKIN_DONE" = "1" ] && [ "$RESERVE_DONE" = "1" ] && [ "$REWARDS_TODAY" = "6" ] && [ "$ADS_TODAY" = "15" ] && echo "✔ 일일 상태 저장/복원" || { echo "✘ 일일 상태 저장/복원"; exit 1; }
     if python3 -c "import PIL" 2>/dev/null; then
-      python3 - "$STATE_DIR/t_rew.png" "$STATE_DIR/t_mod.png" "$STATE_DIR/t_ad.png" "$STATE_DIR/t_shade.png" <<'PY'
+      python3 - "$STATE_DIR/t_rew.png" "$STATE_DIR/t_mod.png" "$STATE_DIR/t_ad.png" "$STATE_DIR/t_shade.png" "$STATE_DIR/t_kcp.png" <<'PY'
 import sys
 from PIL import Image, ImageDraw
 w, h = 720, 1560
@@ -5105,6 +5364,12 @@ d4.ellipse([int(w*0.76), 260, int(w*0.88), 300], fill=(208, 205, 206))
 d4.ellipse([int(w*0.76), 380, int(w*0.88), 420], fill=(208, 205, 206))
 d4.rectangle([int(w*0.04), int(h*0.30), int(w*0.72), int(h*0.34)], fill=(150, 120, 110))
 im4.save(sys.argv[4])
+# 5) KCP 본인인증 팝업(12-17 실측 비율): 엄운 배경 + 흰 카드 + 분홍 '계속'(49.8%,54.1%) — 중심 샘플이 버튼에 걸려 MODALC=0 이 된다
+im5 = Image.new("RGB", (w, h), (25, 25, 25))
+d5 = ImageDraw.Draw(im5)
+d5.rectangle([int(w*0.159), int(h*0.364), int(w*0.838), int(h*0.635)], fill=(255, 255, 255))
+d5.rectangle([int(w*0.207), int(h*0.515), int(w*0.789), int(h*0.568)], fill=(254, 43, 86))
+im5.save(sys.argv[5])
 PY
       local r1 r2 r3
       r1=$(_analyze_png_py "$STATE_DIR/t_rew.png")
@@ -5120,6 +5385,23 @@ PY
         && echo "✔ 알림창 화면 재현(KIND=REWARD_SCROLL, CARDS=none)" || { echo "✘ 알림창 화면 재현 ($r4)"; exit 1; }
       if scan_is_reward_page "$r4"; then echo "✘ 알림창 화면을 리워드 페이지로 오인"; exit 1; else echo "✔ 알림창 화면(카드 없는 회색 슬롯) 리워드 오인 차단"; fi
       if scan_is_reward_page "$r1"; then echo "✔ 실제 리워드 페이지는 통과"; else echo "✘ 실제 리워드 페이지를 막음 ($r1)"; exit 1; fi
+      # 12-17 KCP 본인인증 팝업: MODALC=0(KIND=AD_OR_SUB) 이어도 KCP=1 로 잡혀야 한다
+      local r5
+      r5=$(_analyze_png_py "$STATE_DIR/t_kcp.png")
+      echo "$r5" | grep -q 'KCP=1' && echo "$r5" | grep -q 'MODALC=0' && echo "✔ PIL KCP 본인인증 팝업 판정(KCP=1, MODALC=0)" || { echo "✘ PIL KCP 판정 ($r5)"; exit 1; }
+      echo "$r2" | grep -q 'KCP=1' && { echo "✘ 일반 모달을 KCP로 오인 ($r2)"; exit 1; } || echo "✔ 일반 모달은 KCP=0"
+      python3 - "$STATE_DIR/t_kcp.png" "$STATE_DIR/t_kcp.raw" <<'PY'
+import struct, sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGBA")
+with open(sys.argv[2], "wb") as f:
+    f.write(struct.pack("<III", im.width, im.height, 1))
+    f.write(im.tobytes())
+PY
+      local rk_raw
+      rk_raw=$(_analyze_raw_py "$STATE_DIR/t_kcp.raw")
+      echo "$rk_raw" | grep -q 'KCP=1' && echo "✔ 순수 Python(.raw) KCP 판정" || { echo "✘ 순수 Python(.raw) KCP 판정 ($rk_raw)"; exit 1; }
+      [ "$(scan_kcp "$rk_raw")" = "1" ] && [ "$(scan_kcp "$r1")" = "0" ] && echo "✔ scan_kcp 판독" || { echo "✘ scan_kcp 판독"; exit 1; }
       python3 - "$STATE_DIR/t_rew.png" "$STATE_DIR/t_rew.raw" <<'PY'
 import struct, sys
 from PIL import Image
