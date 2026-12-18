@@ -218,6 +218,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .mcard-state{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-size:11.5px;color:var(--ink2);
   background:var(--sunk);border:1px solid var(--line2);border-radius:11px;padding:5px 10px}
 .mcard-state .dot{width:7px;height:7px;background:#ada596}
+.mcard-last{margin:4px 2px 0;font-size:10.5px;color:var(--muted)}
 .mcard-sec{margin:11px 0 0}
 .mcard-sec h3{margin:0 0 6px;font-size:10.5px;font-weight:800;letter-spacing:.01em;color:var(--muted)}
 .mcard-duties{list-style:none;display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0}
@@ -581,18 +582,60 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   font-variant-numeric:tabular-nums;vertical-align:1px}
 .jump .ja{margin-left:5px;opacity:.65}
 
-/* ---------- 지금 작업 중(라이브 바) ---------- */
-/* /status에 working이 하나라도 있고 그 갱신이 15분 안이면 피드 머리 아래에 한 줄로 뜬다. 없으면 자리를 차지하지 않는다. */
-.livebar{flex:0 0 auto;display:flex;align-items:flex-start;gap:6px;padding:6px 16px;
-  background:#fffaf0;border-bottom:1px solid #f2e5c4;font-size:11.5px;line-height:1.5;color:#7a5c14;overflow:hidden}
-.livebar .lb-bolt{flex:0 0 auto;font-size:11px;line-height:1.5;animation:pulse 1.6s infinite}
+/* ---------- 에이전트 상태 바 (2026-12-19 Agentalk 참고 개선) ---------- */
+/* 피드 머리 아래에 늘 한 줄 붙어 있다(2차 정보).
+   data-mode="working": 작업 중인 좌석(갱신 15분 안)이 있을 때 — 이름·task·경과 시간, 호박색.
+   data-mode="idle": 없을 때 — '작업 중 없음 · 온라인 N · 오프라인 N' + 최근 응답 시각, 회색.
+   '명단'을 누르면 8명 칩(#agentBar)이 펼쳐진다 — 칩을 누르면 그 멤버 카드가 열린다. */
+.livebar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:2px 12px 2px 16px;
+  background:#fbf8f1;border-bottom:1px solid var(--line2);font-size:11.5px;line-height:1.5;color:#6f675b;overflow:hidden}
+.livebar[data-mode="working"]{background:#fffaf0;border-bottom-color:#f2e5c4;color:#7a5c14}
+.livebar .lb-bolt{flex:0 0 auto;font-size:10px;line-height:1.5;color:#b3ab9d}
+.livebar[data-mode="working"] .lb-bolt{font-size:11px;color:#8a6a1f;animation:pulse 1.6s infinite}
 .livebar .lb-txt{min-width:0;flex:1 1 auto;white-space:normal;overflow-wrap:anywhere;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:700;line-height:1.5}
-.livebar .lb-txt b{font-weight:800;color:#5c4300}
+.livebar .lb-txt b{font-weight:800;color:var(--ink2)}
+.livebar[data-mode="working"] .lb-txt b{color:#5c4300}
 .livebar .lb-txt .lb-task{font-weight:600;color:#8a7136}
 .livebar .lb-txt .lb-sep{color:#c9b888;padding:0 1px}
-.livebar .lb-time{flex:0 0 auto;font-size:10.5px;line-height:1.5;font-variant-numeric:tabular-nums;color:#a08a55;padding-top:1px}
-@media (prefers-reduced-motion:reduce){.livebar .lb-bolt{animation:none}}
+.livebar .lb-txt .lb-sub{font-weight:600;color:#9a9183}
+.livebar .lb-time{flex:0 0 auto;font-size:10.5px;line-height:1.5;font-variant-numeric:tabular-nums;color:#7f786d;white-space:nowrap}
+.livebar[data-mode="working"] .lb-time{color:#a08a55}
+.livebar .lb-toggle{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);
+  background:#fff;border-radius:999px;color:var(--ink2);font-size:10px;font-weight:800;line-height:1;
+  padding:0 8px;height:28px;cursor:pointer}
+.livebar .lb-toggle:hover{background:var(--sunk)}
+.livebar .lb-toggle .lb-chev{display:inline-block;font-size:9px;transition:transform .16s}
+.livebar .lb-toggle[aria-expanded="true"]{background:var(--sunk);border-color:#ddd3c2}
+.livebar .lb-toggle[aria-expanded="true"] .lb-chev{transform:rotate(180deg)}
+/* 펼친 명단 — 8명 칩. 상태가 working → online → 한도 → 오프라인 순. 누르면 멤버 카드. */
+.agentbar-list{flex:0 0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px;
+  padding:8px 16px;background:#fbf8f1;border-bottom:1px solid var(--line2)}
+.achip{display:flex;align-items:flex-start;gap:6px;min-width:0;min-height:36px;padding:5px 8px;border:1px solid var(--line);
+  border-radius:11px;background:#fff;cursor:pointer;text-align:left}
+.achip:hover{background:var(--sunk)}
+.achip[data-state="working"]{background:#fffaf0;border-color:#f0e0b0}
+.achip[data-state="offline"],.achip[data-state="limit"],.achip[data-state="blocked"],.achip[data-state="unknown"]{opacity:.66}
+.achip .adot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;margin-top:4px;background:#cdc7d2}
+.achip[data-state="online"] .adot{background:var(--ok)}
+.achip[data-state="working"] .adot{background:var(--warn);animation:pulse 1.8s infinite}
+.achip[data-state="limit"] .adot{background:#d9822b}
+.achip[data-state="blocked"] .adot{background:#cc5a5a}
+.achip[data-state="offline"] .adot{background:#b0a9b6}
+.achip .aid{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:1px;line-height:1.3}
+.achip .aid .an{display:flex;align-items:baseline;gap:4px;min-width:0}
+.achip .aid b{font-size:11px;font-weight:800;color:var(--ink);white-space:nowrap;letter-spacing:-.01em}
+.achip .aid .ast{font-size:9.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+.achip[data-state="working"] .aid .ast{color:#8a6a1f}
+.achip .aid .asub,.achip .aid .alr{font-size:9.5px;color:#7f786d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.achip .aid .asub{color:#8a7136;font-weight:700}
+@media (max-width:900px){
+  .livebar{padding:3px 10px 3px 12px}
+  .livebar .lb-toggle{padding:0 7px;font-size:9.5px}
+  .agentbar-list{display:flex;flex-wrap:nowrap;align-items:stretch;gap:6px;overflow-x:auto;padding:7px 12px;scroll-snap-type:x proximity}
+  .achip{flex:0 0 auto;min-width:128px;max-width:176px;min-height:44px;scroll-snap-align:start}
+}
+@media (prefers-reduced-motion:reduce){.livebar .lb-bolt{animation:none}.achip[data-state="working"] .adot{animation:none}.livebar .lb-toggle .lb-chev{transition:none}}
 
 /* ---------- 답장 인용(원문 한 줄) ---------- */
 /* 메시지 위에 원문 발신자 + 한 줄 스니펫을 붙이고, 누르면 원문으로 점프한다(Discord Replies 방식). */
@@ -905,7 +948,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   /* 필터 칩과 그 안의 ×도 누를 수 있는 높이(40px)를 준다 — 폭은 3px만 는다 */
   .filt{min-height:40px;padding:2px 0 2px 8px;gap:3px}
   .filt button{min-width:28px;min-height:36px;padding:0;display:inline-grid;place-items:center;font-size:15px}
-  .livebar{padding:5px 12px;font-size:11px}
+  .livebar{padding:3px 10px 3px 12px;font-size:11px}
   .mention-pop{left:8px;right:8px;width:auto;max-height:min(34vh,240px)}
   .f-list{padding:12px 12px 10px;gap:11px}
   .f-item{max-width:94%}
@@ -1092,7 +1135,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <span class="cnt" id="feedCnt">0</span>
           <span class="live" id="live2" data-on=""><i></i></span>
         </div>
-        <div class="livebar" id="liveBar" role="status" aria-live="polite" hidden><span class="lb-bolt" aria-hidden="true">⚡</span><span class="lb-txt" id="liveBarTxt"></span><span class="lb-time" id="liveBarTime"></span></div>
+        <div class="livebar" id="liveBar" data-mode="idle" role="status" aria-live="polite"><span class="lb-bolt" id="liveBarBolt" aria-hidden="true">●</span><span class="lb-txt" id="liveBarTxt">상태 불러오는 중…</span><span class="lb-time" id="liveBarTime"></span><button class="lb-toggle" id="liveBarToggle" type="button" aria-expanded="false" aria-controls="agentBar" aria-label="에이전트 8명 상태 명단 펼치기" title="에이전트 8명 상태 명단" hidden>명단<span class="lb-chev" aria-hidden="true">▾</span></button></div>
+        <div class="agentbar-list" id="agentBar" role="group" aria-label="에이전트 상태 명단" hidden></div>
         <div class="f-list" id="feed" aria-live="polite"></div>
         <button class="jump" id="jump" type="button" hidden>새 메시지 ↓</button>
         <div class="chips" id="chips">
@@ -1530,6 +1574,7 @@ const filtEl = $("#filt"), filtName = $("#filtName"), filtTeam = $("#filtTeam"),
 const usageEls = { pickle: $("#usagePickle"), ai: $("#usageAi"), free: $("#usageFree") };
 const formEl = $("#form"), inputEl = $("#input"), sendBtn = $("#send"), chipsEl = $("#chips");
 const liveBarEl = $("#liveBar"), liveBarTxt = $("#liveBarTxt"), liveBarTime = $("#liveBarTime");
+const liveBarBolt = $("#liveBarBolt"), liveBarToggle = $("#liveBarToggle"), agentBarEl = $("#agentBar");
 const failChipEl = $("#failChip"), failChipNum = $("#failChipNum");
 const replyBarEl = $("#replyBar"), replyBarTxt = $("#replyBarTxt"), replyCancelEl = $("#replyCancel");
 const mentionPopEl = $("#mentionPop");
@@ -2216,6 +2261,7 @@ function memberCardHTML(key) {
       </div>
     </div>
     <p class="mcard-state" data-state="${state}"><i class="dot" id="mcardDot" style="background:${stateDot(state)}"></i><span id="mcardStateTxt">${esc(stateTxt)}${g.ts ? " · " + rel(g.ts) : ""}</span></p>
+    <p class="mcard-last" id="mcardLast">${esc(mcardLastTxt(key))}</p>
     <div class="mcard-sec dsec" data-daily-box="${key}">${dailySectionHTML(key)}</div>
     <div class="mcard-sec">
       <h3>맡은 업무</h3>
@@ -2299,6 +2345,8 @@ function syncMemberState() {
   const stateTxt = unavail ? (quota.label || STATE_TXT[state]) : STATE_TXT[state];
   const txt = $("#mcardStateTxt"), dot = $("#mcardDot"), box = mcardInner.querySelector(".mcard-state");
   if (txt) txt.textContent = stateTxt + (g.ts ? " · " + rel(g.ts) : "");
+  const lastEl = $("#mcardLast");
+  if (lastEl) lastEl.textContent = mcardLastTxt(mcardKey);
   if (dot) dot.style.background = stateDot(state);
   if (box) box.dataset.state = state;
   /* 상태가 바뀌면 멘션 버튼도 좌석·멘션 칩과 같은 기준으로 잠그거나 되살린다 */
@@ -2521,7 +2569,7 @@ document.addEventListener("click", (e) => {
   if (!window.matchMedia("(min-width:901px)").matches) return;
   const t = e.target;
   if (!t || !t.closest) return;
-  if (t.closest("#mcard") || t.closest(".seat") || t.closest("#roomChip") || t.closest("#decChip")) return;
+  if (t.closest("#mcard") || t.closest(".seat") || t.closest("#agentBar") || t.closest("#liveBar") || t.closest("#roomChip") || t.closest("#decChip")) return;
   closeMember();
 });
 
@@ -2717,9 +2765,13 @@ function renderStatus(val) {
   renderLiveBar();
 }
 
-/* ---------- 지금 작업 중(라이브 바) ---------- */
-/* /status에 working인 좌석이 있을 때만 피드 머리 아래에 한 줄로 보여 준다.
-   브리지가 죽어 상태가 멈춘 경우를 위해 마지막 갱신이 RECENT_MS(15분)보다 오래된 working은 빼는다. */
+/* ---------- 에이전트 상태 바 (2026-12-19 Agentalk 참고 개선) ---------- */
+/* 피드 머리 아래에 늘 한 줄 붙어 있다.
+   · data-mode="working": 작업 중인 좌석(갱신 15분 안)이 있으면 이름·task·경과 시간(호박색).
+   · data-mode="idle": 없으면 '작업 중 없음 · 온라인 N · 오프라인 N' + 최근 응답 시각(회색).
+   · '명단'을 누르면 8명 칩(#agentBar)이 펼쳐진다 — 칩을 누르면 그 멤버 카드가 열린다.
+   상태는 좌석과 같은 기준(statusOf + seatQuota)을 쓰고, 마지막 응답 시각은 최근 /messages 중
+   그 좌석이 남긴 마지막 메시지의 ts를 쓴다(상태 갱신 시각 updatedAt 과 섞지 않는다). */
 function fmtElapsed(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
   return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
@@ -2736,34 +2788,143 @@ function liveWorkers() {
   });
   return out;
 }
+function lastReplyMap() {
+  const out = {};
+  for (const m of msgs) {
+    if (!m || m.senderType === "user") continue;
+    const k = senderKey(m);
+    if (!M[k]) continue;
+    const ts = numOf(m.ts) || 0;
+    if (ts > (out[k] || 0)) out[k] = ts;
+  }
+  return out;
+}
+function lastReplyTxt(ts) {
+  return ts ? "마지막 응답 " + rel(ts) : "응답 기록 없음";
+}
+function mcardLastTxt(key) {
+  const ts = lastReplyMap()[key] || 0;
+  return ts ? "마지막 응답 · " + rel(ts) + " (" + stamp(ts) + ")" : "마지막 응답 기록 없음";
+}
+const AGENT_STATE_RANK = { working: 0, online: 1, idle: 1, limit: 2, blocked: 3, offline: 4, unknown: 5 };
+function agentBarRows() {
+  const val = lastStatusVal || {};
+  const replies = lastReplyMap();
+  return TEAM.map((t, i) => {
+    const g = statusOf(t, val);
+    const st = g.node || {};
+    const quota = seatQuota(t, g, g.state);
+    const out = !!(quota.label && g.state !== "working");
+    const state = out ? quota.state : g.state;
+    const stale = state === "working" && !!g.ts && Date.now() - g.ts > RECENT_MS;
+    const stateText = stale ? "작업 중 · 오래됨"
+      : out ? (quota.label === "차단" ? "차단됨" : quota.label) : (STATE_TXT[state] || "확인 전");
+    return {
+      key: t.key, name: t.name, color: t.color, order: i, state, stateText, stale,
+      task: String(st.task || st.bubble || "").trim(),
+      ts: g.ts || 0, lastReply: replies[t.key] || 0
+    };
+  }).sort((a, b) => (AGENT_STATE_RANK[a.state] ?? 9) - (AGENT_STATE_RANK[b.state] ?? 9) || a.order - b.order);
+}
 let liveSig = "";
-function renderLiveBar() {
-  if (!liveBarEl) return;
-  const ws = liveWorkers();
-  if (!ws.length) {
-    liveBarEl.hidden = true;
-    liveBarTxt.textContent = "";
-    liveBarTime.textContent = "";
-    liveSig = "";
+let agentBarSig = "";
+let agentBarOpen = false;
+function agentChipHTML(r) {
+  const task = r.state === "working" && r.task
+    ? `<span class="asub" title="${esc(r.task)}">${esc(r.task)}</span>` : "";
+  const title = `${r.name} · ${r.stateText}` + (r.task ? ` — ${r.task}` : "") +
+    ` · ${lastReplyTxt(r.lastReply)}` + (r.lastReply ? ` (${stamp(r.lastReply)})` : "") +
+    (r.ts ? ` · 상태 갱신 ${stamp(r.ts)}` : "") + " · 멤버 카드 열기";
+  return `<button class="achip" type="button" data-key="${r.key}" data-state="${r.state}" style="--c:${r.color}" title="${esc(title)}" aria-label="${esc(title)}">
+      <i class="adot" aria-hidden="true"></i>
+      <span class="aid"><span class="an"><b>${esc(r.name)}</b><span class="ast">${esc(r.stateText)}</span></span>${task}<span class="alr">${esc(lastReplyTxt(r.lastReply))}</span></span>
+    </button>`;
+}
+function renderAgentBar(rows) {
+  if (!agentBarEl) return;
+  if (!agentBarOpen) {
+    if (!agentBarEl.hidden) { agentBarEl.hidden = true; agentBarEl.innerHTML = ""; }
+    agentBarSig = "";
     return;
   }
-  const sig = ws.map((w) => w.key + "|" + w.task + "|" + w.since).join("~");
+  const sig = rows.map((r) => [r.key, r.state, r.stateText, r.task, r.lastReply].join("|")).join("~");
+  if (sig !== agentBarSig) {
+    agentBarSig = sig;
+    agentBarEl.innerHTML = rows.map(agentChipHTML).join("");
+  } else {
+    agentBarEl.querySelectorAll(".achip .alr").forEach((el) => {
+      const chip = el.closest(".achip");
+      const r = chip && rows.find((x) => x.key === chip.dataset.key);
+      if (r) el.textContent = lastReplyTxt(r.lastReply);
+    });
+  }
+  agentBarEl.hidden = false;
+}
+function renderLiveBar() {
+  if (!liveBarEl) return;
+  if (!lastStatusVal) {
+    liveBarEl.dataset.mode = "idle";
+    if (liveBarBolt) liveBarBolt.textContent = "●";
+    liveBarTxt.textContent = "상태 불러오는 중…";
+    liveBarTime.textContent = "";
+    if (liveBarToggle) liveBarToggle.hidden = true;
+    renderAgentBar([]);
+    return;
+  }
+  if (liveBarToggle) liveBarToggle.hidden = false;
+  const ws = liveWorkers();
+  const rows = agentBarRows();
+  const workingN = rows.filter((r) => r.state === "working").length;
+  const onlineN = rows.filter((r) => r.state === "online" || r.state === "idle").length;
+  const offlineN = Math.max(0, rows.length - workingN - onlineN);
+  const replies = lastReplyMap();
+  const latestReply = Object.keys(replies).reduce((mx, k) => Math.max(mx, replies[k] || 0), 0);
+  const mode = ws.length ? "working" : "idle";
+  const oldest = Math.min.apply(null, ws.map((w) => w.since).filter(Boolean));
+  const sig = [mode, rows.length, workingN, onlineN, offlineN, latestReply].join("|") + "~" +
+    rows.map((r) => r.key + "|" + r.state + "|" + r.stateText).join(",") + "~" +
+    ws.map((w) => w.key + "|" + w.task + "|" + w.since).join("~");
   if (sig !== liveSig) {
     liveSig = sig;
-    const show = ws.slice(0, 2);
-    const parts = show.map((w) => {
-      const task = w.task.length > 34 ? w.task.slice(0, 34).trim() + "…" : w.task;
-      return "<b>" + esc(w.name) + "</b>" + (task ? " <span class=\"lb-task\">· " + esc(task) + "</span>" : "");
-    });
-    let html = "작업 중: " + parts.join("<span class=\"lb-sep\"> / </span>");
-    if (ws.length > show.length) html += "<span class=\"lb-sep\"> · </span>외 " + (ws.length - show.length) + "명";
-    liveBarTxt.innerHTML = html;
-    liveBarTxt.title = ws.map((w) => w.name + (w.task ? " — " + w.task : "")).join("\n");
+    liveBarEl.dataset.mode = mode;
+    if (liveBarBolt) liveBarBolt.textContent = mode === "working" ? "⚡" : "●";
+    if (mode === "working") {
+      const show = ws.slice(0, 2);
+      const parts = show.map((w) => {
+        const task = w.task.length > 34 ? w.task.slice(0, 34).trim() + "…" : w.task;
+        return "<b>" + esc(w.name) + "</b>" + (task ? " <span class=\"lb-task\">· " + esc(task) + "</span>" : "");
+      });
+      let html = "작업 중: " + parts.join("<span class=\"lb-sep\"> / </span>");
+      if (ws.length > show.length) html += "<span class=\"lb-sep\"> · </span>외 " + (ws.length - show.length) + "명";
+      html += "<span class=\"lb-sub\"> · 온라인 " + onlineN + " · 오프라인 " + offlineN + "</span>";
+      liveBarTxt.innerHTML = html;
+      liveBarTxt.title = ws.map((w) => w.name + (w.task ? " — " + w.task : "")).join("\n");
+    } else {
+      const wTxt = workingN ? "작업 중 <b>" + workingN + "</b>" : "작업 중 없음";
+      liveBarTxt.innerHTML = wTxt + " <span class=\"lb-sep\">·</span> 온라인 <b>" + onlineN +
+        "</b> <span class=\"lb-sep\">·</span> 오프라인 <b>" + offlineN + "</b>";
+      liveBarTxt.title = "지금 작업 중인 에이전트가 없어요. 명단을 누르면 8명의 상태와 마지막 응답을 볼 수 있어요.";
+    }
   }
-  liveBarEl.hidden = false;
-  const oldest = Math.min.apply(null, ws.map((w) => w.since || 0).filter(Boolean));
-  liveBarTime.textContent = isFinite(oldest) ? fmtElapsed(Date.now() - oldest) : "";
+  liveBarTime.textContent = mode === "working"
+    ? (isFinite(oldest) && oldest ? fmtElapsed(Date.now() - oldest) : "")
+    : (latestReply ? "최근 응답 " + rel(latestReply) : "");
+  if (liveBarToggle) liveBarToggle.setAttribute("aria-expanded", agentBarOpen ? "true" : "false");
+  renderAgentBar(rows);
+  const ml = $("#mcardLast");
+  if (ml && mcardKey) ml.textContent = mcardLastTxt(mcardKey);
 }
+if (liveBarToggle) liveBarToggle.addEventListener("click", () => {
+  agentBarOpen = !agentBarOpen;
+  liveBarToggle.setAttribute("aria-expanded", agentBarOpen ? "true" : "false");
+  liveBarToggle.setAttribute("aria-label", "에이전트 8명 상태 명단 " + (agentBarOpen ? "접기" : "펼치기"));
+  agentBarSig = "";
+  renderLiveBar();
+});
+if (agentBarEl) agentBarEl.addEventListener("click", (e) => {
+  const c = e.target.closest(".achip");
+  if (c) openMember(c.dataset.key);
+});
 
 /* ---------- activity feed ---------- */
 function senderKey(m) {
@@ -3469,6 +3630,7 @@ function renderFeed(val, opts) {
   arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   msgs = arr.slice(-120);
   msgIndex = new Map(msgs.map((m) => [m.key, m]));
+  renderLiveBar();   /* 상태 바의 '마지막 응답 시각'을 새 메시지에 맞춰 갱신(스크롤은 건드리지 않는다) */
   seedRoomReads();   /* 처음 보는 방은 과거 글을 안 본 글로 세지 않는다 */
   /* 지금 보고 있는 방 대화만 센다 — 전체(main)도 다른 방 대화를 섞지 않는다(그 방은 그 방 안에서만).
      방↔피드가 같은 기준을 쓰게 scope 하나로 묶는다. */
@@ -4988,6 +5150,7 @@ window.__office = {
       key: mcardKey, name: M[mcardKey].name, open: panelOpen && !mcardEl.hidden,
       duties: [...mcardInner.querySelectorAll("#mcardDuties li")].map((li) => li.textContent),
       state: (mcardInner.querySelector("#mcardStateTxt") || {}).textContent || "",
+      last: (mcardInner.querySelector("#mcardLast") || {}).textContent || "",
       live: (mcardInner.querySelector(".mcard-live") || {}).textContent || ""
     };
   },
@@ -5000,11 +5163,45 @@ window.__office = {
   get liveBar() {
     return {
       visible: !!(liveBarEl && !liveBarEl.hidden),
+      mode: liveBarEl ? liveBarEl.dataset.mode : "",
       text: liveBarTxt ? liveBarTxt.textContent : "",
       html: liveBarTxt ? liveBarTxt.innerHTML : "",
       time: liveBarTime ? liveBarTime.textContent : "",
       workers: liveWorkers().map((w) => ({ key: w.key, name: w.name, task: w.task }))
     };
+  },
+  /* 2026-12-19 에이전트 상태 바 검수: 요약·펼침 명단·칩별 상태/마지막 응답. */
+  get statusBar() {
+    const rows = agentBarRows();
+    const isOn = (r) => r.state === "online" || r.state === "idle";
+    return {
+      mode: liveBarEl ? liveBarEl.dataset.mode : "",
+      text: liveBarTxt ? liveBarTxt.textContent : "",
+      time: liveBarTime ? liveBarTime.textContent : "",
+      expanded: agentBarOpen,
+      expandedAttr: liveBarToggle ? liveBarToggle.getAttribute("aria-expanded") : null,
+      toggleHidden: !!(liveBarToggle && liveBarToggle.hidden),
+      summary: {
+        working: rows.filter((r) => r.state === "working").length,
+        online: rows.filter(isOn).length,
+        offline: rows.filter((r) => r.state !== "working" && !isOn(r)).length
+      },
+      agents: rows.map((r) => ({ key: r.key, name: r.name, state: r.state, stateText: r.stateText,
+        task: r.task, lastReply: r.lastReply, lastReplyText: lastReplyTxt(r.lastReply) })),
+      chips: [...document.querySelectorAll("#agentBar .achip")].map((c) => ({
+        key: c.dataset.key, state: c.dataset.state, text: c.textContent.replace(/\s+/g, " ").trim()
+      }))
+    };
+  },
+  toggleStatusBar(on) {
+    agentBarOpen = typeof on === "boolean" ? on : !agentBarOpen;
+    if (liveBarToggle) {
+      liveBarToggle.setAttribute("aria-expanded", agentBarOpen ? "true" : "false");
+      liveBarToggle.setAttribute("aria-label", "에이전트 8명 상태 명단 " + (agentBarOpen ? "접기" : "펼치기"));
+    }
+    agentBarSig = "";
+    renderLiveBar();
+    return this.statusBar;
   },
   get failFilter() { return failOnly; },
   get failCount() { return roomFailedCount(currentRoom); },
