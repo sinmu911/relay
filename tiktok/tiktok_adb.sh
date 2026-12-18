@@ -2290,7 +2290,16 @@ except Exception:
 # 12-18 실측: '광고 시청하고 획득하기' 모달에서 제목 글자 1개 점(0.65,0.42)이 스쳐 min9<200 으로 누락되던 문제 수정.
 # 9개 중 7개 이상 밝은 카드 배경(>=200)이면 모달로 인정하되 KCP 팝업(kcp=1)은 제외한다.
 bright_cnt = sum(1 for v in center_pts if v >= 200)
-modalc = 1 if (bright_cnt >= 7 and kcp == 0) else 0
+# 12-19 실측: '출석체크 미션 재도전' 등 작은 중앙 모달(y=0.38~0.56)은 y=0.62가 딤 영역에 빠져 누락되던 문제 보완
+small_modal_pts = [sum(im.getpixel((int(w * xf), int(h * yf)))[:3]) / 3 for yf in (0.39, 0.45, 0.50, 0.54) for xf in (0.25, 0.50, 0.75)]
+small_below_lum = sum(im.getpixel((int(w * 0.50), int(h * 0.58)))[:3]) / 3
+is_small_modal = (
+    edge_avg < 105
+    and kcp == 0
+    and sum(1 for v in small_modal_pts if v >= 220) >= 9
+    and small_below_lum <= 120
+)
+modalc = 1 if ((bright_cnt >= 7 or is_small_modal) and kcp == 0) else 0
 # 12-18 실측(2): '친구 초대하고 사이좋게 나눠 받기' 등 하단 바텀시트(상단 딤 60~165 + 하단 좌우 여백 흰색 >=235)도 POPUP_MODAL 로 분류한다.
 top_dim_pts = [sum(im.getpixel((int(w * 0.50), int(h * yf)))[:3]) / 3 for yf in (0.20, 0.25, 0.30, 0.35)]
 sheet_side_pts = [sum(im.getpixel((int(w * xf), int(h * yf)))[:3]) / 3 for yf in (0.60, 0.70, 0.80) for xf in (0.05, 0.95)]
@@ -2299,7 +2308,7 @@ is_sheet_modal = (
     and all(60 <= v <= 165 for v in top_dim_pts)
     and sum(1 for v in sheet_side_pts if v >= 235) >= 4
 )
-is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1) or is_sheet_modal
+is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1) or is_small_modal or is_sheet_modal
 
 # 화면 종류 판정 (실제 하늘색 배너가 보일 때만 REWARD_MAIN — 상단 원판/돼지저금통 오탐 방지)
 kind = "AD_OR_SUB"
@@ -2690,9 +2699,17 @@ with open(sys.argv[1], "rb") as f:
     except Exception:
         kcp = 0
 
-    # 모달 판정: 9개 점 중 7개 이상 밝은 카드(>=200)여야 하며(글자 1~2점 스침 허용), KCP 팝업은 제외한다.
+    # 모달 판정: 9개 점 중 7개 이상 밝은 카드(>=200)이거나 작은 중앙 모달(y=0.38~0.56)이어야 하며, KCP 팝업은 제외한다.
     bright_cnt = sum(1 for v in center_pts if v >= 200)
-    modalc = 1 if (bright_cnt >= 7 and kcp == 0) else 0
+    small_modal_pts = [sum(px(int(w * xf), int(h * yf))) / 3 for yf in (0.39, 0.45, 0.50, 0.54) for xf in (0.25, 0.50, 0.75)]
+    small_below_lum = sum(px(int(w * 0.50), int(h * 0.58))) / 3
+    is_small_modal = (
+        edge_avg < 105
+        and kcp == 0
+        and sum(1 for v in small_modal_pts if v >= 220) >= 9
+        and small_below_lum <= 120
+    )
+    modalc = 1 if ((bright_cnt >= 7 or is_small_modal) and kcp == 0) else 0
     # 하단 바텀시트 모달(상단 딤 + 하단 좌우 여백 흰색)도 POPUP_MODAL 로 분류한다.
     top_dim_pts = [sum(px(int(w * 0.50), int(h * yf))) / 3 for yf in (0.20, 0.25, 0.30, 0.35)]
     sheet_side_pts = [sum(px(int(w * xf), int(h * yf))) / 3 for yf in (0.60, 0.70, 0.80) for xf in (0.05, 0.95)]
@@ -2701,7 +2718,7 @@ with open(sys.argv[1], "rb") as f:
         and all(60 <= v <= 165 for v in top_dim_pts)
         and sum(1 for v in sheet_side_pts if v >= 235) >= 4
     )
-    is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1) or is_sheet_modal
+    is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1) or is_small_modal or is_sheet_modal
 
     kind = "AD_OR_SUB"
     if is_modal:
@@ -3579,8 +3596,10 @@ reward_blind_flow() {
         tap $((W * 50 / 100)) $((H * 599 / 1000))   # KCP 본인인증 → '나중에' ( '계속' 금지)
       elif [ -n "$_pc" ]; then
         tap ${_pc%,*} ${_pc#*,}
-      elif ui_refresh && { tap_text "나중에 하기" exact || tap_text "나중에" exact || tap_text "확인" exact || tap_text "닫기" exact; }; then
+      elif ui_refresh && { tap_text "나중에 하기" exact || tap_text "나중에" exact || tap_text "확인하기" exact || tap_text "확인" exact || tap_text "닫기" exact; }; then
         :
+      elif [ "$_m" -eq 1 ]; then
+        tap $((W * 50 / 100)) $((H * 538 / 1000))
       else
         tap $((W * 50 / 100)) $((H * 703 / 1000))
       fi
@@ -4603,7 +4622,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1218b"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
