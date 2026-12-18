@@ -2268,9 +2268,6 @@ for y in (int(h * 0.42), int(h * 0.52), int(h * 0.62)):
         center_pts.append((r + g + b) // 3)
 edge_avg = sum(edge_pts) // len(edge_pts)
 center_avg = sum(center_pts) // len(center_pts)
-min9 = min(center_pts)
-modalc = 1 if min9 >= 200 else 0
-is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
 
 # KCP 본인인증 팝업(출금 인증, 12-17 실측): 흰 카드 중앙의 분홍 '계속' 버튼(중심 49.8%,54.1%, rgb≈254,43,86)과
 # 그 아래 회색 글자 '나중에'(중심 49.9%,59.9%). '계속'을 누르면 KCP 페이지로 나가므로 절대 누르지 않는다.
@@ -2289,6 +2286,12 @@ try:
         kcp = 1
 except Exception:
     kcp = 0
+
+# 12-18 실측: '광고 시청하고 획득하기' 모달에서 제목 글자 1개 점(0.65,0.42)이 스쳐 min9<200 으로 누락되던 문제 수정.
+# 9개 중 7개 이상 밝은 카드 배경(>=200)이면 모달로 인정하되 KCP 팝업(kcp=1)은 제외한다.
+bright_cnt = sum(1 for v in center_pts if v >= 200)
+modalc = 1 if (bright_cnt >= 7 and kcp == 0) else 0
+is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
 
 # 화면 종류 판정 (실제 하늘색 배너가 보일 때만 REWARD_MAIN — 상단 원판/돼지저금통 오탐 방지)
 kind = "AD_OR_SUB"
@@ -2661,12 +2664,6 @@ with open(sys.argv[1], "rb") as f:
             center_pts.append((r + g + b) // 3)
     edge_avg = sum(edge_pts) // len(edge_pts)
     center_avg = sum(center_pts) // len(center_pts)
-    # 모달 판정: 중앙에 "밝은 카드"가 꽉 차 있어야 한다(min9).
-    # 예전 기준(중앙 평균만)은 광고 영상(어두운 배경 + 밝은 자막)을 모달로 오판해
-    # 닫기 버튼 대신 50%,69% 를 계속 눌러 AD_CLOSE_FAIL 을 만들었다(12-13 실측).
-    min9 = min(center_pts)
-    modalc = 1 if min9 >= 200 else 0
-    is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
 
     # KCP 본인인증 팝업(출금 인증, 12-17 실측) — 흰 카드의 분홍 '계속'(49.8%,54.1%)과 아래 '나중에'(49.9%,59.9%).
     # 중심 샘플(52%)이 분홍 버튼에 걸려 min9<200 → MODALC=0 이 되므로 KIND 와 별개로 KCP=1 을 낸다.
@@ -2684,6 +2681,11 @@ with open(sys.argv[1], "rb") as f:
             kcp = 1
     except Exception:
         kcp = 0
+
+    # 모달 판정: 9개 점 중 7개 이상 밝은 카드(>=200)여야 하며(글자 1~2점 스침 허용), KCP 팝업은 제외한다.
+    bright_cnt = sum(1 for v in center_pts if v >= 200)
+    modalc = 1 if (bright_cnt >= 7 and kcp == 0) else 0
+    is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
 
     kind = "AD_OR_SUB"
     if is_modal:
@@ -4585,7 +4587,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1217b"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1218a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
