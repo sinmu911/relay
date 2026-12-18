@@ -3103,6 +3103,12 @@ function writeRoomScroll(room, rec) {
 function setFeedScrollTop(top) {
   feedEl.style.scrollBehavior = "auto";
   feedEl.scrollTop = top;
+  /* 한 번에 안 먹히는 브라우저가 있다(iOS Safari·flex 스크롤러). 값이 그대로 남지 않았으면
+     같은 목표로 scrollTo 를 한 번 더 민다 — 애니메이션 없이. */
+  if (Math.abs(feedEl.scrollTop - top) > 2 && typeof feedEl.scrollTo === "function") {
+    try { feedEl.scrollTo({ top, left: 0, behavior: "auto" }); }
+    catch (e) { try { feedEl.scrollTo(0, top); } catch (e2) {} }
+  }
   void feedEl.offsetHeight;
   feedEl.style.scrollBehavior = "";
 }
@@ -3112,6 +3118,34 @@ function stickBottom() {
   if (!feedEl || !feedEl.clientHeight) return;
   setFeedScrollTop(feedEl.scrollHeight);
 }
+/* 전송 직후 — 내가 보낸 메시지는 어떤 상태에서도 화면 맨 아래에 남는다.
+   2026-12-18 서준님 "내가 채팅하고 엔터치면 맨아래로 안내려간다":
+   기존에는 렌더 경로(renderFeed)의 stick 판정에만 기대었다. 그래서 방 복원이 남아 있거나
+   (pendingRestoreRoom), 복원 유예(restoreTarget) 중이거나, keep 렌더(toggleFilter)만 돌면
+   전송한 메시지가 따라 내려가지 않았다. 이제 전송은 렌더와 무관하게 지금·다음 프레임·
+   입력창(과 키보드) 높이가 바뀐 뒤에 바닥을 잡고, 그 사이 스크롤 이벤트(관성 스크롤)도 막는다. */
+let sendFollowUntil = 0;     // 이 시각까지는 내가 보낸 메시지 쪽(바닥)을 놓지 않는다
+function followFeedBottom(ms) {
+  if (!feedEl) return;
+  feedStickOnce = true;
+  feedPinned = true;
+  feedPosLocked = false;
+  viewAnchor = null;
+  restoreTarget = null;
+  pendingRestoreRoom = null;   // 방 복원이 예약돼 있어도 내가 보낸 메시지가 이긴다
+  sendFollowUntil = performance.now() + (ms || 1200);
+  stickBottom();
+  const again = () => { if (performance.now() < sendFollowUntil) stickBottom(); };
+  requestAnimationFrame(again);
+  setTimeout(again, 120);
+  setTimeout(() => {
+    again();
+    feedStickOnce = false;
+    saveFeedPos(true);
+  }, 430);
+}
+/* 사용자가 직접 굴리면 따라가기를 즉시 멈춘다(전송 직후 위를 다시 읽고 싶을 때) */
+["wheel", "touchstart"].forEach((ev) => feedEl.addEventListener(ev, () => { sendFollowUntil = 0; }, { passive: true }));
 /* 화면 맨 위에 걸친 메시지를 기준점으로 잡아 둔다. 이미지·배지·창 크기 때문에 위쪽 높이가
    나중에 바뀌어도, 읽던 메시지가 같은 자리에 남도록 그 차이만큼만 다시 맞춘다. */
 let viewAnchor = null;
@@ -3421,7 +3455,8 @@ function renderFeed(val, opts) {
   const restoring = !!(restoreWanted && restoreRec && restoreRec.atBottom === false);
   /* 바닥 근처였거나 방금 내가 보냈을 때만 따라 내려간다. 저장된 자리로 되돌린 뒤에는
      뒤따라오는 RTDB 이벤트가 맨 아래로 끌어내리지 못하게 막는다(feedPosLocked). */
-  const stick = !keep && !feedPosLocked && !restoreWanted && (feedStickOnce || wasNearBottom) && !restoring;
+  const following = performance.now() < sendFollowUntil;   // 방금 내가 보냈다 → 렌더 경로와 무관하게 바닥
+  const stick = following || (!keep && !feedPosLocked && !restoreWanted && (feedStickOnce || wasNearBottom) && !restoring);
 
   const arr = [];
   if (val && typeof val === "object") {
@@ -4015,9 +4050,7 @@ formEl.addEventListener("submit", async (e) => {
       payload.replyPreview = { sender: replyTo.sender, text: replyTo.text, ts: parent ? parent.ts || now : now };
     }
     if (imageIds.length) payload.imageIds = imageIds;
-    feedStickOnce = true; // 내가 보낸 메시지는 항상 맨 아래로 따라간다
-    feedPosLocked = false;
-    restoreTarget = null;
+    followFeedBottom(1500); // 내가 보낸 메시지는 항상 맨 아래로 따라간다
     const sent = await push(ref(db, "messages"), payload);
     inputEl.value = "";
     pendingImages = [];
@@ -4028,7 +4061,8 @@ formEl.addEventListener("submit", async (e) => {
     /* 방금 보낸 메시지가 '실패만 보기'에 가려지지 않게 전체 대화로 돌린다 */
     if (failOnly) { failOnly = false; syncFailChip(); }
     toggleFilter(null);
-    inputEl.focus();
+    inputEl.focus({ preventScroll: true });
+    followFeedBottom(1200);   // 입력창이 줄고 필터가 풀린 뒤 한 번 더 바닥을 잡는다
     if (unknownTag) toast("아는 이름이 없는 @태그예요 — 전달되지 않았습니다. @맥모닝처럼 정확한 이름으로 불러 주세요.");
   } catch (err) {
     feedStickOnce = false;
@@ -4042,8 +4076,13 @@ updateSendState();
 
 let feedPosTimer = 0;
 feedEl.addEventListener("scroll", () => {
-  /* 복원하면서 코드가 옮긴 스크롤은 사용자가 옮긴 것으로 치지 않는다 */
-  if (performance.now() >= scrollQuietUntil) {
+  /* 전송 직후의 스크롤(관성·키보드·레이아웃 변화)은 내가 보낸 메시지를 밀어내지 못한다 */
+  if (performance.now() < sendFollowUntil) {
+    feedPinned = true;
+    feedPosLocked = false;
+    pinFeedBottom();
+  } else if (performance.now() >= scrollQuietUntil) {
+    /* 복원하면서 코드가 옮긴 스크롤은 사용자가 옮긴 것으로 치지 않는다 */
     restoreTarget = null;   // 사용자가 직접 옮겼으면 복원은 끝난 것으로 본다
     feedPosLocked = false;
     feedPinned = nearBottom();
@@ -4657,6 +4696,7 @@ function enter() {
   pendingRestoreRoom = currentRoom;
   restoreTarget = null;
   feedStickOnce = false;
+  sendFollowUntil = 0;
   feedPosLocked = false;
   viewAnchor = null;
   showTab(saved === "usage" ? "usage" : "office");
@@ -4685,6 +4725,7 @@ function leave() {
   pendingRestoreRoom = null;
   feedStickOnce = false;
   feedPinned = true;
+  sendFollowUntil = 0;
   feedPosLocked = false;
   viewAnchor = null;
   tabFeedPos = null;
