@@ -2876,12 +2876,13 @@ function renderLiveBar() {
   const rows = agentBarRows();
   const workingN = rows.filter((r) => r.state === "working").length;
   const onlineN = rows.filter((r) => r.state === "online" || r.state === "idle").length;
-  const offlineN = Math.max(0, rows.length - workingN - onlineN);
+  const limitN = rows.filter((r) => r.state === "limit").length;   /* 한도 소진은 오프라인과 따로 센다 */
+  const offlineN = Math.max(0, rows.length - workingN - onlineN - limitN);
   const replies = lastReplyMap();
   const latestReply = Object.keys(replies).reduce((mx, k) => Math.max(mx, replies[k] || 0), 0);
   const mode = ws.length ? "working" : "idle";
   const oldest = Math.min.apply(null, ws.map((w) => w.since).filter(Boolean));
-  const sig = [mode, rows.length, workingN, onlineN, offlineN, latestReply].join("|") + "~" +
+  const sig = [mode, rows.length, workingN, onlineN, limitN, offlineN, latestReply].join("|") + "~" +
     rows.map((r) => r.key + "|" + r.state + "|" + r.stateText).join(",") + "~" +
     ws.map((w) => w.key + "|" + w.task + "|" + w.since).join("~");
   if (sig !== liveSig) {
@@ -2896,14 +2897,16 @@ function renderLiveBar() {
       });
       let html = "작업 중: " + parts.join("<span class=\"lb-sep\"> / </span>");
       if (ws.length > show.length) html += "<span class=\"lb-sep\"> · </span>외 " + (ws.length - show.length) + "명";
-      html += "<span class=\"lb-sub\"> · 온라인 " + onlineN + " · 오프라인 " + offlineN + "</span>";
+      html += "<span class=\"lb-sub\"> · 온라인 " + onlineN + (limitN ? " · 한도 " + limitN : "") +
+        (offlineN ? " · 오프라인 " + offlineN : "") + "</span>";
       liveBarTxt.innerHTML = html;
       liveBarTxt.title = ws.map((w) => w.name + (w.task ? " — " + w.task : "")).join("\n");
     } else {
       const wTxt = workingN ? "작업 중 <b>" + workingN + "</b>" : "작업 중 없음";
-      liveBarTxt.innerHTML = wTxt + " <span class=\"lb-sep\">·</span> 온라인 <b>" + onlineN +
-        "</b> <span class=\"lb-sep\">·</span> 오프라인 <b>" + offlineN + "</b>";
-      liveBarTxt.title = "지금 작업 중인 에이전트가 없어요. 명단을 누르면 8명의 상태와 마지막 응답을 볼 수 있어요.";
+      liveBarTxt.innerHTML = wTxt + " <span class=\"lb-sep\">·</span> 온라인 <b>" + onlineN + "</b>" +
+        (limitN ? " <span class=\"lb-sep\">·</span> 한도 <b>" + limitN + "</b>" : "") +
+        (offlineN ? " <span class=\"lb-sep\">·</span> 오프라인 <b>" + offlineN + "</b>" : "");
+      liveBarTxt.title = "작업 중 없음 — 온라인은 응답 검증·대기, 한도는 한도 소진, 오프라인은 연결 단절·차단·확인 전입니다. 명단을 누르면 8명의 상태와 마지막 응답을 볼 수 있어요.";
     }
   }
   liveBarTime.textContent = mode === "working"
@@ -5184,7 +5187,8 @@ window.__office = {
       summary: {
         working: rows.filter((r) => r.state === "working").length,
         online: rows.filter(isOn).length,
-        offline: rows.filter((r) => r.state !== "working" && !isOn(r)).length
+        limit: rows.filter((r) => r.state === "limit").length,
+        offline: rows.filter((r) => r.state !== "working" && r.state !== "limit" && !isOn(r)).length
       },
       agents: rows.map((r) => ({ key: r.key, name: r.name, state: r.state, stateText: r.stateText,
         task: r.task, lastReply: r.lastReply, lastReplyText: lastReplyTxt(r.lastReply) })),
