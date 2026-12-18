@@ -2291,7 +2291,15 @@ except Exception:
 # 9개 중 7개 이상 밝은 카드 배경(>=200)이면 모달로 인정하되 KCP 팝업(kcp=1)은 제외한다.
 bright_cnt = sum(1 for v in center_pts if v >= 200)
 modalc = 1 if (bright_cnt >= 7 and kcp == 0) else 0
-is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
+# 12-18 실측(2): '친구 초대하고 사이좋게 나눠 받기' 등 하단 바텀시트(상단 딤 60~165 + 하단 좌우 여백 흰색 >=235)도 POPUP_MODAL 로 분류한다.
+top_dim_pts = [sum(im.getpixel((int(w * 0.50), int(h * yf)))[:3]) / 3 for yf in (0.20, 0.25, 0.30, 0.35)]
+sheet_side_pts = [sum(im.getpixel((int(w * xf), int(h * yf)))[:3]) / 3 for yf in (0.60, 0.70, 0.80) for xf in (0.05, 0.95)]
+is_sheet_modal = (
+    kcp == 0
+    and all(60 <= v <= 165 for v in top_dim_pts)
+    and sum(1 for v in sheet_side_pts if v >= 235) >= 4
+)
+is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1) or is_sheet_modal
 
 # 화면 종류 판정 (실제 하늘색 배너가 보일 때만 REWARD_MAIN — 상단 원판/돼지저금통 오탐 방지)
 kind = "AD_OR_SUB"
@@ -2685,7 +2693,15 @@ with open(sys.argv[1], "rb") as f:
     # 모달 판정: 9개 점 중 7개 이상 밝은 카드(>=200)여야 하며(글자 1~2점 스침 허용), KCP 팝업은 제외한다.
     bright_cnt = sum(1 for v in center_pts if v >= 200)
     modalc = 1 if (bright_cnt >= 7 and kcp == 0) else 0
-    is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1)
+    # 하단 바텀시트 모달(상단 딤 + 하단 좌우 여백 흰색)도 POPUP_MODAL 로 분류한다.
+    top_dim_pts = [sum(px(int(w * 0.50), int(h * yf))) / 3 for yf in (0.20, 0.25, 0.30, 0.35)]
+    sheet_side_pts = [sum(px(int(w * xf), int(h * yf))) / 3 for yf in (0.60, 0.70, 0.80) for xf in (0.05, 0.95)]
+    is_sheet_modal = (
+        kcp == 0
+        and all(60 <= v <= 165 for v in top_dim_pts)
+        and sum(1 for v in sheet_side_pts if v >= 235) >= 4
+    )
+    is_modal = (edge_avg < 105 and center_avg > edge_avg + 65 and modalc == 1) or is_sheet_modal
 
     kind = "AD_OR_SUB"
     if is_modal:
@@ -4587,7 +4603,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1218a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1218b"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
