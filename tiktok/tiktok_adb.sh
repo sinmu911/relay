@@ -4156,6 +4156,8 @@ reward_blind_flow() {
   # 2) 광고 완료 후 20분 타임 혜택 (글자 우선, 안 되면 픽셀 스위프)
   if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null; then
     if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else pixel_reward_sweep || true; fi
+  elif [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ] && [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ] && [ $(( $(now_s) - ${LAST_BLIND_REW_TS:-0} )) -ge "$REWARD_INTERVAL" ]; then
+    if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else pixel_reward_sweep || true; fi
   fi
   return 0
 }
@@ -4635,7 +4637,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219b"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219c"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
