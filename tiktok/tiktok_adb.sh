@@ -3770,11 +3770,13 @@ reward_blind_flow() {
 
   # 1) 매일 광고 시청하기 — 글자(카드 수치·카드 버튼) 기반.
   #    슬롯 순서로 찍는 픽셀 후보 탭은 잭팟·상자·검색을 눌러 이벤트 화면을 여는 원인이라 기본 꺼둔다.
-  if ui_refresh; then ad_sync_from_app || true; fi
+  local _ad_synced=0
+  if ui_refresh && ad_sync_from_app; then _ad_synced=1; fi
   # 앱 카드는 0/40식으로 다시 시작되는데 우리 카운터만 40에 머무를 수 있다(12-13 실제 발생).
-  # 단, 블라인드(UI_OK!=1)에서 주황 버튼(라이브/이벤트)만으로 40/40을 리셋하면 완주 후에도 무한 헛스캔에 빠진다(12-17 실측).
-  # UI_OK=1로 앱의 실제 (N/40회)가 아직 미완료(AD_FULL_APP=0)임을 확인한 경우에만 재시작한다.
-  if [ "$AD_MODE" != "off" ] && [ "${UI_OK:-0}" = "1" ] && [ "${AD_FULL_APP:-1}" = "0" ] && [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
+  # 단, 블라인드(UI_OK!=1) 또는 광고 카드 미검출(_ad_synced!=1) 상태에서 기본값(AD_FULL_APP=0)으로
+  # 40/40을 리셋하면 완주 후에도 무한 헛스캔에 빠진다(12-19 실측).
+  # UI_OK=1 & _ad_synced=1로 앱의 실제 (N/40회)가 아직 미완료(AD_FULL_APP=0)임을 확인한 경우에만 재시작한다.
+  if [ "$AD_MODE" != "off" ] && [ "$_ad_synced" = "1" ] && [ "${UI_OK:-0}" = "1" ] && [ "${AD_FULL_APP:-1}" = "0" ] && [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
     local _ap
     _ap=$(ad_card_pill "$scan")
     if [ -n "$_ap" ]; then
@@ -4042,8 +4044,23 @@ reward_blind_flow() {
       log INFO "광고 후보 ${cand_n}개 모두 시작 확인 안 됨(오탭 ${wrong}) — 쿨다운"
       fb_send "AD_BLIND_NO_START cand=$cand_n wrong=$wrong"
       pixel_reward_sweep || true
+      if [ "${wrong:-0}" -ge 2 ] && [ "${_ad_synced:-0}" = "0" ]; then
+        local _bstreak
+        _bstreak=$(cat "$STATE_DIR/blind_empty_streak" 2>/dev/null || echo 0)
+        case "$_bstreak" in ''|*[!0-9]*) _bstreak=0 ;; esac
+        _bstreak=$((_bstreak + 1))
+        printf '%s' "$_bstreak" >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
+        if [ "$_bstreak" -ge 2 ]; then
+          ADS_TODAY="$DAILY_AD_MAX"; save_daily
+          printf '0' >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
+          log WARN "블라인드 광고 후보 2연속 전원 오탭(wrong=$wrong) & 카드 미검출 — 오늘 광고 종료 처리"
+          fb_send "AD_BLIND_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong"
+          return 0
+        fi
+      fi
       return 3
     fi
+    printf '0' >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
     fb_send "AD_START n=$((ADS_TODAY + 1))/$DAILY_AD_MAX mode=blind y=$ad_y"
 
     # 광고 시청 대기: 30초 광고 + 로딩. 42초부터 × 가 살아 있으면 닫기 단계로 넘긴다(최대 60초).
@@ -4637,7 +4654,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219c"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219d"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
