@@ -3911,6 +3911,20 @@ reward_blind_flow() {
             esac
           else
             log INFO "리워드 복귀 실패 — 다음 사이클"
+            if [ "${_ad_synced:-0}" = "0" ]; then
+              local _bstreak
+              _bstreak=$(cat "$STATE_DIR/blind_empty_streak" 2>/dev/null || echo 0)
+              case "$_bstreak" in ''|*[!0-9]*) _bstreak=0 ;; esac
+              _bstreak=$((_bstreak + 1))
+              printf '%s' "$_bstreak" >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
+              if [ "$_bstreak" -ge 3 ]; then
+                ADS_TODAY="$DAILY_AD_MAX"; save_daily
+                printf '0' >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
+                log WARN "블라인드 광고 탐색 ${_bstreak}연속 실패 & 카드 미검출 — 오늘 광고 종료 처리"
+                fb_send "AD_BLIND_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX reason=stale_scan"
+                return 0
+              fi
+            fi
             return 3
           fi
           ;;
@@ -4044,16 +4058,16 @@ reward_blind_flow() {
       log INFO "광고 후보 ${cand_n}개 모두 시작 확인 안 됨(오탭 ${wrong}) — 쿨다운"
       fb_send "AD_BLIND_NO_START cand=$cand_n wrong=$wrong"
       pixel_reward_sweep || true
-      if [ "${wrong:-0}" -ge 2 ] && [ "${_ad_synced:-0}" = "0" ]; then
+      if [ "${_ad_synced:-0}" = "0" ]; then
         local _bstreak
         _bstreak=$(cat "$STATE_DIR/blind_empty_streak" 2>/dev/null || echo 0)
         case "$_bstreak" in ''|*[!0-9]*) _bstreak=0 ;; esac
         _bstreak=$((_bstreak + 1))
         printf '%s' "$_bstreak" >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
-        if [ "$_bstreak" -ge 2 ]; then
+        if [ "$_bstreak" -ge 3 ]; then
           ADS_TODAY="$DAILY_AD_MAX"; save_daily
           printf '0' >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
-          log WARN "블라인드 광고 후보 2연속 전원 오탭(wrong=$wrong) & 카드 미검출 — 오늘 광고 종료 처리"
+          log WARN "블라인드 광고 후보 ${_bstreak}연속 미시작(wrong=$wrong) & 카드 미검출 — 오늘 광고 종료 처리"
           fb_send "AD_BLIND_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong"
           return 0
         fi
@@ -4654,7 +4668,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219d"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219e"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
