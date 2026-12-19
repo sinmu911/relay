@@ -4490,7 +4490,7 @@ guard_screen() { # 스와이프 사이 화면 점검
 }
 
 sync_pickle_usage() {
-  local now pct used body
+  local now pct used body obs state
   now=$(now_s)
   [ $(( now - ${LAST_USAGE_SYNC:-0} )) -lt 300 ] && return 0
   ui_refresh || return 0
@@ -4508,10 +4508,14 @@ sync_pickle_usage() {
   LAST_USAGE_SYNC="$now"
   used=$((100 - pct))
   [ -z "$FB_TOKEN" ] && { fb_login || return 0; }
-  body="{\"remaining_pct\":$pct,\"used_pct\":$used,\"updatedAt\":$(now_ms)}"
+  # V3 사용량 원장(2026-12-19) — observed_at(ISO-8601 UTC) · ttl_sec · state.
+  # UNKNOWN(미측정)은 여기서 쓰지 않는다: pct 를 못 읽으면 위에서 return 0.
+  obs=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  state="OK"; [ "$pct" -le 0 ] && state="EXHAUSTED"
+  body="{\"remaining_pct\":$pct,\"used_pct\":$used,\"updatedAt\":$(now_ms),\"observed_at\":\"$obs\",\"ttl_sec\":3600,\"state\":\"$state\"}"
   curl -s --max-time 6 -o /dev/null -X PATCH "$FB_DB/usage/gyeouri.json?auth=$FB_TOKEN" \
     -H 'Content-Type: application/json' -d "$body" 2>/dev/null || true
-  log INFO "비서실 사용량 동기화: 남은 ${pct}% (사용 ${used}%)"
+  log INFO "비서실 사용량 동기화: 남은 ${pct}% (사용 ${used}%) · observed_at ${obs} · ${state}"
 }
 
 # ---------------------------------------------------------------- 사용자 개입
