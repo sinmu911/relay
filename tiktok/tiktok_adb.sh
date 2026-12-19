@@ -1566,17 +1566,41 @@ find_tap_reward_button() {
 }
 
 back_to_feed() {
-  local i=0 line act
+  local i=0 line act sc k
   while [ "$i" -lt 3 ]; do
+    sc=$(analyze_screen || true)
+    if [ "$(scan_kcp "$sc")" = "1" ]; then
+      kcp_guard "$sc" || true
+      sc=$(analyze_screen || true)
+    fi
     if ! ui_refresh; then
+      k=$(scan_kind "$sc")
+      case "$k" in
+        REWARD_MAIN|REWARD_SCROLL)
+          tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 2
+          i=$((i + 1)); continue
+          ;;
+      esac
       act=$(fg_act)
       case "$act" in
-        "$PKG"/*MainActivity*) ensure_tiktok; return 0 ;;
-        "$PKG"/*) back; sleep 1; i=$((i + 1)); continue ;;
+        "$PKG"/*MainActivity*)
+          # MainActivity 여도 교환 센터/웹뷰 서브창이 떠 있을 수 있으므로 back + 좌상단 ＜ 시도 후 확인
+          back; sleep 1.2
+          sc=$(analyze_screen || true)
+          if [ "$(scan_kcp "$sc")" = "1" ]; then
+            kcp_guard "$sc" || true
+          fi
+          ensure_tiktok; return 0
+          ;;
+        "$PKG"/*) back; sleep 1.2; i=$((i + 1)); continue ;;
         *) ensure_tiktok; return 0 ;;
       esac
     fi
     if on_rewards || [ -n "$(wrong_screen_kind)" ]; then
+      if [ "$(wrong_screen_kind)" = "withdraw" ]; then
+        back; sleep 1
+        tap $((W * 70 / 1000)) $((H * 63 / 1000)); sleep 1
+      fi
       # 홈 탭 글자 → 없으면 실측 좌표
       line=$(ui_match "홈" exact 84 100 | head -1)
       if [ -n "$line" ]; then tap_line "$line"; else tap $((W * 10 / 100)) $((H * 92 / 100)); fi
@@ -4668,7 +4692,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219e"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219f"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
