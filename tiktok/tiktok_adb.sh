@@ -2290,14 +2290,15 @@ except Exception:
 # 12-18 실측: '광고 시청하고 획득하기' 모달에서 제목 글자 1개 점(0.65,0.42)이 스쳐 min9<200 으로 누락되던 문제 수정.
 # 9개 중 7개 이상 밝은 카드 배경(>=200)이면 모달로 인정하되 KCP 팝업(kcp=1)은 제외한다.
 bright_cnt = sum(1 for v in center_pts if v >= 200)
-# 12-19 실측: '출석체크 미션 재도전' 등 작은 중앙 모달(y=0.38~0.56)은 y=0.62가 딤 영역에 빠져 누락되던 문제 보완
+# 12-19 실측: '출석체크 미션 재도전'(y=0.38~0.56) 및 '슈팅 마블'(y=0.36~0.65, 하단 딤 y=0.70~) 등 중앙 모달 보완
 small_modal_pts = [sum(im.getpixel((int(w * xf), int(h * yf)))[:3]) / 3 for yf in (0.39, 0.45, 0.50, 0.54) for xf in (0.25, 0.50, 0.75)]
 small_below_lum = sum(im.getpixel((int(w * 0.50), int(h * 0.58)))[:3]) / 3
+small_bot_dim = sum(im.getpixel((int(w * 0.50), int(h * 0.75)))[:3]) / 3
 is_small_modal = (
     edge_avg < 105
     and kcp == 0
     and sum(1 for v in small_modal_pts if v >= 220) >= 9
-    and small_below_lum <= 120
+    and (small_below_lum <= 120 or small_bot_dim <= 120)
 )
 modalc = 1 if ((bright_cnt >= 7 or is_small_modal) and kcp == 0) else 0
 # 12-18 실측(2): '친구 초대하고 사이좋게 나눠 받기' 등 하단 바텀시트(상단 딤 60~165 + 하단 좌우 여백 흰색 >=235)도 POPUP_MODAL 로 분류한다.
@@ -2368,10 +2369,14 @@ if atot and adark >= atot * 55 // 100:
 close_c = "none"
 if is_modal:
     cx0, cx1 = int(w * 0.44), int(w * 0.58)
-    cy0, cy1 = int(h * 0.655), int(h * 0.745)
+    cy0, cy1 = int(h * 0.655), int(h * 0.755)
     step = max(2, int(w * 0.004))
     cpts = []
     for yy in range(cy0, cy1, step):
+        # 모달 본문 흰색 행(0.35·0.65 모두 밝음)은 건너뛰어 하단 딤 영역의 ×만 채택
+        if (sum(im.getpixel((int(w * 0.35), yy))[:3]) // 3 > 140
+                and sum(im.getpixel((int(w * 0.65), yy))[:3]) // 3 > 140):
+            continue
         for xx in range(cx0, cx1, step):
             r, g, b = im.getpixel((xx, yy))
             cpts.append((xx, yy, (r + g + b) // 3))
@@ -2703,11 +2708,12 @@ with open(sys.argv[1], "rb") as f:
     bright_cnt = sum(1 for v in center_pts if v >= 200)
     small_modal_pts = [sum(px(int(w * xf), int(h * yf))) / 3 for yf in (0.39, 0.45, 0.50, 0.54) for xf in (0.25, 0.50, 0.75)]
     small_below_lum = sum(px(int(w * 0.50), int(h * 0.58))) / 3
+    small_bot_dim = sum(px(int(w * 0.50), int(h * 0.75))) / 3
     is_small_modal = (
         edge_avg < 105
         and kcp == 0
         and sum(1 for v in small_modal_pts if v >= 220) >= 9
-        and small_below_lum <= 120
+        and (small_below_lum <= 120 or small_bot_dim <= 120)
     )
     modalc = 1 if ((bright_cnt >= 7 or is_small_modal) and kcp == 0) else 0
     # 하단 바텀시트 모달(상단 딤 + 하단 좌우 여백 흰색)도 POPUP_MODAL 로 분류한다.
@@ -2765,10 +2771,13 @@ with open(sys.argv[1], "rb") as f:
     close_c = "none"
     if is_modal:
         cx0, cx1 = int(w * 0.44), int(w * 0.58)
-        cy0, cy1 = int(h * 0.655), int(h * 0.745)
+        cy0, cy1 = int(h * 0.655), int(h * 0.755)
         step = max(2, int(w * 0.004))
         cpts = []
         for yy in range(cy0, cy1, step):
+            if (sum(px(int(w * 0.35), yy)) // 3 > 140
+                    and sum(px(int(w * 0.65), yy)) // 3 > 140):
+                continue
             for xx in range(cx0, cx1, step):
                 r, g, b = px(xx, yy)
                 cpts.append((xx, yy, (r + g + b) // 3))
@@ -4622,7 +4631,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219b"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
