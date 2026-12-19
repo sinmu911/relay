@@ -216,6 +216,16 @@ load_daily() {
     mkdir -p "$STATE_DIR" 2>/dev/null
     touch "$STATE_DIR/ad_fix_v4" 2>/dev/null || true
   fi
+  # 2026-12-20 01:22 AD_BLIND_LIMIT_GUARD 오발동(15/40→40/40) 복구 1회성
+  if [ "$today" = "20261220" ] && [ ! -f "$STATE_DIR/fix_1220_ads15" ]; then
+    if [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
+      ADS_TODAY=15; save_daily
+      rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/bad_card_y" 2>/dev/null || true
+      printf '0' >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
+    fi
+    mkdir -p "$STATE_DIR" 2>/dev/null
+    touch "$STATE_DIR/fix_1220_ads15" 2>/dev/null || true
+  fi
   return 0
 }
 
@@ -3942,11 +3952,17 @@ reward_blind_flow() {
               _bstreak=$((_bstreak + 1))
               printf '%s' "$_bstreak" >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
               if [ "$_bstreak" -ge 3 ]; then
-                ADS_TODAY="$DAILY_AD_MAX"; save_daily
                 printf '0' >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
-                log WARN "블라인드 광고 탐색 ${_bstreak}연속 실패 & 카드 미검출 — 오늘 광고 종료 처리"
-                fb_send "AD_BLIND_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX reason=stale_scan"
-                return 0
+                if [ "$ADS_TODAY" -eq 0 ]; then
+                  ADS_TODAY="$DAILY_AD_MAX"; save_daily
+                  log WARN "블라인드 광고 탐색 ${_bstreak}연속 실패 & 카드 미검출(0/${DAILY_AD_MAX}) — 오늘 광고 종료 처리"
+                  fb_send "AD_BLIND_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX reason=stale_scan"
+                  return 0
+                else
+                  rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/bad_card_y" 2>/dev/null || true
+                  log WARN "블라인드 광고 탐색 ${_bstreak}연속 실패(today=${ADS_TODAY}) — 좌표 캐시 초기화 후 재탐색"
+                  fb_send "AD_BLIND_CACHE_RESET today=$ADS_TODAY/$DAILY_AD_MAX reason=stale_scan"
+                fi
               fi
             fi
             return 3
@@ -3966,6 +3982,10 @@ reward_blind_flow() {
         wrong=$((wrong + 1))
         log WARN "광고 후보 y=$cy → 검색 화면(오탭) — 되돌아가 다음 후보 확인"
         fb_send "AD_BLIND_WRONG_SLOT y=$cy act=$(fg_act | cut -c1-60)"
+        local _prev_ay
+        _prev_ay=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
+        near_y "$cy" "$_prev_ay" "$((H * 30 / 1000))" && rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
+        mark_bad_card_y "$cy"
         back; sleep 1.2; back; sleep 1.5
         local rscan rkind rhash
         rscan=$(analyze_screen || true)
@@ -4020,6 +4040,9 @@ reward_blind_flow() {
       wrong=$((wrong + 1))
       fb_send "AD_BLIND_NOT_AD y=$cy act=${_act##*/}"
       _bad_this="${_bad_this:+$_bad_this }$cy"
+      local _prev_ay2
+      _prev_ay2=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
+      near_y "$cy" "$_prev_ay2" "$((H * 30 / 1000))" && rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
       if is_live_activity "$_act"; then
         log WARN "광고 후보 y=$cy → 라이브 화면(광고 아님) — 수령 확인 후 다음 후보"
         mark_bad_card_y "$cy"
@@ -4089,11 +4112,17 @@ reward_blind_flow() {
         _bstreak=$((_bstreak + 1))
         printf '%s' "$_bstreak" >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
         if [ "$_bstreak" -ge 3 ]; then
-          ADS_TODAY="$DAILY_AD_MAX"; save_daily
           printf '0' >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
-          log WARN "블라인드 광고 후보 ${_bstreak}연속 미시작(wrong=$wrong) & 카드 미검출 — 오늘 광고 종료 처리"
-          fb_send "AD_BLIND_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong"
-          return 0
+          if [ "$ADS_TODAY" -eq 0 ]; then
+            ADS_TODAY="$DAILY_AD_MAX"; save_daily
+            log WARN "블라인드 광고 후보 ${_bstreak}연속 미시작(wrong=$wrong) & 카드 미검출(0/${DAILY_AD_MAX}) — 오늘 광고 종료 처리"
+            fb_send "AD_BLIND_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong"
+            return 0
+          else
+            rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/bad_card_y" 2>/dev/null || true
+            log WARN "블라인드 광고 후보 ${_bstreak}연속 미시작(today=${ADS_TODAY}) — 좌표 캐시 초기화 후 재탐색"
+            fb_send "AD_BLIND_CACHE_RESET today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong"
+          fi
         fi
       fi
       return 3
@@ -4692,7 +4721,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1219f"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1220a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
