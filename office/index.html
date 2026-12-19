@@ -77,7 +77,9 @@ button{font:inherit;color:inherit}
 .note{margin:12px 0 0;font-size:11.5px;color:var(--muted);line-height:1.6;word-break:keep-all}
 
 /* ---------- app shell ---------- */
-#app{display:flex;flex-direction:column;height:100dvh;min-height:0;background:var(--bg)}
+/* 높이는 visualViewport 높이(--app-h)를 우선으로 쓴다 — iOS Safari 주소창·가상 키보드가
+   올라와 보이는 영역이 줄어도 입력창이 화면 안에 남고 피드가 남은 공간을 전부 먹는다(아래 syncAppHeight). */
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;height:var(--app-h,100dvh);min-height:0;background:var(--bg)}
 .topbar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:10px 20px;
   padding-top:calc(10px + env(safe-area-inset-top));
   background:rgba(250,248,243,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);z-index:5}
@@ -840,14 +842,21 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .zone-head{padding-bottom:0}
 }
 @media (max-width:900px){
-  .topbar{padding:4px 12px;padding-top:calc(4px + env(safe-area-inset-top))}
-  /* 로그아웃도 손가락 44px — 탑바 총 높이는 그대로(53px 안팎) 둔다 */
-  #logout{min-height:44px;padding:9px 14px;display:inline-flex;align-items:center}
+  /* 모바일: 주소창·키보드에 맞춘 실제 보이는 높이만큼 #app을 옮겨 고정한다 */
+  #app{transform:translateY(var(--vv-top,0px))}
+  /* 모바일은 상단 헤더·탭을 낮춰(53+49px → 36+34px 안팎) 세로 공간을 채팅창에 준다 */
+  .topbar{padding:3px 10px;padding-top:calc(3px + env(safe-area-inset-top));gap:6px}
+  .brand{gap:7px}
+  .brand .logo{width:26px;height:26px;border-radius:8px;font-size:13px}
+  .brand b{font-size:13.5px}
+  .live{font-size:10.5px;gap:4px}
+  #logout{min-height:30px;padding:3px 10px;font-size:11px;display:inline-flex;align-items:center}
   .brand small{display:none}
-  .tabs{padding:9px 10px 0}
-  .tab{padding:8px 13px;font-size:12px;min-height:40px;display:inline-flex;align-items:center}
+  .tabs{padding:4px 8px 0;gap:5px}
+  .tab{padding:4px 11px;font-size:11.5px;min-height:30px;display:inline-flex;align-items:center}
   .tabs .tabnote{display:none}
-  main{padding:10px;overflow:hidden;display:flex;flex-direction:column}
+  main{padding:6px 8px;overflow:hidden;display:flex;flex-direction:column}
+  .panel-office{gap:6px}
   .tab-panel{flex:1 1 auto;min-height:0}
   /* 스트립은 8명을 구겨 넣지 않고 팀 블록 2개를 가로로 밀어 본다 */
   .zones{display:flex;overflow-x:auto;overflow-y:hidden;gap:0;padding:2px 4px 4px;
@@ -915,17 +924,17 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   /* 모바일은 이름만 남긴 컴팩트 칩 — 아이콘 없이도 방 색(팀 색 배지)으로 구분된다 */
   .ub-label{font-size:9.5px}
   .ub-chips{gap:4px}
-  .ub-chip{font-size:10px;padding:2px 3px 2px 5px;gap:4px;min-height:30px}
+  .ub-chip{font-size:10px;padding:2px 3px 2px 5px;gap:4px;min-height:26px}
   .ub-chip .ubi{display:none}
   .ub-chip .ubn{font-size:8.5px;padding:0 4px;min-width:14px}
-  .ub-all{padding:2px 6px;font-size:9.5px;min-height:30px}
+  .ub-all{padding:2px 6px;font-size:9.5px;min-height:26px}
   /* 버튼 글자는 좁은 폭에서 '모두'로 줄인다(전체 이름은 aria-label·title에 남는다) */
   .ub-all .ub-all-t{font-size:0}
   .ub-all .ub-all-t::after{content:"모두";font-size:9.5px}
 
   /* 8인 스트립은 한 줄 컴팩트(얼굴·이름·업무 배지·점만) — 대화창 높이를 지킨다 */
-  .people-head{padding:4px 10px;gap:6px}
-  .people-head .t{font-size:11.5px}
+  .people-head{padding:2px 10px;gap:6px}
+  .people-head .t{font-size:11px}
   .zones{padding:0 2px 2px}
   .zone{width:auto;min-width:0;flex:0 0 auto;padding:3px 8px 3px;gap:2px}
   .zone-head{padding:0;gap:5px}
@@ -940,22 +949,27 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .seat .state{display:none}
   .seat .task{font-size:8.5px;line-height:1.35;padding:0 5px;margin-top:1px}
 
-  /* 피드 머리: 방 칩 + 결정 배지 + 건수 */
-  .feed-head{padding:8px 10px;gap:6px}
-  .room-chip{max-width:112px;min-height:40px;padding:4px 10px;font-size:11.5px}
-  .dec-chip{max-width:116px;min-height:40px;padding:4px 9px;font-size:11.5px}
-  .fail-chip{max-width:98px;min-height:40px;padding:4px 9px;font-size:11.5px}
-  /* 필터 칩과 그 안의 ×도 누를 수 있는 높이(40px)를 준다 — 폭은 3px만 는다 */
-  .filt{min-height:40px;padding:2px 0 2px 8px;gap:3px}
-  .filt button{min-width:28px;min-height:36px;padding:0;display:inline-grid;place-items:center;font-size:15px}
-  .livebar{padding:3px 10px 3px 12px;font-size:11px}
+  /* 피드 머리: 방 칩 + 결정 배지 + 건수 — 모바일은 한 줄 30px로 낮춘다 */
+  .feed-head{padding:5px 8px;gap:5px}
+  .room-chip{max-width:104px;min-height:30px;padding:2px 8px;font-size:11px}
+  .dec-chip{max-width:100px;min-height:30px;padding:2px 7px;font-size:11px}
+  .fail-chip{max-width:88px;min-height:30px;padding:2px 7px;font-size:11px}
+  .dec-chip .dnum,.fail-chip .dnum{font-size:9px;line-height:1.5;padding:0 4px;min-width:14px}
+  .filt{min-height:30px;padding:1px 0 1px 7px;gap:3px}
+  .filt button{min-width:24px;min-height:28px;padding:0;display:inline-grid;place-items:center;font-size:14px}
+  .feed-head .cnt{padding:0 6px}
+  /* 에이전트 상태 바: 모바일은 한 줄 31px 안팎 + 말줄임 — 명단 버튼으로 전체를 본다 */
+  .livebar{padding:2px 8px 2px 10px;font-size:10.5px;gap:5px}
+  .livebar .lb-txt{display:block;-webkit-line-clamp:unset;white-space:nowrap;text-overflow:ellipsis}
+  .livebar .lb-time{font-size:9.5px}
+  .livebar .lb-toggle{height:26px;padding:0 7px;font-size:9px}
   .mention-pop{left:8px;right:8px;width:auto;max-height:min(34vh,240px)}
   .f-list{padding:12px 12px 10px;gap:11px}
   .f-item{max-width:94%}
   .f-txt{font-size:13.5px;line-height:1.66;padding:10px 13px}
-  /* 손가락으로 누르는 보조 버튼도 최소 40px 안팍을 준다 */
-  #send{width:44px;height:44px}
-  #attachBtn{width:44px;height:44px}
+  /* 모바일 입력창: 기본은 슬림(38px), 타이핑해 줄이 늘면 max-height(96px)까지 자란다 */
+  #send{width:38px;height:38px;font-size:16px}
+  .composer #attachBtn{width:38px;height:38px;border-radius:12px;font-size:16px}
   .f-reply{min-height:32px;padding:0 8px;display:inline-flex;align-items:center;font-size:11px}
   /* 답장 취소 ×·시트 닫기 ×·방 멤버 칩·멤버 카드 버튼·멘션 후보도 손가락 높이로 */
   .reply-bar button{min-width:40px;min-height:40px;padding:0;display:inline-grid;place-items:center;font-size:18px}
@@ -966,17 +980,22 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   /* 사용량 그룹 머리: 긴 안내문은 잘라 내지 않고 두 줄까지 보여 준다 */
   .ugroup-head{min-height:44px}
   .ugroup-head .ugsub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35;min-width:0;flex:1 1 auto}
-  .people-head .mini{min-height:36px;padding:4px 13px}
+  .people-head .mini{min-height:28px;padding:2px 11px}
   .mn{padding:1px 6px;border-radius:7px}
   .f-who b{font-size:12.5px}
-  .chips{gap:7px;padding:9px 12px 2px}
-  .chip{min-height:40px;display:inline-flex;align-items:center;padding:9px 14px;font-size:12px}
-  .composer{padding:8px 10px calc(11px + env(safe-area-inset-bottom))}
+  .chips{gap:6px;padding:4px 10px 2px}
+  .chip{min-height:28px;display:inline-flex;align-items:center;padding:4px 11px;font-size:11px}
+  .composer{padding:5px 8px calc(6px + env(safe-area-inset-bottom))}
   /* 휴대폰: 입력창 글씨가 16px 아래면 iOS 사파리가 누를 때마다 화면을 확대한다 */
   #input,.dec-add input,.dadd input{font-size:16px}
+  #input{min-height:38px;max-height:96px;padding:7px 13px;border-radius:19px;line-height:1.4}
+  .row{gap:6px}
   /* 답장 인용 줄은 누르면 원문으로 가는 버튼이라 손가락 높이(36px)를 준다 */
   .f-quote{min-height:36px;align-items:center;padding:6px 10px}
-  .jump{bottom:132px;min-height:38px;padding:8px 15px;font-size:11.5px}
+  .jump{bottom:96px;min-height:38px;padding:8px 15px;font-size:11.5px}
+  /* 가상 키보드가 올라와 보이는 높이가 540px 이하로 줄면(short-view, syncAppHeight 가 html에 붙임)
+     좌석판과 멘션 칩 줄을 잠시 접어 그만큼을 메시지 피드에 준다. 키보드가 내려가면 바로 돌아온다. */
+  .short-view #officePanel,.short-view .chips{display:none}
 }
 @media (max-width:620px){
   .ugrid{grid-template-columns:minmax(0,1fr)}
@@ -993,7 +1012,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
    첫 줄을 그리드로 고정하고 필터 칸만 남은 폭(1fr)으로 줄어들며 이름을 … 로 줄인다. */
 @media (max-width:440px){
   .feed-head{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;
-    column-gap:4px;row-gap:4px;align-items:center;padding:8px 8px}
+    column-gap:4px;row-gap:3px;align-items:center;padding:5px 7px}
   .feed-head .grow{display:none}
   #roomChip{grid-column:1;grid-row:1}
   #decChip{grid-column:2;grid-row:1}
@@ -1002,7 +1021,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   #feedCnt{grid-column:5;grid-row:1}
   #live2{grid-column:6;grid-row:1}
   .unread-bar{grid-column:1 / -1;grid-row:2}
-  .room-chip{padding:4px 8px}
+  .room-chip{padding:2px 8px}
   .filt-team{display:none!important}
 }
 /* 400px 이하: '안 본 글' 글자를 빼고 칩과 ✓(모두 읽음)에 자리를 준다 — 방 이름과 건수가 곧 설명이다 */
@@ -3952,9 +3971,14 @@ function roomScopedMentions(list, text) {
   if (explicit.length) return explicit;
   return hasAtTag ? [] : names.slice();
 }
+function inputMaxHeight() {
+  /* 모바일은 CSS max-height(96px), 데스크톱은 124px — 계산된 값을 그대로 따른다 */
+  const m = parseFloat(getComputedStyle(inputEl).maxHeight);
+  return isFinite(m) && m > 0 ? m : 124;
+}
 function autoGrow() {
   inputEl.style.height = "auto";
-  inputEl.style.height = Math.min(inputEl.scrollHeight, 124) + "px";
+  inputEl.style.height = Math.min(inputEl.scrollHeight, inputMaxHeight()) + "px";
 }
 /* 입력창 안내문 — 좁은 폭에서는 문구를 줄여 한 줄에 들어오게 한다.
    (좌우 여백을 뺀 안쪽 폭보다 길면 placeholder가 둘째 줄로 꺾이며 아래가 잘렸다.)
@@ -4287,6 +4311,27 @@ if (typeof ResizeObserver === "function") {
   new ResizeObserver(afterLayoutChange).observe(feedEl);
 }
 window.addEventListener("resize", afterLayoutChange);
+/* ---------- 모바일 뷰포트: iOS Safari 주소창·가상 키보드 ----------
+   보이는 높이(visualViewport.height)를 그대로 #app 높이(--app-h)에 넣고,
+   iOS 가 포커스된 입력창을 보이게 하려고 화면을 민 만큼(--vv-top)을 따라 옮긴다.
+   높이가 540px 이하로 줄면(키보드 올라옴) html.short-view 를 붙여 좌석판·멘션 칩 줄을 접는다. */
+const vvEl = window.visualViewport;
+function syncAppHeight() {
+  const h = Math.round(vvEl ? vvEl.height : window.innerHeight);
+  const top = vvEl ? Math.max(0, Math.round(vvEl.offsetTop || 0)) : 0;
+  const root = document.documentElement;
+  root.style.setProperty("--app-h", h + "px");
+  root.style.setProperty("--vv-top", top + "px");
+  root.classList.toggle("short-view", window.innerWidth <= 900 && h <= 540);
+  fitInputPlaceholderSoon();
+}
+if (vvEl) {
+  vvEl.addEventListener("resize", syncAppHeight);
+  vvEl.addEventListener("scroll", syncAppHeight);
+}
+window.addEventListener("resize", syncAppHeight);
+window.addEventListener("orientationchange", () => setTimeout(syncAppHeight, 120));
+syncAppHeight();
 if (document.fonts && document.fonts.ready) { document.fonts.ready.then(afterLayoutChange).catch(() => {}); }
 if (typeof MutationObserver === "function") {
   new MutationObserver(afterLayoutChange).observe(feedEl, { childList: true, subtree: true, characterData: true });
@@ -4986,7 +5031,11 @@ function applyCollapse(collapsed) {
   collapseBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
 }
 let collapsed = false;
-try { collapsed = localStorage.getItem(COLLAPSE_KEY) === "1"; } catch (e) {}
+try {
+  const saved = localStorage.getItem(COLLAPSE_KEY);
+  /* 모바일은 저장값이 없으면 좌석판을 접은 채로 연다 — 채팅창에 세로 공간을 내준다(펼치기로 언제든 열림) */
+  collapsed = saved === null ? !!(window.matchMedia && window.matchMedia("(max-width:900px)").matches) : saved === "1";
+} catch (e) {}
 applyCollapse(collapsed);
 collapseBtn.addEventListener("click", () => {
   collapsed = !officePanel.classList.contains("collapsed");
