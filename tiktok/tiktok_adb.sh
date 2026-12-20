@@ -1598,8 +1598,8 @@ back_to_feed() {
       esac
       act=$(fg_act)
       case "$act" in
-        "$PKG"/*MainActivity*|"$PKG"/*SplashActivity*)
-          # MainActivity/SplashActivity에서 무조건 back을 누르면 리워드/피드 메인 종료 → 홈 런처로 튕김(12-20 8회 실측).
+        "$PKG"/*MainActivity*)
+          # MainActivity에서 무조건 back을 누르면 리워드/피드 메인 종료 → 홈 런처로 튕김(12-20 8회 실측).
           # KCP/교환센터가 아닐 때는 하단 홈 탭을 눌러 피드로 복귀한다.
           tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 2
           sc=$(analyze_screen || true)
@@ -3416,9 +3416,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
   fi
   pill=$(ad_pill "$scan" || true)
   if [ -n "$pill" ]; then
-    if bad_card_is "$pill"; then
-      deferred="$pill"
-    else
+    if ! bad_card_is "$pill"; then
       case " $out " in *" $pill "*) : ;; *) out="${out:+$out }$pill" ;; esac
     fi
     # 12-16 실측: 광고 카드는 '배너 위 카드' 규칙이 짚는 카드(영상 시청 등)의 바로 다음 카드다.
@@ -3432,8 +3430,8 @@ ad_candidates() { # ad_candidates "<scan>" [max]
         *) if printf '%s' "$_im" | tr ',' '\n' | awk -v y="$b" -F: '{ if (y+0 >= $1+0 && y+0 <= $2+0) f=1 } END { exit f?0:1 }'; then b=""; fi ;;
       esac
     fi
-    if [ -n "$b" ]; then
-      if bad_card_is "$b" || ! y_in_cards "$b" "$_cards"; then
+    if [ -n "$b" ] && ! bad_card_is "$b"; then
+      if ! y_in_cards "$b" "$_cards"; then
         case " $deferred " in *" $b "*) : ;; *) deferred="${deferred:+$deferred }$b" ;; esac
       else
         case " $out " in *" $b "*) : ;; *) out="${out:+$out }$b" ;; esac
@@ -4752,7 +4750,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221g"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221h"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
