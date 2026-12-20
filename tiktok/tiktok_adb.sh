@@ -1593,9 +1593,10 @@ back_to_feed() {
       esac
       act=$(fg_act)
       case "$act" in
-        "$PKG"/*MainActivity*)
-          # MainActivity 여도 교환 센터/웹뷰 서브창이 떠 있을 수 있으므로 back + 좌상단 ＜ 시도 후 확인
-          back; sleep 1.2
+        "$PKG"/*MainActivity*|"$PKG"/*SplashActivity*)
+          # MainActivity/SplashActivity에서 무조건 back을 누르면 리워드/피드 메인 종료 → 홈 런처로 튕김(12-20 8회 실측).
+          # KCP/교환센터가 아닐 때는 하단 홈 탭을 눌러 피드로 복귀한다.
+          tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 2
           sc=$(analyze_screen || true)
           if [ "$(scan_kcp "$sc")" = "1" ]; then
             kcp_guard "$sc" || true
@@ -3689,6 +3690,27 @@ reward_blind_flow() {
   slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
   fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
+  # ── 40/40 완주 후에는 20스텝 광고 헛스캔을 생략하고 타임혜택만 처리 (12-20 실측 개선) ──
+  local _ad_synced=0
+  if [ "$AD_MODE" = "off" ] || [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
+    if ui_refresh && ad_sync_from_app; then _ad_synced=1; fi
+    if [ "$AD_MODE" != "off" ] && [ "$_ad_synced" = "1" ] && [ "${UI_OK:-0}" = "1" ] && [ "${AD_FULL_APP:-1}" = "0" ] && [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
+      log INFO "앱 실제 카운터 미완료 확인 — 오늘 광고 다시 시작"
+      fb_send "AD_APP_RESET was=$ADS_TODAY/$DAILY_AD_MAX"
+      ADS_TODAY=0; save_daily
+    else
+      if [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ] && [ $(( $(now_s) - ${LAST_BLIND_REW_TS:-0} )) -ge "$REWARD_INTERVAL" ]; then
+        if [ "${UI_OK:-0}" = "1" ]; then
+          claim_time_benefit || pixel_reward_sweep || true
+        else
+          pixel_reward_sweep || true
+        fi
+      fi
+      back_to_feed; set_phase feed
+      return 0
+    fi
+  fi
+
   # ── 광고 카드(매일 광고 시청하기) 찾기 ─────────────────────────────────────
   # 예전에는 '맨 위로 올린 뒤 12스텝'만 훑었다. 12-13 화면은 광고 카드가 그보다 아래에 있어
   # 스캔이 닿지 못했고, 배너(시안색 그림)가 걸린 엉뚱한 위치에서 멈춰 AD_STALE_SCAN 만 반복했다.
@@ -4237,11 +4259,11 @@ reward_blind_flow() {
     return 3
   fi
 
-  # 2) 광고 완료 후 20분 타임 혜택 (글자 우선, 안 되면 픽셀 스위프)
+  # 2) 광고 완료 후 20분 타임 혜택 (글자 우선, 실패/불가 시 픽셀 스위프 폴백)
   if [ -n "$rew_y" ] && [ "$rew_st" = "O" ] && [ "$rew_y" -ge $((H * 18 / 100)) ] 2>/dev/null; then
-    if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else pixel_reward_sweep || true; fi
+    if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || pixel_reward_sweep || true; else pixel_reward_sweep || true; fi
   elif [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ] && [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ] && [ $(( $(now_s) - ${LAST_BLIND_REW_TS:-0} )) -ge "$REWARD_INTERVAL" ]; then
-    if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || true; else pixel_reward_sweep || true; fi
+    if [ "${UI_OK:-0}" = "1" ]; then claim_time_benefit || pixel_reward_sweep || true; else pixel_reward_sweep || true; fi
   fi
   return 0
 }
@@ -4721,7 +4743,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1220a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1220b"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
