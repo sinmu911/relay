@@ -3994,7 +3994,7 @@ reward_blind_flow() {
                   fb_send "AD_BLIND_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX reason=stale_scan"
                   return 0
                 else
-                  rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/bad_card_y" 2>/dev/null || true
+                  rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
                   log WARN "블라인드 광고 탐색 ${_bstreak}연속 실패(today=${ADS_TODAY}) — 좌표 캐시 초기화 후 재탐색"
                   fb_send "AD_BLIND_CACHE_RESET today=$ADS_TODAY/$DAILY_AD_MAX reason=stale_scan"
                 fi
@@ -4154,7 +4154,7 @@ reward_blind_flow() {
             fb_send "AD_BLIND_LIMIT_GUARD today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong"
             return 0
           else
-            rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/bad_card_y" 2>/dev/null || true
+            rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
             log WARN "블라인드 광고 후보 ${_bstreak}연속 미시작(today=${ADS_TODAY}) — 좌표 캐시 초기화 후 재탐색"
             fb_send "AD_BLIND_CACHE_RESET today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong"
           fi
@@ -4756,7 +4756,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221c"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221d"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4877,6 +4877,25 @@ run_loop() {
       fi
     fi
 
+    # 매일 1회 피드 영상 좋아요 7P 미션 (MainActivity 피드 상태일 때 reward_flow 전 우선 실행)
+    if [ "$LIKE_DONE" = "0" ] && [ "$(fg_pkg)" = "$PKG" ] && ! user_using_other_app; then
+      local _act_lk; _act_lk=$(fg_act || true)
+      case "$_act_lk" in
+        *MainActivity*)
+          do_swipe; SWIPES=$((SWIPES + 1)); sleep 1.5
+          if ! user_using_other_app && [ "$(fg_pkg)" = "$PKG" ]; then
+            tap $((W / 2)) $((H * 45 / 100))
+            sleep 0.12
+            tap $((W / 2)) $((H * 45 / 100))
+            LIKE_DONE=1; save_daily
+            log INFO "일일 좋아요 7P 미션 완료 (피드 더블탭)"
+            fb_send "LIKE_DONE today=1 method=double_tap"
+            sleep 1
+          fi
+          ;;
+      esac
+    fi
+
     now=$(now_s)
     if [ "$now" -ge "$next_reward" ]; then
       reward_flow
@@ -4898,25 +4917,6 @@ run_loop() {
       esac
       guard_counter=0
       continue
-    fi
-
-    # 매일 1회 피드 영상 좋아요 7P 미션 (MainActivity 피드 상태일 때 더블탭)
-    if [ "$LIKE_DONE" = "0" ] && [ "$(fg_pkg)" = "$PKG" ] && ! user_using_other_app; then
-      local _act_lk; _act_lk=$(fg_act || true)
-      case "$_act_lk" in
-        *MainActivity*)
-          do_swipe; SWIPES=$((SWIPES + 1)); sleep 1.5
-          if ! user_using_other_app && [ "$(fg_pkg)" = "$PKG" ]; then
-            tap $((W / 2)) $((H * 45 / 100))
-            sleep 0.12
-            tap $((W / 2)) $((H * 45 / 100))
-            LIKE_DONE=1; save_daily
-            log INFO "일일 좋아요 7P 미션 완료 (피드 더블탭)"
-            fb_send "LIKE_DONE today=1 method=double_tap"
-            sleep 1
-          fi
-          ;;
-      esac
     fi
 
     # 광고 우선 모드이거나 영상 120분이 끝났으면 피드 스와이프 대신 광고 타이머만 대기
