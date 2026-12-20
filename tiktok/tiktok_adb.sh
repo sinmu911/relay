@@ -827,7 +827,7 @@ BADCARD
   return 1
 }
 
-# $1=y — '광고 아님'으로 확인된 자리를 기록한다(최근 3곳, BAD_CARD_SEC 동안 유지).
+# $1=y — '광고 아님'으로 확인된 자리를 기록한다(최근 8곳, BAD_CARD_SEC 동안 유지).
 mark_bad_card_y() {
   local y="$1" cy x ts now tol out=""
   case "$y" in ''|*[!0-9]*) return 0 ;; esac
@@ -845,7 +845,7 @@ mark_bad_card_y() {
   done <<BADCARD
 $(cat "$STATE_DIR/bad_card_y" 2>/dev/null || true)
 BADCARD
-  printf '%s%s %s\n' "$out" "$y" "$now" | tail -n 3 >"$STATE_DIR/bad_card_y" 2>/dev/null || true
+  printf '%s%s %s\n' "$out" "$y" "$now" | tail -n 8 >"$STATE_DIR/bad_card_y" 2>/dev/null || true
   return 0
 }
 
@@ -4751,7 +4751,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221b"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -5385,7 +5385,7 @@ d	e')
     [ "$_c" = "1520" ] && echo "✔ 확정 광고(ad_card_y=1520)는 bad_card_y 에 있어도 1순위" || { echo "✘ 확정 광고가 후순위로 밀림 (first=$_c)"; exit 1; } )
   [ $? -ne 0 ] && fail=1
 
-  # mark_bad_card_y: 같은 자리는 한 번만, 최근 3곳만 남기고, ad_card_y 자리는 기록하지 않는다
+  # mark_bad_card_y: 같은 자리는 한 번만, 최근 8곳만 남기고, ad_card_y 자리는 기록하지 않는다
   ( _td=$(mktemp -d); STATE_DIR="$_td"
     mark_bad_card_y 2650; mark_bad_card_y 2655; mark_bad_card_y 1520; mark_bad_card_y 350; mark_bad_card_y 850
     _n=$(grep -c . "$STATE_DIR/bad_card_y")
@@ -5395,10 +5395,10 @@ d	e')
     printf '1520' >"$STATE_DIR/ad_card_y"; mark_bad_card_y 1520
     _n3=$(grep -c . "$STATE_DIR/bad_card_y")
     rm -rf "$_td"
-    [ "$_n" -le 3 ] || { echo "✘ bad_card_y 최대 3곳 초과 ($_n)"; exit 1; }
-    [ "$_has1520" = "1" ] || { echo "✘ 최근 3곳 유지 실패(1520 사라짐)"; exit 1; }
+    [ "$_n" -le 8 ] || { echo "✘ bad_card_y 최대 8곳 초과 ($_n)"; exit 1; }
+    [ "$_has1520" = "1" ] || { echo "✘ 최근 8곳 유지 실패(1520 사라짐)"; exit 1; }
     [ "$_n2" = "$_n" ] || { echo "✘ 같은 자리 중복 기록 ($_n → $_n2)"; exit 1; }
-    echo "✔ bad_card_y 기록·중복제거·최근 3곳·확정광고 제외 (n=$_n)" )
+    echo "✔ bad_card_y 기록·중복제거·최근 8곳·확정광고 제외 (n=$_n)" )
   [ $? -ne 0 ] && fail=1
 
   # bad_card_is: 오래된(10분 초과) 기록은 후순위 대상이 아니다
