@@ -3481,7 +3481,7 @@ AD_CONFIRMED=0
 AD_NO_CARD_STREAK=0
 SHADE_FAIL_STREAK=0
 find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN (서브셸 금지: 직접 호출)
-  local max="${1:-20}" i=0 scan pill fb_scan="" fb_ban=-1 fb_pill=""
+  local max="${1:-20}" i=0 scan pill
   AD_PILL=""
   while :; do
     scan=$(analyze_screen || true)
@@ -3490,13 +3490,9 @@ find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN 
       ERR=*) : ;;
       *) pill=$(ad_pill "$scan" || true) ;;
     esac
-    if [ -n "$pill" ]; then
-      if bad_card_is "$pill"; then
-        [ -z "$fb_pill" ] && { fb_scan="$scan"; fb_ban=$(scan_ban "$scan"); fb_pill="$pill"; }
-      else
-        AD_SCAN="$scan"; AD_BAN=$(scan_ban "$scan"); AD_PILL="$pill"
-        return 0
-      fi
+    if [ -n "$pill" ] && ! bad_card_is "$pill"; then
+      AD_SCAN="$scan"; AD_BAN=$(scan_ban "$scan"); AD_PILL="$pill"
+      return 0
     fi
     i=$((i + 1))
     [ "$i" -gt "$max" ] && break
@@ -3508,10 +3504,6 @@ find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN 
     fi
     sleep 1.0
   done
-  if [ -n "$fb_pill" ]; then
-    AD_SCAN="$fb_scan"; AD_BAN="$fb_ban"; AD_PILL="$fb_pill"
-    return 0
-  fi
   AD_SCAN="$scan"; AD_BAN=$(scan_ban "$scan" 2>/dev/null || echo -1)
   return 1
 }
@@ -4756,7 +4748,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221d"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221e"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
