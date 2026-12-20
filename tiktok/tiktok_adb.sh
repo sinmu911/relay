@@ -173,6 +173,7 @@ RESERVE_DONE=0
 REWARDS_TODAY=0
 ADS_TODAY=0
 SEARCH_DONE=0
+LIKE_DONE=0
 REWARD_APP_MAX=0        # 앱 카드가 알려준 하루 20분 리워드 상한 (예: 10)
 AD_FULL_APP=0           # 앱 카드가 40/40 이라고 한 상태
 DAILY_PROBE=0           # 목표 완료 대기 중 재확인 플래그
@@ -191,6 +192,7 @@ load_daily() {
     REWARDS_TODAY=0
     ADS_TODAY=0
     SEARCH_DONE=0
+    LIKE_DONE=0
     if [ -n "$prev_date" ]; then
       MIDNIGHT_APP_RESET=1
       log INFO "자정 경과($prev_date → $today) — 틱톡 앱 완전 종료 후 재실행 예약"
@@ -198,17 +200,19 @@ load_daily() {
     fi
   fi
   if [ -r "$f" ]; then
-    local c rv r a s
+    local c rv r a s lk
     c=$(sed -n 's/^CHECKIN_DONE=//p' "$f" | tail -1)
     rv=$(sed -n 's/^RESERVE_DONE=//p' "$f" | tail -1)
     r=$(sed -n 's/^REWARDS_TODAY=//p' "$f" | tail -1)
     a=$(sed -n 's/^ADS_TODAY=//p' "$f" | tail -1)
     s=$(sed -n 's/^SEARCH_DONE=//p' "$f" | tail -1)
+    lk=$(sed -n 's/^LIKE_DONE=//p' "$f" | tail -1)
     case "$c" in 0|1) CHECKIN_DONE="$c" ;; esac
     case "$rv" in 0|1) RESERVE_DONE="$rv" ;; esac
     case "$r" in ''|*[!0-9]*) : ;; *) REWARDS_TODAY="$r" ;; esac
     case "$a" in ''|*[!0-9]*) : ;; *) ADS_TODAY="$a" ;; esac
     case "$s" in ''|*[!0-9]*) : ;; *) SEARCH_DONE="$s" ;; esac
+    case "$lk" in 0|1) LIKE_DONE="$lk" ;; esac
   fi
   # 오탐된 ADS_TODAY 리셋 (STATE_DIR/ad_fix_v4 없을 때만 1회)
   if [ ! -f "$STATE_DIR/ad_fix_v4" ]; then
@@ -242,6 +246,7 @@ save_daily() {
     printf 'REWARDS_TODAY=%s\n' "$REWARDS_TODAY"
     printf 'ADS_TODAY=%s\n' "$ADS_TODAY"
     printf 'SEARCH_DONE=%s\n' "$SEARCH_DONE"
+    printf 'LIKE_DONE=%s\n' "$LIKE_DONE"
     printf 'UPDATED=%s\n' "$(now_s)"
   } >"$f.tmp" 2>/dev/null && mv -f "$f.tmp" "$f" 2>/dev/null
   return 0
@@ -4751,7 +4756,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221b"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221c"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4893,6 +4898,25 @@ run_loop() {
       esac
       guard_counter=0
       continue
+    fi
+
+    # 매일 1회 피드 영상 좋아요 7P 미션 (MainActivity 피드 상태일 때 더블탭)
+    if [ "$LIKE_DONE" = "0" ] && [ "$(fg_pkg)" = "$PKG" ] && ! user_using_other_app; then
+      local _act_lk; _act_lk=$(fg_act || true)
+      case "$_act_lk" in
+        *MainActivity*)
+          do_swipe; SWIPES=$((SWIPES + 1)); sleep 1.5
+          if ! user_using_other_app && [ "$(fg_pkg)" = "$PKG" ]; then
+            tap $((W / 2)) $((H * 45 / 100))
+            sleep 0.12
+            tap $((W / 2)) $((H * 45 / 100))
+            LIKE_DONE=1; save_daily
+            log INFO "일일 좋아요 7P 미션 완료 (피드 더블탭)"
+            fb_send "LIKE_DONE today=1 method=double_tap"
+            sleep 1
+          fi
+          ;;
+      esac
     fi
 
     # 광고 우선 모드이거나 영상 120분이 끝났으면 피드 스와이프 대신 광고 타이머만 대기
