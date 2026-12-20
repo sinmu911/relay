@@ -3455,7 +3455,10 @@ ad_candidates() { # ad_candidates "<scan>" [max]
     esac
     # 라이브·이벤트로 판명된 자리, 미션 카드(CARDS) 밖의 배너·이벤트 CTA 는 후순위로 민다.
     # (12-16 실측: 카드 밖 버튼 y=2638/2640/2642/2494 는 눌렀다 하면 SplashActivity 로 튀었다)
-    if bad_card_is "$b" || ! y_in_cards "$b" "$_cards"; then
+    if bad_card_is "$b"; then
+      continue
+    fi
+    if ! y_in_cards "$b" "$_cards"; then
       case " $deferred " in *" $b "*) : ;; *) deferred="${deferred:+$deferred }$b" ;; esac
       continue
     fi
@@ -3790,7 +3793,8 @@ reward_blind_flow() {
               return 4
             fi
           fi
-          set_phase reward
+          back_to_feed
+          set_phase feed
           return 3
         fi
         ;;
@@ -4748,7 +4752,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221f"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221g"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4869,14 +4873,14 @@ run_loop() {
       fi
     fi
 
-    # 매일 1회 피드 영상 좋아요 7P 미션 (MainActivity가 아니면 하단 홈 탭으로 나가서 1회 실행)
+    # 매일 1회 피드 영상 좋아요 7P 미션 (MainActivity가 아니면 back_to_feed로 피드 복귀 후 1회 실행)
     if [ "$LIKE_DONE" = "0" ] && [ "$(fg_pkg)" = "$PKG" ] && ! user_using_other_app; then
       local _act_lk; _act_lk=$(fg_act || true)
       case "$_act_lk" in
         *MainActivity*) : ;;
         *)
-          tap $((W / 10)) $((H * 965 / 1000))
-          sleep 2
+          back_to_feed >/dev/null 2>&1 || true
+          sleep 1
           _act_lk=$(fg_act || true)
           ;;
       esac
