@@ -824,7 +824,7 @@ bad_card_is() {
   while read -r x ts; do
     case "$x" in ''|*[!0-9]*) continue ;; esac
     case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
-    [ $((now - ts)) -gt "${BAD_CARD_SEC:-300}" ] && continue
+    [ $((now - ts)) -gt "${BAD_CARD_SEC:-1800}" ] && continue
     near_y "$y" "$x" "$tol" && return 0
   done <<BADCARD
 $(cat "$STATE_DIR/bad_card_y" 2>/dev/null || true)
@@ -843,7 +843,7 @@ mark_bad_card_y() {
   while read -r x ts; do
     case "$x" in ''|*[!0-9]*) continue ;; esac
     case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
-    [ $((now - ts)) -gt "${BAD_CARD_SEC:-300}" ] && continue
+    [ $((now - ts)) -gt "${BAD_CARD_SEC:-1800}" ] && continue
     near_y "$y" "$x" "$tol" && continue      # 같은 자리는 한 번만
     out="${out}${x} ${ts}
 "
@@ -4748,7 +4748,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221e"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221f"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4869,9 +4869,17 @@ run_loop() {
       fi
     fi
 
-    # 매일 1회 피드 영상 좋아요 7P 미션 (MainActivity 피드 상태일 때 reward_flow 전 우선 실행)
+    # 매일 1회 피드 영상 좋아요 7P 미션 (MainActivity가 아니면 하단 홈 탭으로 나가서 1회 실행)
     if [ "$LIKE_DONE" = "0" ] && [ "$(fg_pkg)" = "$PKG" ] && ! user_using_other_app; then
       local _act_lk; _act_lk=$(fg_act || true)
+      case "$_act_lk" in
+        *MainActivity*) : ;;
+        *)
+          tap $((W / 10)) $((H * 965 / 1000))
+          sleep 2
+          _act_lk=$(fg_act || true)
+          ;;
+      esac
       case "$_act_lk" in
         *MainActivity*)
           do_swipe; SWIPES=$((SWIPES + 1)); sleep 1.5
