@@ -3739,7 +3739,6 @@ reward_blind_flow() {
   find_ad_card_pill 20 >/dev/null || true
   _pin="${AD_PILL:-}"
   if [ -n "$_pin" ]; then
-    AD_NO_CARD_STREAK=0
     ad_y="$_pin"; ad_st="O"
     scan="$AD_SCAN"; ban="${AD_BAN:--1}"
     kind=$(scan_kind "$scan")
@@ -4769,7 +4768,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221k"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221l"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
