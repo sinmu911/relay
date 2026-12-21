@@ -893,15 +893,20 @@ return_to_rewards() { # [최대 시도]
     # 빈 화면·모달처럼 카드도 슬롯도 없는 경우에만 back 을 하나 더 누른다.
     case "$k" in
       AD_OR_SUB|''|ERR*)
-        back; sleep 1.6
-        s=$(analyze_screen || true); k=$(scan_kind "$s")
-        if [ "$(scan_kcp "$s")" = "1" ]; then
-          dismiss_kcp_modal || true
-          recover_from_withdraw || true
-          s=$(analyze_screen || true); k=$(scan_kind "$s")
-        fi
-        case "$k" in
-          REWARD_MAIN|REWARD_SCROLL) return 0 ;;
+        case "$(fg_act)" in
+          *MainActivity*|*SplashActivity*) : ;;
+          *)
+            back; sleep 1.6
+            s=$(analyze_screen || true); k=$(scan_kind "$s")
+            if [ "$(scan_kcp "$s")" = "1" ]; then
+              dismiss_kcp_modal || true
+              recover_from_withdraw || true
+              s=$(analyze_screen || true); k=$(scan_kind "$s")
+            fi
+            case "$k" in
+              REWARD_MAIN|REWARD_SCROLL) return 0 ;;
+            esac
+            ;;
         esac
         ;;
     esac
@@ -1598,8 +1603,8 @@ back_to_feed() {
       esac
       act=$(fg_act)
       case "$act" in
-        "$PKG"/*MainActivity*)
-          # MainActivity에서 무조건 back을 누르면 리워드/피드 메인 종료 → 홈 런처로 튕김(12-20 8회 실측).
+        "$PKG"/*MainActivity*|"$PKG"/*SplashActivity*)
+          # MainActivity/SplashActivity에서 무조건 back을 누르면 리워드/피드 메인 종료 → 홈 런처로 튕김(12-20~21 실측).
           # KCP/교환센터가 아닐 때는 하단 홈 탭을 눌러 피드로 복귀한다.
           tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 2
           sc=$(analyze_screen || true)
@@ -3480,6 +3485,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
 AD_SCAN=""; AD_BAN=-1; AD_PILL=""
 AD_CONFIRMED=0
 AD_NO_CARD_STREAK=0
+AD_PAUSED_UNTIL=0
 SHADE_FAIL_STREAK=0
 find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN (서브셸 금지: 직접 호출)
   local max="${1:-20}" i=0 scan pill
@@ -3697,8 +3703,16 @@ reward_blind_flow() {
   fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
 
   # ── 40/40 완주 후에는 20스텝 광고 헛스캔을 생략하고 타임혜택만 처리 (12-20 실측 개선) ──
-  local _ad_synced=0
-  if [ "$AD_MODE" = "off" ] || [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
+  local _ad_synced=0 _now_ad
+  _now_ad=$(now_s)
+  if [ "$AD_MODE" = "off" ] || [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ] || [ "$_now_ad" -lt "${AD_PAUSED_UNTIL:-0}" ]; then
+    if [ "$_now_ad" -lt "${AD_PAUSED_UNTIL:-0}" ]; then
+      if [ "$REWARDS_TODAY" -lt "$DAILY_REWARD_MAX" ] && [ $(( _now_ad - ${LAST_BLIND_REW_TS:-0} )) -ge "$REWARD_INTERVAL" ]; then
+        pixel_reward_sweep || true
+      fi
+      back_to_feed; set_phase feed
+      return 0
+    fi
     if ui_refresh && ad_sync_from_app; then _ad_synced=1; fi
     if [ "$AD_MODE" != "off" ] && [ "$_ad_synced" = "1" ] && [ "${UI_OK:-0}" = "1" ] && [ "${AD_FULL_APP:-1}" = "0" ] && [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
       log INFO "앱 실제 카운터 미완료 확인 — 오늘 광고 다시 시작"
@@ -3778,17 +3792,14 @@ reward_blind_flow() {
               AD_NO_CARD_STREAK=0
               log INFO "복구 후 광고 카드 발견 y=$AD_PILL"
               fb_send "AD_NO_CARD_RECOVERED n=$_ncs y=$AD_PILL"
-            elif [ "$_ncs" -ge 6 ]; then
-              log WARN "AD_NO_CARD ${_ncs}연속 — 카드가 계속 없어 틱톡 재시작"
-              fb_send "FORCE_RESTART reason=AD_NO_CARD_STREAK n=$_ncs"
+            elif [ "$_ncs" -ge 3 ]; then
               AD_NO_CARD_STREAK=0
-              ash "am force-stop $PKG" >/dev/null 2>&1 || true
-              sleep 2
-              ensure_tiktok || true
-              sleep 3
-              tap_rewards_tab; sleep 3
-              set_phase reward
-              return 4
+              AD_PAUSED_UNTIL=$(( $(now_s) + 1800 ))
+              log WARN "AD_NO_CARD ${_ncs}연속 — 30분 광고 쿨다운 후 피드 스와이프·타임혜택 모드 전환"
+              fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=AD_NO_CARD n=$_ncs cooldown=1800s"
+              pixel_reward_sweep || true
+              back_to_feed; set_phase feed
+              return 0
             fi
           fi
           back_to_feed
@@ -4149,8 +4160,11 @@ reward_blind_flow() {
             return 0
           else
             rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
-            log WARN "블라인드 광고 후보 ${_bstreak}연속 미시작(today=${ADS_TODAY}) — 좌표 캐시 초기화 후 재탐색"
-            fb_send "AD_BLIND_CACHE_RESET today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong"
+            AD_PAUSED_UNTIL=$(( $(now_s) + 1800 ))
+            log WARN "블라인드 광고 후보 ${_bstreak}연속 미시작(today=${ADS_TODAY}) — 30분 광고 쿨다운·피드 스와이프 전환"
+            fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong cooldown=1800s"
+            back_to_feed; set_phase feed
+            return 0
           fi
         fi
       fi
@@ -4750,7 +4764,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221i"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221j"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4932,8 +4946,9 @@ run_loop() {
       continue
     fi
 
-    # 광고 우선 모드이거나 영상 120분이 끝났으면 피드 스와이프 대신 광고 타이머만 대기
+    # 광고 우선 모드이거나 영상 120분이 끝났으면 피드 스와이프 대신 광고 타이머만 대기 (단 광고 쿨다운 중에는 피드 스와이프 진행)
     if [ "$AD_MODE" != "off" ] && [ "$ADS_TODAY" -lt "$DAILY_AD_MAX" ] \
+       && [ "$now" -ge "${AD_PAUSED_UNTIL:-0}" ] \
        && { [ "$AD_PRIORITY" = "1" ] || { [ "$DAILY_REWARD_MAX" -gt 0 ] && [ "$REWARDS_TODAY" -ge "$DAILY_REWARD_MAX" ]; }; }; then
       if [ "$now" -lt "$next_reward" ]; then
         nap 5
@@ -5408,8 +5423,8 @@ d	e')
     _first=${_c%% *}
     [ "$_first" = "1520" ] && { echo "✘ 광고 아님 자리(bad_card_y=1520)가 1순위 ($_c)"; exit 1; }
     case " $_c " in
-      *" 1520 "*) echo "✔ 카드 안 버튼 전부 뒤로 밀린 bad_card_y(1520)는 후보에 남음" ;;
-      *) echo "✘ bad_card_y(1520) 자체가 후보에서 빠짐 ($_c)"; exit 1 ;;
+      *" 1520 "*) echo "✘ bad_card_y(1520)가 후보에 포함됨 ($_c)"; exit 1 ;;
+      *) echo "✔ 광고 아님 자리(bad_card_y=1520) 후보 제외 확인" ;;
     esac
     echo "✔ 광고 아님 자리(bad_card_y=1520) 후순위 → 첫 후보 $_first" )
   [ $? -ne 0 ] && fail=1
