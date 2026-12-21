@@ -4133,7 +4133,7 @@ reward_blind_flow() {
       # 되돌리기: 리워드 화면이 확인될 때까지(최대 2회) back·포인트 탭으로 복귀한다.
       # 12-16 실측: back 한 번 뒤 화면이 KIND=AD_OR_SUB(로딩)로 남으면 다음 후보가
       # AD_STALE_SCAN 으로 끊겨 사이클 전체가 끝났다 — 복귀를 확인해야 1508·842·349 를 계속 순회한다.
-      if ! return_to_rewards 2; then
+      if ! return_to_rewards 3; then
         log WARN "광고 아님 화면에서 리워드 복귀 실패 — 다음 사이클"
         fb_send "AD_RETURN_FAIL y=$cy act=${_act##*/}"
         return 3
@@ -4341,6 +4341,10 @@ reward_flow() {
     fi
   fi
   if ! on_rewards; then
+    if ui_has_any "시청하고" "자세히 알아보기" "지금 설치하기" "지금 쇼핑하기" "지금 체험하기"; then
+      log WARN "피드 스폰서 광고 위 — 스와이프 후 포인트 탭 재진입"
+      swipe_up; sleep 1.5
+    fi
     back; sleep 1
     tap $((W * 10 / 100)) $((H * 92 / 100)); sleep 2
     ui_refresh || true
@@ -4768,7 +4772,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221l"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221m"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
