@@ -488,7 +488,6 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .dr-label{margin:14px 0 5px;font-size:10px;font-weight:800;letter-spacing:.01em;color:var(--muted)}
 .dr-sum{margin:0;white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.65;color:var(--ink2);
   background:var(--sunk);border:1px solid var(--line2);border-radius:12px;padding:10px 12px}
-.dr-sum a{color:#3a6fa8;text-decoration:underline}
 .dr-sum.empty{color:var(--muted)}
 @media (max-width:900px){
   .dreport-wrap{place-items:end center;padding:0}
@@ -569,6 +568,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   color:var(--ink);box-shadow:var(--sh)}
 .f-item[data-sender="user"] .f-txt{background:var(--butter);border-color:var(--butter-b);
   border-radius:15px 4px 15px 15px;color:#2f2817}
+/* 글 속 링크 — 위아래 4px 를 덧대 손가락이 닿는 자리를 넓힌다(줄 간격은 그대로) */
+.ulink{color:#2f639c;text-decoration:underline;text-underline-offset:2px;padding:4px 0;cursor:pointer;
+  overflow-wrap:anywhere;word-break:break-word}
+.ulink:hover{color:#234c7a}
 .mn{color:#5c44a0;background:#ece4fa;border-radius:6px;padding:0 4px;font-weight:700;white-space:nowrap}
 .mn.all{color:#8a5c0c;background:#fbeec4}
 .f-item[data-sender="user"] .mn{background:#f7e59f;color:#6b4c00}
@@ -1732,6 +1735,67 @@ let sideTab = "rooms";
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+/* ---------- 글 속 주소 → 바로 눌리는 링크(공통) ----------
+   대화·결정·업무·보고·멤버 카드가 모두 여기 하나를 쓴다. http/https 만 링크로 만들고 나머지는 글자로 둔다.
+   한글이 바로 붙은 주소("…com에서")는 조사 앞에서, 문장 부호·짝 없는 괄호는 그 앞에서 끊는다.
+   (정규식 뒤돌아보기 `(?<=)` 는 옛 iOS 에서 화면 전체가 멈추므로 쓰지 않는다.) */
+const URL_HOST_RE = /^https?:\/\/(?:(?:(?:[a-z0-9_-]+|[0-9\uAC00-\uD7A3\u3040-\u30FF\u4E00-\u9FFF-]+)\.)+(?:[a-z][a-z0-9-]*[a-z0-9]|한국|\d{1,3})|[a-z0-9_-]+)(?::\d{1,5})?/i;
+const URL_REST_RE = /^[/?#][^\s<>"'`“”‘’「」『』《》〈〉（）【】，。、；：！？…→←↗\u200B\uFEFF]*/;
+/* 주소 뒤에 붙은 조사·말끝. 앞이 영문·숫자나 / 일 때만 떼어 낸다(/wiki/서울 같은 한글 주소는 그대로).
+   행동을 부탁하는 말(확인해…·눌러…)은 영문·숫자 바로 뒤일 때만 뗀다. */
+const URL_JOSA = "(?:(?:에서|으로|까지|부터|에|로)(?:는|도|만)?|은|는|이|가|을|를|와|과|도|만|의|나|랑|이랑|하고|처럼|보다|이나|입니다|이에요|예요|이고|이며|인데|인데요|라고|이라고)";
+const URL_TAIL_RE = new RegExp("(/|[a-z0-9])" + URL_JOSA + "$|([a-z0-9])(?:(?:확인|참고|클릭|접속)(?:해|하|부탁|바랍|좀)|열어|눌러|들어가|보세요|봐)[\\uAC00-\\uD7A3]*$", "i");
+function trimUrlRest(rest) {
+  let r = rest.split("**")[0].split(/[,;|)\]]+(?=https?:\/\/)/i)[0];
+  /* 짝 없이 닫는 괄호부터는 주소가 아니다: (https://…/a) · [글](https://…/a)입니다 */
+  const open = { ")": "(", "]": "[", "}": "{" }, depth = { "(": 0, "[": 0, "{": 0 };
+  for (let i = 0; i < r.length; i++) {
+    const c = r[i];
+    if (c in depth) depth[c]++;
+    else if (open[c] && --depth[open[c]] < 0) { r = r.slice(0, i); break; }
+  }
+  for (;;) {
+    const t = r.replace(/[.,;:!?*~|\\([{]+$/, "").replace(URL_TAIL_RE, "$1$2");
+    if (t === r) return r;
+    r = t;
+  }
+}
+/* 글을 [{ text, href }] 조각으로 나눈다. 조각을 이으면 원문과 똑같다. */
+function linkParts(text) {
+  const s = String(text == null ? "" : text), out = [], re = /https?:\/\//gi;
+  let at = 0, m;
+  const plain = (t) => { if (t) out.push({ text: t, href: "" }); };
+  while ((m = re.exec(s))) {
+    const head = URL_HOST_RE.exec(s.slice(m.index, m.index + 300));
+    if (!head) continue;
+    const end = m.index + head[0].length;
+    const rest = URL_REST_RE.exec(s.slice(end, end + 4000));
+    const url = head[0] + (rest ? trimUrlRest(rest[0]) : "");
+    let before = s.slice(at, m.index);
+    /* 마크다운 [이름](주소): 이름도 같은 주소로 눌리게 한다. 주소는 옆에 그대로 보인다. */
+    const md = s[m.index + url.length] === ")" ? /\[([^[\]\n]{1,200})\]\($/.exec(before) : null;
+    if (md) {
+      plain(before.slice(0, md.index + 1));
+      out.push({ text: md[1], href: url });
+      before = "](";
+    }
+    plain(before);
+    out.push({ text: url, href: url });
+    at = re.lastIndex = m.index + url.length;
+  }
+  plain(s.slice(at));
+  return out;
+}
+function safeHref(u) {
+  const s = String(u || "").trim();
+  return /^https?:\/\/[^\s]+$/i.test(s) ? s : "";
+}
+function linkifyText(s) {
+  return linkParts(s).map((p) => p.href
+    ? `<a class="ulink" href="${esc(p.href)}" target="_blank" rel="noopener noreferrer">${esc(p.text)}</a>`
+    : esc(p.text)).join("");
+}
+
 function teamTitle(team) {
   return team === "ai" ? "AI 팀" : "피클 팀";
 }
@@ -1794,7 +1858,7 @@ function decisionItemHTML(d) {
   const roomTag = currentRoom === "main" && dr !== "main" ? `<span class="dec-room">${esc((ROOM_MAP[dr] || {}).name || dr)}</span>` : "";
   return `<label class="dec-item${d.done ? " done" : ""}">
       <input type="checkbox" class="dec-check" data-id="${esc(d.id)}" ${d.done ? "checked" : ""} aria-label="${esc(d.title || "결정")} 완료">
-      <span class="dec-body"><span class="dec-title">${esc(d.title || "(제목 없음)")}</span>${d.detail ? `<span class="dec-detail">${esc(d.detail)}</span>` : ""}${roomTag}</span>
+      <span class="dec-body"><span class="dec-title">${linkifyText(d.title || "(제목 없음)")}</span>${d.detail ? `<span class="dec-detail">${linkifyText(d.detail)}</span>` : ""}${roomTag}</span>
       <span class="dec-owner" style="background:color-mix(in srgb,${ocolor} 14%,#fff);border-color:color-mix(in srgb,${ocolor} 28%,#fff);color:${ocolor}">${esc(oname)}</span>
     </label>`;
 }
@@ -1972,7 +2036,7 @@ function dailyStatePill(t) {
 function dailyItemHTML(key, kind, it) {
   const done = dailyTaskDone(it);
   const st = dailyTaskStatus(it);
-  const url = String(it.resultUrl || "").trim();
+  const url = safeHref(it.resultUrl);
   const when = it.updatedAt || it.assignedAt || 0;
   const link = url ? `<a class="dlink" href="${esc(url)}" target="_blank" rel="noopener noreferrer">작업완료 페이지 ↗</a>` : "";
   const rep = dailyTaskHasReport(it)
@@ -1985,7 +2049,7 @@ function dailyItemHTML(key, kind, it) {
   const canCheck = reviewMode;
   return `<div class="dtask${done ? " done" : ""}${st === "failed" ? " failed" : ""}${canCheck ? "" : " locked"}" data-status="${st}">
       <input class="dt-check" type="checkbox" ${done ? "checked" : ""} ${canCheck ? "" : "disabled"} data-dturn="1" data-key="${key}" data-kind="${kind}" data-id="${esc(it.id)}" aria-label="${esc(it.title || "업무")} 완료 확인" title="${canCheck ? "팀장이 확인해 완료 처리" : "팀장만 확인할 수 있어요"}">
-      <span class="dmain"><span class="dtitle">${esc(it.title || "(제목 없음)")}</span><span class="dmeta">${meta}${conf}</span></span>
+      <span class="dmain"><span class="dtitle">${linkifyText(it.title || "(제목 없음)")}</span><span class="dmeta">${meta}${conf}</span></span>
       ${del}
     </div>`;
 }
@@ -2173,9 +2237,6 @@ function deleteDailyTask(key, kind, id) {
   });
 }
 /* 보고 페이지 — 블로그·인스타·스레드 결과를 앱마다 들어가지 않고 여기서 펼쳐 본다. */
-function linkifyText(s) {
-  return esc(s).replace(/(https?:\/\/[^\s<>"']+)/g, (m) => `<a href="${m}" target="_blank" rel="noopener noreferrer">${m}</a>`);
-}
 function reportData(key, kind, id) {
   const d = dailyFor(key);
   return (kind === "routine" ? d.routine : d.assigned).find((it) => it.id === id) || null;
@@ -2187,11 +2248,12 @@ function openDailyReport(key, kind, id) {
   const t = M[key];
   reportOpen = { key, kind, id };
   reportReturnFocus = document.activeElement;
-  const url = String(it.resultUrl || "").trim();
+  const url = safeHref(it.resultUrl);
   const host = url ? url.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : "";
   const title = String(it.resultTitle || "").trim();
   const when = it.updatedAt || it.assignedAt || 0;
-  const sum = String(it.reportSummary || "").trim();
+  /* 결과 주소가 http/https 가 아니면 링크로 만들지 않고 글자로 보여 준다 */
+  const sum = [it.reportSummary, url ? "" : it.resultUrl].map((v) => String(v || "").trim()).filter(Boolean).join("\n");
   const kindLabel = kind === "assigned" ? "따로 시킨 업무" : "하루 기본업무";
   reportBody.innerHTML = `
     <div class="dr-head">
@@ -2199,7 +2261,7 @@ function openDailyReport(key, kind, id) {
       <div class="dr-id"><span class="nm">${esc(t.name)}</span><span class="tm">${teamTitle(t.team)} · ${esc(kstDateLabel(dailyDate))} · ${kindLabel}</span></div>
       <button class="dr-close" type="button" data-dr-close="1" aria-label="보고 닫기">×</button>
     </div>
-    <h2 class="dr-task">${esc(it.title || "(제목 없음)")}</h2>
+    <h2 class="dr-task">${linkifyText(it.title || "(제목 없음)")}</h2>
     <p class="dr-meta">${dailyStatePill(it)}${when ? `<span>${esc(stamp(when))} 갱신</span>` : ""}${title ? `<span>결과 · ${esc(title)}</span>` : ""}</p>
     ${url ? `<a class="dr-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer">작업완료 페이지 열기 ↗<small>${esc(host)}</small></a>` : ""}
     <p class="dr-label">보고</p>
@@ -2306,7 +2368,7 @@ function memberCardHTML(key) {
     </div>
     <div class="mcard-sec">
       <h3>지금 하고 있는 일</h3>
-      <p class="mcard-live${live ? "" : " is-empty"}" id="mcardLive">${live ? esc(live) : "지금 보고된 작업이 없어요."}</p>
+      <p class="mcard-live${live ? "" : " is-empty"}" id="mcardLive">${live ? linkifyText(live) : "지금 보고된 작업이 없어요."}</p>
     </div>
     <div class="mcard-act">
       <button type="button" class="primary" id="mcardMention"${unavail ? ' disabled aria-disabled="true" title="' + esc(mentionTitle) + '"' : ""}>@${esc(t.name)} 멘션</button>
@@ -2401,7 +2463,8 @@ function syncMemberState() {
   const liveEl = $("#mcardLive");
   if (liveEl) {
     const live = ((g.node && g.node.task) || "").toString().trim();
-    liveEl.textContent = live || "지금 보고된 작업이 없어요.";
+    const liveTxt = live || "지금 보고된 작업이 없어요.";
+    if (liveEl.textContent !== liveTxt) liveEl.innerHTML = linkifyText(liveTxt);
     liveEl.classList.toggle("is-empty", !live);
   }
 }
@@ -3041,6 +3104,18 @@ function mentionName(raw) {
   return MENTION_CANON[s] || s;
 }
 function fillText(node, text) {
+  linkParts(text).forEach((p) => {
+    if (!p.href) { fillMentions(node, p.text); return; }
+    const a = document.createElement("a");
+    a.className = "ulink";
+    a.href = p.href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = p.text;
+    node.append(a);
+  });
+}
+function fillMentions(node, text) {
   let i = 0, m;
   MENTION_RE.lastIndex = 0;
   while ((m = MENTION_RE.exec(text))) {
