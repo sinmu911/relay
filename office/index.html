@@ -663,7 +663,19 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   cursor:pointer;padding:0 3px;line-height:1.6;opacity:0;transition:opacity .12s,color .12s}
 .f-item:hover .f-reply,.f-reply:focus-visible{opacity:1}
 .f-reply:hover{color:#7a7166}
-@media (hover:none){.f-reply{opacity:.55;font-size:10.5px}}
+/* 삼성 폰은 손가락 화면인데도 hover 가 된다고 답해 단추가 숨어 있었다 — 손가락 화면·좁은 폭이면 늘 또렷하게 보인다 */
+@media (hover:none),(pointer:coarse),(max-width:900px){.f-reply{opacity:1;color:#7a6a48;font-size:11px}}
+/* 길게 누르면 메뉴(답글·복사)가 뜬다. 손가락 화면에서만 글자 선택을 끄고, '골라서 복사'를 고르면 그 글만 다시 켠다. */
+@media (pointer:coarse){
+  .f-item{-webkit-user-select:none;user-select:none}
+  .f-item.picking .f-txt{-webkit-user-select:text;user-select:text}
+}
+.msg-menu-wrap{position:fixed;inset:0;z-index:55;touch-action:none}
+.msg-menu{position:absolute;display:flex;flex-direction:column;min-width:148px;padding:5px;border:1px solid var(--line);
+  border-radius:14px;background:#fff;box-shadow:0 14px 34px rgba(66,54,40,.22)}
+.msg-menu button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:var(--ink);
+  font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.msg-menu button:hover,.msg-menu button:focus-visible{background:var(--sunk)}
 .reply-bar{display:flex;align-items:center;gap:7px;margin:0 2px 7px;padding:4px 7px 4px 10px;
   border:1px solid #efe6d3;border-radius:11px;background:#fbf7ee;font-size:11px;color:#6f6659;min-width:0}
 .reply-bar .rb-ic{flex:0 0 auto;color:#a08a55;font-weight:800}
@@ -1194,7 +1206,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <div class="reply-bar" id="replyBar" hidden>
             <span class="rb-ic" aria-hidden="true">↩</span>
             <span class="rb-txt" id="replyBarTxt"></span>
-            <button type="button" id="replyCancel" aria-label="답장 취소">×</button>
+            <button type="button" id="replyCancel" aria-label="답글 취소">×</button>
           </div>
           <div class="attach-previews" id="attachPreviews" hidden></div>
           <div class="mention-pop" id="mentionPop" role="listbox" aria-label="멘션할 사람 고르기" hidden></div>
@@ -1633,7 +1645,7 @@ let lastStatusVal = null;
 let lastUsageVal = null;
 let filterKey = null;
 let failOnly = false;       // 이 방의 실패한 응답만 보기
-let replyTo = null;         // 답장 대상 { key, sender, text }
+let replyTo = null;         // 답장 대상 { key, sender, text, seat }
 let maxTs = 0;
 let unread = 0;
 let booting = true;
@@ -3331,14 +3343,14 @@ function buildItem(m) {
     sb.textContent = liveStatus === "working" ? "작업 중…" : "작성 중…";
     who.append(sb);
   }
-  /* 답장 달기 — 데스크톱은 메시지에 마우스를 올리거나, 터치에서는 옅게 항상 보인다. */
+  /* 답글 달기 — 데스크톱은 메시지에 마우스를 올리면, 폰에서는 늘 보인다. 길게 눌러도 된다(openMsgMenu). */
   const rb = document.createElement("button");
   rb.type = "button";
   rb.className = "f-reply";
   rb.dataset.reply = m.key || "";
-  rb.textContent = "↩ 답장";
-  rb.title = senderName(m) + "님 메시지에 답장";
-  rb.setAttribute("aria-label", senderName(m) + " 메시지에 답장");
+  rb.textContent = "↩ 답글";
+  rb.title = senderName(m) + "님 글에 답글";
+  rb.setAttribute("aria-label", senderName(m) + " 글에 답글");
   who.append(rb);
   body.append(who);
 
@@ -4163,7 +4175,8 @@ function setReplyTo(m) {
   replyTo = {
     key: m.key,
     sender: senderName(m),
-    text: String(m.text || "").replace(/\s+/g, " ").trim().slice(0, 120)
+    text: String(m.text || "").replace(/\s+/g, " ").trim().slice(0, 120),
+    seat: (M[senderKey(m)] || {}).name || ""   // 좌석이 있는 멤버의 글이면 그 멤버 이름
   };
   renderReplyBar();
   inputEl.focus();
@@ -4176,11 +4189,108 @@ function clearReplyTo() {
 function renderReplyBar() {
   if (!replyBarEl) return;
   if (!replyTo) { replyBarEl.hidden = true; replyBarTxt.textContent = ""; return; }
-  replyBarTxt.innerHTML = "<b>" + esc(replyTo.sender) + "</b> · " + esc(replyTo.text || "첨부 이미지");
+  replyBarTxt.innerHTML = "<b>" + esc(replyTo.sender) + "</b>" + (replyTo.seat ? "에게 답글" : " 글에 답글") + " · " + esc(replyTo.text || "첨부 이미지");
   replyBarTxt.title = replyTo.sender + ": " + (replyTo.text || "첨부 이미지");
   replyBarEl.hidden = false;
 }
 if (replyCancelEl) replyCancelEl.addEventListener("click", () => { clearReplyTo(); inputEl.focus(); });
+
+/* ---------- 글을 길게 눌러 답글 · 복사 ---------- */
+/* 2026-12-22 서준님 "답글달수있게 만들어줘". 손가락으로 0.45초 누르고 있으면 그 자리에 메뉴를 띄운다.
+   링크·단추·사진은 제 동작(열기·길게 눌러 주소 복사)을 그대로 두고, 움직이면(스크롤) 뜨지 않는다.
+   PC 는 지금처럼 마우스를 올리면 나오는 '답글' 단추를 쓴다. */
+const MSG_PRESS_MS = 450;
+let msgPress = null, msgMenu = null;
+function cancelMsgPress() {
+  if (msgPress) clearTimeout(msgPress.timer);
+  msgPress = null;
+}
+function closeMsgMenu() {
+  if (msgMenu) msgMenu.remove();
+  msgMenu = null;
+}
+function stopPicking() {
+  feedEl.querySelectorAll(".f-item.picking").forEach((el) => el.classList.remove("picking"));
+}
+async function copyMsgText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("글을 복사했어요.");
+  } catch (e) {
+    toast("복사하지 못했어요. '골라서 복사'를 써 주세요.");
+  }
+}
+/* 그 글만 글자 선택을 켜고 전체를 잡아 둔다 — 손잡이로 줄이면 필요한 부분만 복사된다 */
+function pickMsgText(key) {
+  const txt = feedEls.get(key) && feedEls.get(key).querySelector(".f-txt");
+  if (!txt) return;
+  stopPicking();
+  txt.closest(".f-item").classList.add("picking");
+  const r = document.createRange();
+  r.selectNodeContents(txt);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+}
+function openMsgMenu(key, x, y) {
+  const m = msgIndex.get(key);
+  if (!m) return;
+  closeMsgMenu();
+  stopPicking();
+  const text = String(m.text || "");
+  const wrap = document.createElement("div");
+  wrap.className = "msg-menu-wrap";
+  const box = document.createElement("div");
+  box.className = "msg-menu";
+  box.setAttribute("role", "menu");
+  box.setAttribute("aria-label", senderName(m) + " 글");
+  const add = (label, run) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    b.textContent = label;
+    b.addEventListener("click", () => { closeMsgMenu(); run(); });
+    box.append(b);
+  };
+  add("↩ 답글", () => setReplyTo(msgIndex.get(key) || m));
+  if (text.trim()) {
+    add("복사", () => copyMsgText(text));
+    add("골라서 복사", () => pickMsgText(key));
+  }
+  wrap.append(box);
+  document.body.append(wrap);
+  const w = box.offsetWidth, h = box.offsetHeight;
+  box.style.left = Math.max(8, Math.min(x - w / 2, window.innerWidth - w - 8)) + "px";
+  box.style.top = Math.max(8, y - h - 14 >= 8 ? y - h - 14 : Math.min(y + 18, window.innerHeight - h - 8)) + "px";
+  /* 길게 누르던 손가락을 떼는 동작이 메뉴를 바로 닫거나 고르지 않게, 뗀 뒤부터 누르기를 받는다 */
+  let ready = false;
+  const arm = () => setTimeout(() => { ready = true; }, 60);
+  window.addEventListener("pointerup", arm, { once: true });
+  window.addEventListener("pointercancel", arm, { once: true });
+  wrap.addEventListener("click", (e) => {
+    if (!ready) { e.preventDefault(); e.stopPropagation(); return; }
+    if (e.target === wrap) closeMsgMenu();
+  }, true);
+  wrap.addEventListener("contextmenu", (e) => e.preventDefault());
+  msgMenu = wrap;
+}
+feedEl.addEventListener("pointerdown", (e) => {
+  cancelMsgPress();
+  if (e.pointerType === "mouse" || !e.isPrimary || !e.target.closest) return;
+  const item = e.target.closest(".f-item");
+  if (!item || item.classList.contains("picking") || e.target.closest("a,button,img")) return;
+  stopPicking();
+  const x = e.clientX, y = e.clientY, key = item.dataset.msgKey;
+  msgPress = { x, y, timer: setTimeout(() => { msgPress = null; openMsgMenu(key, x, y); }, MSG_PRESS_MS) };
+});
+feedEl.addEventListener("pointermove", (e) => {
+  if (msgPress && Math.hypot(e.clientX - msgPress.x, e.clientY - msgPress.y) > 10) cancelMsgPress();
+});
+["pointerup", "pointercancel"].forEach((ev) => window.addEventListener(ev, cancelMsgPress));
+feedEl.addEventListener("scroll", cancelMsgPress, { passive: true });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && msgMenu) { closeMsgMenu(); e.stopPropagation(); }
+}, true);
 
 /* ---------- @ 멘션 자동완성 ---------- */
 /* 지금 방 멤버를 먼저, 그다음 나머지 좌석, 마지막에 @전체 — 방 격리를 지키며 고를 수 있게 한다. */
@@ -4347,7 +4457,10 @@ formEl.addEventListener("submit", async (e) => {
   if (!text && pendingImages.length === 0) return;
   sendBtn.disabled = true;
   // 방별 대화 격리 — mentions는 이 방 멤버 이름만 담는다(본문은 건드리지 않는다).
-  const mentions = roomScopedMentions(parseMentions(text), text);
+  // 답글에 @이름을 안 적었으면 원글을 쓴 멤버에게만 간다(방 전원을 부르지 않는다).
+  const mentions = replyTo && replyTo.seat && !text.includes("@")
+    ? [replyTo.seat]
+    : roomScopedMentions(parseMentions(text), text);
   const unknownTag = !mentions.length && /(?:^|[\s(\[{'"~,:/])@\s?[0-9A-Za-z가-힣_]/.test(text);
   try {
     const now = Date.now();
