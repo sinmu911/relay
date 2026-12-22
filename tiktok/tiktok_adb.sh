@@ -824,7 +824,7 @@ bad_card_is() {
   while read -r x ts; do
     case "$x" in ''|*[!0-9]*) continue ;; esac
     case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
-    [ $((now - ts)) -gt "${BAD_CARD_SEC:-1800}" ] && continue
+    [ $((now - ts)) -ge "${BAD_CARD_SEC:-3600}" ] && continue
     near_y "$y" "$x" "$tol" && return 0
   done <<BADCARD
 $(cat "$STATE_DIR/bad_card_y" 2>/dev/null || true)
@@ -843,7 +843,7 @@ mark_bad_card_y() {
   while read -r x ts; do
     case "$x" in ''|*[!0-9]*) continue ;; esac
     case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
-    [ $((now - ts)) -gt "${BAD_CARD_SEC:-1800}" ] && continue
+    [ $((now - ts)) -ge "${BAD_CARD_SEC:-3600}" ] && continue
     near_y "$y" "$x" "$tol" && continue      # 같은 자리는 한 번만
     out="${out}${x} ${ts}
 "
@@ -4020,11 +4020,13 @@ reward_blind_flow() {
       if is_search_screen; then
         wrong=$((wrong + 1))
         log WARN "광고 후보 y=$cy → 검색 화면(오탭) — 되돌아가 다음 후보 확인"
-        fb_send "AD_BLIND_WRONG_SLOT y=$cy act=$(fg_act | cut -c1-60)"
+        local _bn
+        mark_bad_card_y "$cy"
+        _bn=$(grep -c . "$STATE_DIR/bad_card_y" 2>/dev/null || echo 0)
+        fb_send "AD_BLIND_WRONG_SLOT y=$cy act=$(fg_act | cut -c1-60) bad=$_bn ttl=${BAD_CARD_SEC:-3600}s"
         local _prev_ay
         _prev_ay=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
         near_y "$cy" "$_prev_ay" "$((H * 30 / 1000))" && rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
-        mark_bad_card_y "$cy"
         back; sleep 1.2; back; sleep 1.5
         local rscan rkind rhash
         rscan=$(analyze_screen || true)
@@ -4077,7 +4079,9 @@ reward_blind_flow() {
         break
       fi
       wrong=$((wrong + 1))
-      fb_send "AD_BLIND_NOT_AD y=$cy act=${_act##*/}"
+      local _bn2
+      _bn2=$(grep -c . "$STATE_DIR/bad_card_y" 2>/dev/null || echo 0)
+      fb_send "AD_BLIND_NOT_AD y=$cy act=${_act##*/} bad=$_bn2 ttl=${BAD_CARD_SEC:-3600}s"
       _bad_this="${_bad_this:+$_bad_this }$cy"
       local _prev_ay2
       _prev_ay2=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
@@ -4772,7 +4776,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1221m"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1222a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -5019,7 +5023,9 @@ run_loop() {
     if [ $(( now - last_hb )) -ge "$HEARTBEAT" ]; then
       last_hb=$now
       log INFO "진행: ${SWIPES}편 / 리워드 ${REWARDS}회 / 복귀 ${BOUNCES}회"
-      fb_send "HEARTBEAT up=$(( now - START_TS ))s swipes=$SWIPES rewards=$REWARDS returns=$BOUNCES"
+      local _hbcnt
+      _hbcnt=$(grep -c . "$STATE_DIR/bad_card_y" 2>/dev/null || echo 0)
+      fb_send "HEARTBEAT up=$(( now - START_TS ))s swipes=$SWIPES rewards=$REWARDS returns=$BOUNCES today=$ADS_TODAY/$DAILY_AD_MAX bad=$_hbcnt"
       save_state
       # ADB 연결이 끊겼는지 (재부팅·무선 디버깅 꺼짐) 점검
       if ! adb_ok; then
