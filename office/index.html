@@ -1000,12 +1000,14 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 /* 모바일 기본 깔끔 모드: 상단 헤더·탭·8명 카드·안 본 글·상태 바 숨김으로 채팅창 최대화 (토글 버튼으로 펼침) */
 .mob-chrome-btn{display:none}
 @media (max-width:900px){
-  body:not(.mob-chrome-open) #app{padding-top:4px;gap:4px}
+  body:not(.mob-chrome-open) #app{padding-top:calc(4px + env(safe-area-inset-top));gap:4px}
   body:not(.mob-chrome-open) .topbar,
-  body:not(.mob-chrome-open) .tabs,
+  /* 펴기 버튼은 대화창 머리에 있다 — 사용량 탭에서는 탭 줄을 남겨야 대화로 돌아올 수 있다 */
+  body:not(.mob-chrome-open):not([data-tab="usage"]) .tabs,
   body:not(.mob-chrome-open) #officePanel,
   body:not(.mob-chrome-open) .unread-bar,
-  body:not(.mob-chrome-open) .livebar{display:none!important}
+  body:not(.mob-chrome-open) .livebar,
+  body:not(.mob-chrome-open) .agentbar-list{display:none!important}
   body:not(.mob-chrome-open) main{gap:0}
   body:not(.mob-chrome-open) .panel-office{gap:0}
   body:not(.mob-chrome-open) .feed{border-radius:14px}
@@ -4833,6 +4835,7 @@ function showTab(name, save) {
     };
   }
   activeTab = name;
+  document.body.dataset.tab = name;
   tabBtns.forEach((b) => {
     const on = b.dataset.tab === name;
     b.setAttribute("aria-selected", on ? "true" : "false");
