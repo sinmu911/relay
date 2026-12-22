@@ -1795,6 +1795,48 @@ function linkifyText(s) {
     ? `<a class="ulink" href="${esc(p.href)}" target="_blank" rel="noopener noreferrer">${esc(p.text)}</a>`
     : esc(p.text)).join("");
 }
+/* ---------- 안드로이드에서 링크를 크롬 앱으로 열기 ----------
+   2026-12-22 서준님 "링크 바로 크롬으로 연결 시켜줘". 크롬이 아닌 브라우저·앱 안 화면에서만 크롬을 지정한다.
+   - 이미 크롬 엔진으로 보고 있으면(크롬 앱·크롬으로 설치한 앱·크롬 커스텀 탭) 쓰지 않는다. 이때 크롬을 지정하면
+     새 창이 아니라 비서실 화면 자체가 그 주소로 바뀐다. 원래대로 새 창으로 둔다.
+   - 크롬을 지정하는 주소(intent)를 모르는 앱에서는 오류 화면이 뜰 수 있어, 아는 곳만 적어 둔다. 나머지는 새 창.
+   - 크롬이 없으면 browser_fallback_url 로 원래 주소가 열린다. 링크의 href 는 https 그대로라 길게 눌러 복사해도 원래 주소다. */
+const CHROME_JUMP_UA = /SamsungBrowser|EdgA\/|OPR\/|Whale\/|Firefox\/|KAKAOTALK|NAVER\(|DaumApps|\bLine\/|FBA[NV]\/|Instagram/;
+function needsChromeJump(nav) {
+  const ua = String((nav && nav.userAgent) || "");
+  if (!/Android/.test(ua)) return false;
+  const brands = ((nav.userAgentData || {}).brands || []).map((b) => b.brand);
+  if (brands.includes("Google Chrome")) return false;
+  return CHROME_JUMP_UA.test(ua) || brands.includes("Brave");
+}
+function chromeIntentUrl(href) {
+  const u = new URL(href);   // 한글·빈칸은 여기서 %로 바뀐다. ? 와 # 뒤도 그대로 넘어간다.
+  return "intent" + u.href.slice(u.protocol.length - 1) + "#Intent;scheme=" + u.protocol.slice(0, -1) +
+    ";action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome" +
+    ";S.browser_fallback_url=" + encodeURIComponent(u.href) + ";end";
+}
+document.addEventListener("click", (e) => {
+  if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || !needsChromeJump(navigator)) return;
+  const a = e.target && e.target.closest ? e.target.closest('a[target="_blank"]') : null;
+  const href = a ? safeHref(a.href) : "";
+  if (!href) return;
+  let to = "";
+  try { to = chromeIntentUrl(href); } catch (err) { return; }
+  e.preventDefault();
+  /* 앱이 크롬으로 넘기지 않고 조용히 무시하면(화면이 그대로 앞에 있으면) 원래대로 새 창을 연다 */
+  let left = false;
+  const mark = () => { left = true; };
+  window.addEventListener("blur", mark);
+  window.addEventListener("pagehide", mark);
+  document.addEventListener("visibilitychange", mark);
+  setTimeout(() => {
+    window.removeEventListener("blur", mark);
+    window.removeEventListener("pagehide", mark);
+    document.removeEventListener("visibilitychange", mark);
+    if (!left && document.visibilityState === "visible") window.open(href, "_blank", "noopener,noreferrer");
+  }, 1500);
+  location.href = to;
+}, true);
 
 function teamTitle(team) {
   return team === "ai" ? "AI 팀" : "피클 팀";
@@ -1851,7 +1893,8 @@ function decisionOpenCount(room) {
 }
 function decisionItemHTML(d) {
   const ownerRaw = String(d.owner || "").trim();
-  const okey = ownerRaw ? (NAME_TO_KEY[ownerRaw] || (M[ownerRaw.toLowerCase()] ? ownerRaw.toLowerCase() : "")) : "";
+  /* 서준님(user)이나 없앤 좌석(가을이·열하루)은 이름표에는 있지만 좌석이 없다 — 좌석이 있을 때만 좌석 정보를 쓴다 */
+  const okey = [NAME_TO_KEY[ownerRaw], ownerRaw.toLowerCase()].find((k) => k && M[k]) || "";
   const oname = okey ? M[okey].name : (ownerRaw || "미지정");
   const ocolor = okey ? M[okey].color : "#8d867b";
   const dr = decisionRoom(d);
