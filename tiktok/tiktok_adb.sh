@@ -3880,6 +3880,17 @@ reward_blind_flow() {
     if is_search_screen; then
       log WARN "검색 화면 감지(BLIND_SCAN_FAIL) → 뒤로가기 후 리워드 복귀"
       back; sleep 1.2
+    else
+      local _bs_kind _bs_adx _bs_adbar
+      _bs_kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+      _bs_adx=$(printf '%s\n' "$scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+      _bs_adbar=$(printf '%s\n' "$scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
+      if [ "$_bs_kind" = "AD_OR_SUB" ] && { [ -n "$_bs_adx" ] || [ "$_bs_adbar" = "1" ]; }; then
+        log WARN "광고/서브 화면 잔류(BLIND_SCAN_FAIL adbar=${_bs_adbar:-0} adx=${_bs_adx:-none}) → 닫기 시도"
+        fb_send "BLIND_AD_CLOSE adbar=${_bs_adbar:-0} adx=${_bs_adx:-none}"
+        if [ -n "$_bs_adx" ]; then tap "${_bs_adx%,*}" "${_bs_adx#*,}"; else back; fi
+        sleep 1.8
+      fi
     fi
     ensure_reward_main >/dev/null || true
     if ui_refresh && on_rewards; then
@@ -4726,7 +4737,7 @@ ime_open() { # 현재 입력창(키보드)이 실제로 화면에 떠 있는지 
 }
 
 pause_for_user() { # pause_for_user "패키지"
-  local why="$1" waited=0 fg idle_s=0
+  local why="$1" waited=0 fg idle_s=0 off_s=0 ws
   PAUSES=$((PAUSES + 1))
   set_phase paused
   log WARN "다른 앱 사용 중($why) — 일시 정지. 틱톡으로 돌아오면 자동 재개"
@@ -4772,9 +4783,28 @@ pause_for_user() { # pause_for_user "패키지"
         ;;
       *) idle_s=0 ;;
     esac
+    if [ $((waited % 10)) -eq 0 ]; then
+      ws=$(wake_state)
+      case "$ws" in
+        Asleep|Dozing)
+          off_s=$((off_s + 10))
+          if [ "$off_s" -ge 30 ]; then
+            log INFO "화면 꺼짐(${ws} ${off_s}초) 확인 — 틱톡 자동 재개 (fg=${fg:-?} 대기 ${waited}초)"
+            fb_send "AUTO_RESUME_SCREEN_OFF pkg=${fg:-?} ws=$ws off=${off_s}s after=${waited}s"
+            rm -f "$PAUSE_FILE" 2>/dev/null
+            ensure_screen || true
+            ALLOW_LAUNCH=1 launch_tiktok || true
+            sleep 2
+            set_phase feed
+            return 0
+          fi
+          ;;
+        *) off_s=0 ;;
+      esac
+    fi
     if [ $((waited % 300)) -eq 0 ]; then
-      log INFO "일시 정지 중 (${waited}초) fg=${fg:-?}"
-      fb_send "PAUSE_HOLD ${waited}s fg=${fg:-?}"
+      log INFO "일시 정지 중 (${waited}초) fg=${fg:-?} ws=${ws:-?}"
+      fb_send "PAUSE_HOLD ${waited}s fg=${fg:-?} ws=${ws:-?}"
       case "$fg" in *pickle*|*pepper*) sync_pickle_usage ;; esac
       save_state
     fi
@@ -4834,7 +4864,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1223d"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1224a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
