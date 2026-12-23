@@ -864,6 +864,48 @@ BADCARD
   return 0
 }
 
+# 배너 대비 상대 오프셋(dy = ban - y) 기반 블랙리스트 — 스크롤 위치가 바뀌어도 같은 검색/드라마 카드 재탭 차단 (2026-12-23 1223b)
+bad_card_dy_is() { # $1=y $2=ban → 0=차단 대상
+  local y="$1" ban="$2" dy dx ts now tol
+  case "$y$ban" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$ban" -gt 0 ] 2>/dev/null || return 1
+  dy=$((ban - y))
+  [ "$dy" -ge 0 ] || return 1
+  tol=$((H * 20 / 1000))
+  now=$(now_s)
+  while read -r dx ts; do
+    case "$dx" in ''|*[!0-9]*) continue ;; esac
+    case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
+    [ $((now - ts)) -ge "${BAD_CARD_SEC:-3600}" ] && continue
+    [ "$dy" -ge $((dx - tol)) ] && [ "$dy" -le $((dx + tol)) ] && return 0
+  done <<BADCARDDY
+$(cat "$STATE_DIR/bad_card_dy" 2>/dev/null || true)
+BADCARDDY
+  return 1
+}
+
+mark_bad_card_dy() { # $1=y $2=ban
+  local y="$1" ban="$2" dy dx ts now tol out=""
+  case "$y$ban" in ''|*[!0-9]*) return 0 ;; esac
+  [ "$ban" -gt 0 ] 2>/dev/null || return 0
+  dy=$((ban - y))
+  [ "$dy" -ge 0 ] || return 0
+  tol=$((H * 20 / 1000))
+  now=$(now_s)
+  while read -r dx ts; do
+    case "$dx" in ''|*[!0-9]*) continue ;; esac
+    case "$ts" in ''|*[!0-9]*) ts=0 ;; esac
+    [ $((now - ts)) -ge "${BAD_CARD_SEC:-3600}" ] && continue
+    [ "$dy" -ge $((dx - tol)) ] && [ "$dy" -le $((dx + tol)) ] && continue
+    out="${out}${dx} ${ts}
+"
+  done <<BADCARDDY
+$(cat "$STATE_DIR/bad_card_dy" 2>/dev/null || true)
+BADCARDDY
+  printf '%s%s %s\n' "$out" "$dy" "$now" | tail -n 12 >"$STATE_DIR/bad_card_dy" 2>/dev/null || true
+  return 0
+}
+
 # 광고가 아닌 화면(라이브·이벤트·스플래시·팝업)에서 리워드로 확실히 돌아온다.
 # 0=리워드 확인, 1=실패(이번 사이클 중단), 2=사용자가 다른 앱 사용 중.
 # 한 번 back 으로 못 돌아오면 남은 이벤트 화면·로딩이므로 조금 기다렸다 다시 보고,
@@ -3412,7 +3454,7 @@ ad_pill() { # ad_pill "<scan>"
 }
 
 ad_candidates() { # ad_candidates "<scan>" [max]
-  local scan="$1" max="${2:-3}" pill out="" deferred="" b n _cy _im _tol _cards
+  local scan="$1" max="${2:-3}" pill out="" deferred="" b n _cy _im _tol _cards _ban
   # 12-16 실측: 광고 카드는 화면 아래(80~90%)에 걸릴 때가 많다. 옛 상한 82% 는 그 버튼을 후보에서 지웠다.
   local hi=$((H * 93 / 100))
   # 12-17 실측: 맨 위 레이아웃의 60~65%(≈y 1930) 주황 버튼은 '출금/교환' 진입이다 — 누르면 교환 센터→KCP 팝업(자주 뜸).
@@ -3421,17 +3463,18 @@ ad_candidates() { # ad_candidates "<scan>" [max]
   # 큰 그림 카드(잭팟·캔디병·원판 등 이벤트)는 광고가 아니다. 누르면 웹뷰 이벤트가 열려 닫는 데 수분이 걸린다.
   _im=$(printf '%s\n' "$scan" | sed -n 's/.*IMGC=\([^ ]*\).*/\1/p')
   _cards=$(printf '%s\n' "$scan" | sed -n 's/.*CARDS=\([^ ]*\).*/\1/p')
+  _ban=$(scan_ban "$scan")
   _tol=$((H * 30 / 1000))
   # 지난 사이클에서 '진짜 광고'로 확정된 y 를 1순위로 (있으면)
   _cy=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
   case "$_cy" in ''|*[!0-9]*) _cy="" ;; esac
   if [ -n "$_cy" ]; then
     b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$_cy" -v tol="$_tol" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
-    [ -n "$b" ] && out="$b"
+    [ -n "$b" ] && ! bad_card_dy_is "$b" "$_ban" && out="$b"
   fi
   pill=$(ad_pill "$scan" || true)
   if [ -n "$pill" ]; then
-    if ! bad_card_is "$pill"; then
+    if ! bad_card_is "$pill" && ! bad_card_dy_is "$pill" "$_ban"; then
       case " $out " in *" $pill "*) : ;; *) out="${out:+$out }$pill" ;; esac
     fi
     # 12-16 실측: 광고 카드는 '배너 위 카드' 규칙이 짚는 카드(영상 시청 등)의 바로 다음 카드다.
@@ -3445,7 +3488,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
         *) if printf '%s' "$_im" | tr ',' '\n' | awk -v y="$b" -F: '{ if (y+0 >= $1+0 && y+0 <= $2+0) f=1 } END { exit f?0:1 }'; then b=""; fi ;;
       esac
     fi
-    if [ -n "$b" ] && ! bad_card_is "$b"; then
+    if [ -n "$b" ] && ! bad_card_is "$b" && ! bad_card_dy_is "$b" "$_ban"; then
       if ! y_in_cards "$b" "$_cards"; then
         case " $deferred " in *" $b "*) : ;; *) deferred="${deferred:+$deferred }$b" ;; esac
       else
@@ -3468,7 +3511,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
     esac
     # 라이브·이벤트로 판명된 자리, 미션 카드(CARDS) 밖의 배너·이벤트 CTA 는 후순위로 민다.
     # (12-16 실측: 카드 밖 버튼 y=2638/2640/2642/2494 는 눌렀다 하면 SplashActivity 로 튀었다)
-    if bad_card_is "$b"; then
+    if bad_card_is "$b" || bad_card_dy_is "$b" "$_ban"; then
       continue
     fi
     if ! y_in_cards "$b" "$_cards"; then
@@ -4026,6 +4069,7 @@ reward_blind_flow() {
         log WARN "광고 후보 y=$cy → 검색 화면(오탭) — 되돌아가 다음 후보 확인"
         local _bn
         mark_bad_card_y "$cy"
+        mark_bad_card_dy "$cy" "$ban"
         _bn=$(grep -c . "$STATE_DIR/bad_card_y" 2>/dev/null || echo 0)
         fb_send "AD_BLIND_WRONG_SLOT y=$cy act=$(fg_act | cut -c1-60) bad=$_bn ttl=${BAD_CARD_SEC:-3600}s"
         local _prev_ay
@@ -4052,6 +4096,7 @@ reward_blind_flow() {
         wrong=$((wrong + 1))
         _bad_this="${_bad_this:+$_bad_this }$cy"
         mark_bad_card_y "$cy"
+        mark_bad_card_dy "$cy" "$ban"
         dismiss_kcp_modal || true
         recover_from_withdraw || true
         continue
@@ -4093,6 +4138,7 @@ reward_blind_flow() {
       if is_live_activity "$_act"; then
         log WARN "광고 후보 y=$cy → 라이브 화면(광고 아님) — 수령 확인 후 다음 후보"
         mark_bad_card_y "$cy"
+        mark_bad_card_dy "$cy" "$ban"
         printf '%s' "$cy" >"$STATE_DIR/live_card_y" 2>/dev/null || true
         live_try_claim || true
       else
@@ -4137,6 +4183,7 @@ reward_blind_flow() {
         log WARN "광고 후보 y=$cy → 광고 아님(${_act##*/}) — 리워드 복귀 후 다음 후보"
         # 광고가 아닌 자리는 기억해 다음 사이클부터 후순위로 민다(같은 자리 반복 탭 방지)
         mark_bad_card_y "$cy"
+        mark_bad_card_dy "$cy" "$ban"
       fi
       # 되돌리기: 리워드 화면이 확인될 때까지(최대 2회) back·포인트 탭으로 복귀한다.
       # 12-16 실측: back 한 번 뒤 화면이 KIND=AD_OR_SUB(로딩)로 남으면 다음 후보가
@@ -4772,7 +4819,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1223a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1223b"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
