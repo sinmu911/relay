@@ -3985,11 +3985,24 @@ reward_blind_flow() {
       AD_CONFIRMED=0
       cand=$(ad_candidates "$scan" 5)
       if [ -z "$cand" ]; then
-        log INFO "광고 후보 버튼 없음 — 픽셀 리워드 스위프"
-        fb_send "AD_BLIND_NO_SLOT"
+        local _nss=0
+        _nss=$(cat "$STATE_DIR/ad_no_slot_streak" 2>/dev/null || echo 0)
+        case "$_nss" in ''|*[!0-9]*) _nss=0 ;; esac
+        _nss=$((_nss + 1))
+        printf '%s' "$_nss" >"$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
+        log INFO "광고 후보 버튼 없음 (${_nss}연속) — 픽셀 리워드 스위프"
+        fb_send "AD_BLIND_NO_SLOT n=$_nss"
         pixel_reward_sweep || true
+        if [ "$_nss" -ge 3 ]; then
+          printf '%s' "$(( $(now_s) + 1800 ))" >"$STATE_DIR/ad_cooldown_until" 2>/dev/null || true
+          rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
+          log INFO "AD_BLIND_NO_SLOT ${_nss}연속 — 30분 광고 쿨다운 후 피드 스와이프 복귀"
+          fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=NO_SLOT n=$_nss cooldown=1800s"
+          return 3
+        fi
         return 3
       fi
+      rm -f "$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
       # 12-16 실측: 후보 y 는 스캔이 멈춘 스크롤 위치마다 달라진다(±170px). 그래서 '전부 광고 아님'이라도
       # 사이클을 통째로 건너뛰지 않는다(진짜 광고 카드가 다른 위치에 있을 수 있다) — 순서만 뒤로 밀어 둔다.
       started=0
@@ -4819,7 +4832,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1223b"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1223c"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
