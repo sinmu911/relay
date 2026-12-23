@@ -3994,11 +3994,13 @@ reward_blind_flow() {
         fb_send "AD_BLIND_NO_SLOT n=$_nss"
         pixel_reward_sweep || true
         if [ "$_nss" -ge 3 ]; then
-          printf '%s' "$(( $(now_s) + 1800 ))" >"$STATE_DIR/ad_cooldown_until" 2>/dev/null || true
+          AD_NO_CARD_STREAK=0
+          AD_PAUSED_UNTIL=$(( $(now_s) + 1800 ))
           rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
           log INFO "AD_BLIND_NO_SLOT ${_nss}연속 — 30분 광고 쿨다운 후 피드 스와이프 복귀"
           fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=NO_SLOT n=$_nss cooldown=1800s"
-          return 3
+          back_to_feed; set_phase feed
+          return 0
         fi
         return 3
       fi
@@ -4832,7 +4834,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1223c"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1223d"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
