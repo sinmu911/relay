@@ -1451,24 +1451,34 @@ is_macro_idle_pkg() { # 강제종료 금지(백그라운드 유지) — 키보�
 }
 
 ensure_tiktok() { # 틱톡을 앞으로. 성공 시 0, 사용자 다른 앱 사용 중이면 2
-  local fg i=0
+  local fg i=0 _allow=""
   fg=$(fg_pkg)
   [ "$fg" = "$PKG" ] && return 0
   if is_ad_pkg "$fg"; then
     ash "am force-stop $fg" >/dev/null 2>&1 || true
     sleep 0.5
   elif is_macro_idle_pkg "$fg"; then
+    if ime_open; then
+      log INFO "자동화 앱($fg) 입력 중(키보드 열림) — 틱톡 전환 생략"
+      return 2
+    fi
     log INFO "자동화 앱($fg) 전면 — 강제종료 없이 틱톡 복귀"
+    _allow=1
   elif [ -n "$fg" ] && [ "$fg" != "unknown" ] && [ "$fg" != "com.android.systemui" ] && ! is_launcher_pkg "$fg"; then
     log INFO "사용자 앱($fg) 사용 중 — 틱톡 강제 전환 생략"
     return 2
   fi
-  launch_tiktok
+  ALLOW_LAUNCH="${_allow:-${ALLOW_LAUNCH:-0}}" launch_tiktok
   sleep 3
   while [ $i -lt 2 ]; do
     [ "$(fg_pkg)" = "$PKG" ] && return 0
-    back; sleep 1
-    launch_tiktok; sleep 2
+    if [ "$_allow" = "1" ]; then
+      ash "input keyevent 3" >/dev/null 2>&1 || true
+    else
+      back
+    fi
+    sleep 1
+    ALLOW_LAUNCH="${_allow:-${ALLOW_LAUNCH:-0}}" launch_tiktok; sleep 2
     i=$((i + 1))
   done
   [ "$(fg_pkg)" = "$PKG" ] && return 0
@@ -4857,10 +4867,22 @@ handle_away() { # 틱톡이 앞에 없을 때
     return 0
   fi
   if is_macro_idle_pkg "$fg" && ! ime_open; then
-    log INFO "자동화 앱($fg) 전면 유지(키보드 닫힘) → 강제종료 없이 틱톡 복귀"
-    fb_send "AUTO_BOUNCE pkg=$fg"
-    ensure_tiktok || log WARN "복귀 실패"
-    sleep 1
+    MACRO_BOUNCE_STREAK=$(( ${MACRO_BOUNCE_STREAK:-0} + 1 ))
+    if [ "$MACRO_BOUNCE_STREAK" -le 5 ]; then
+      log INFO "자동화 앱($fg) 전면 유지(키보드 닫힘) → 강제종료 없이 틱톡 복귀 (${MACRO_BOUNCE_STREAK}/5)"
+      fb_send "AUTO_BOUNCE pkg=$fg n=$MACRO_BOUNCE_STREAK"
+      if ensure_tiktok; then
+        MACRO_BOUNCE_STREAK=0
+      else
+        log WARN "복귀 실패 (${MACRO_BOUNCE_STREAK}/5)"
+      fi
+      sleep 1
+      return 0
+    fi
+    log WARN "자동화 앱($fg) 복귀 5연속 실패 — 루프 중단 후 대기 전환"
+    fb_send "AUTO_BOUNCE_GIVEUP pkg=$fg n=$MACRO_BOUNCE_STREAK"
+    MACRO_BOUNCE_STREAK=0
+    pause_for_user "$fg"
     return 0
   fi
   if is_launcher_pkg "$fg"; then
@@ -4880,7 +4902,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1224c"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1225a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -4971,6 +4993,7 @@ run_loop() {
       [ -f "$STOP_FILE" ] && return 0
       continue
     fi
+    MACRO_BOUNCE_STREAK=0
     # 사용자가 틱톡에서 키보드로 입력 중(댓글·검색)이면 화면을 건드리지 않고 기다린다
     # (2026-12-12 05:03 "내가 컨트롤하거나 채팅창에 글을 쓰고 있을 때는 멈추고").
     if ime_open; then
