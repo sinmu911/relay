@@ -1443,6 +1443,13 @@ is_ad_pkg() {
   return 1
 }
 
+is_macro_idle_pkg() { # 강제종료 금지(백그라운드 유지) — 키보드 닫혀 있으면 틱톡으로 복귀
+  case "$1" in
+    com.arlosoft.macrodroid) return 0 ;;
+  esac
+  return 1
+}
+
 ensure_tiktok() { # 틱톡을 앞으로. 성공 시 0, 사용자 다른 앱 사용 중이면 2
   local fg i=0
   fg=$(fg_pkg)
@@ -1450,6 +1457,8 @@ ensure_tiktok() { # 틱톡을 앞으로. 성공 시 0, 사용자 다른 앱 사�
   if is_ad_pkg "$fg"; then
     ash "am force-stop $fg" >/dev/null 2>&1 || true
     sleep 0.5
+  elif is_macro_idle_pkg "$fg"; then
+    log INFO "자동화 앱($fg) 전면 — 강제종료 없이 틱톡 복귀"
   elif [ -n "$fg" ] && [ "$fg" != "unknown" ] && [ "$fg" != "com.android.systemui" ] && ! is_launcher_pkg "$fg"; then
     log INFO "사용자 앱($fg) 사용 중 — 틱톡 강제 전환 생략"
     return 2
@@ -4847,6 +4856,13 @@ handle_away() { # 틱톡이 앞에 없을 때
     sleep 1
     return 0
   fi
+  if is_macro_idle_pkg "$fg" && ! ime_open; then
+    log INFO "자동화 앱($fg) 전면 유지(키보드 닫힘) → 강제종료 없이 틱톡 복귀"
+    fb_send "AUTO_BOUNCE pkg=$fg"
+    ensure_tiktok || log WARN "복귀 실패"
+    sleep 1
+    return 0
+  fi
   if is_launcher_pkg "$fg"; then
     log INFO "홈 화면($fg) 유지 → 틱톡 라이트 자동 실행"
     fb_send "AUTO_LAUNCH pkg=$fg"
@@ -4864,7 +4880,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1224b"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1224c"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
