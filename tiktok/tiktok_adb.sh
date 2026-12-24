@@ -89,7 +89,7 @@ FB_ON="${FB_ON:-1}"
 FB_NODE="macro_logs"
 
 # 광고/스토어성 외부앱 — 보이면 즉시 틱톡으로 복귀
-AD_PKGS="${AD_PKGS:-com.android.vending com.android.chrome com.sec.android.app.sbrowser com.google.android.gms com.sec.android.app.samsungapps com.android.browser com.opera.browser com.brave.browser}"
+AD_PKGS="${AD_PKGS:-com.android.vending com.android.chrome com.sec.android.app.sbrowser com.google.android.gms com.sec.android.app.samsungapps com.samsung.sec.android.prd com.android.browser com.opera.browser com.brave.browser}"
 
 # 리워드 화면 판정 키워드 (V10.13~V10.15에서 검증된 것)
 REWARD_KEYS=(
@@ -4864,7 +4864,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1224a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1224b"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
