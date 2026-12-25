@@ -518,7 +518,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .feed{flex:1 1 auto;min-height:0;position:relative}
 .feed-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;row-gap:6px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line2);background:#fff}
 .feed-head .cnt{flex:0 0 auto;font-size:10px;color:var(--muted);background:var(--sunk);border:1px solid var(--line2);
-  border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
+  border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .feed-head .grow{flex:1 1 auto}
 /* 넓은 화면(≥1320px)에서는 안 본 글을 같은 줄, 실패 칩 바로 뒤에 붙인다 */
 @media (min-width:1320px){
@@ -826,6 +826,89 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   box-shadow:0 8px 22px rgba(0,0,0,.2);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(-4px)}
 
+/* ---------- 📌 공지 (아티팩트 공지 패널) ---------- */
+/* 2026-12-25 서준님 "아티팩트 공지로 볼수있게 해줘" · "아니 비서실채팅방에서" —
+   피드 머리의 📌 공지 칩을 누르면 대화창 머리 밑으로 공지 패널이 내려온다.
+   데이터: /notices/{방}/{id} (main 은 모든 방에 함께 보인다). 표·목록·링크·아티팩트 URL 지원. */
+.notice-chip{border-color:#ded2f5;background:#f6f2fe;color:#5b4a92;max-width:130px}
+.notice-chip:hover{background:#efe8fc}
+.notice-chip .nc-t{overflow:hidden;text-overflow:ellipsis}
+.notice-chip .dnum{flex:0 0 auto;font-size:9.5px;font-weight:800;line-height:1.6;color:#4b3b80;
+  background:#e2d8f8;border-radius:999px;padding:0 5px;min-width:16px;text-align:center;font-variant-numeric:tabular-nums}
+.notice-chip[data-n="0"]{border-color:var(--line);background:#fff;color:var(--muted)}
+.notice-chip[data-n="0"] .dnum{display:none}
+.notice-chip[aria-expanded="true"]{border-color:#b8a4e3;background:#fffdf7;color:#4b3b80}
+.notice-panel{position:absolute;left:50%;transform:translateX(-50%);width:min(720px,calc(100% - 16px));z-index:8;
+  max-height:min(72%,560px);display:flex;flex-direction:column;background:#fffdf8;border:1px solid #e6dcc6;
+  border-top:0;border-radius:0 0 16px 16px;box-shadow:0 18px 40px rgba(66,54,40,.20);overflow:hidden;
+  animation:npDrop .16s ease-out}
+.notice-panel[hidden]{display:none}
+@keyframes npDrop{from{opacity:.4;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+.np-head{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:9px 12px;border-bottom:1px solid var(--line2);background:#fff}
+.np-head .np-title{font-size:12.5px;font-weight:800;color:var(--ink);white-space:nowrap}
+.np-head .np-room{font-size:10.5px;font-weight:700;color:#6a53a8;background:var(--lilac-l);border:1px solid var(--lilac-b);
+  border-radius:999px;padding:0 7px;line-height:1.6;margin-left:4px;vertical-align:1px}
+.np-head .np-count{font-size:10px;font-weight:800;color:var(--ink2);background:var(--sunk);border:1px solid var(--line);
+  border-radius:999px;padding:0 7px;line-height:1.7;font-variant-numeric:tabular-nums}
+.np-head .grow{flex:1 1 auto}
+.np-head button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;min-height:28px;
+  padding:0 10px;font-size:11px;font-weight:800;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.np-head button:hover{background:var(--sunk)}
+.np-head .np-new{border-color:#d9cdb4;background:#fffdf7;color:#6b4c00}
+.np-head .np-x{width:30px;padding:0;font-size:16px;line-height:1}
+.np-form{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line2);background:#fbf8f1}
+.np-form[hidden]{display:none}
+.np-form input,.np-form textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:11px;padding:8px 10px;
+  font:inherit;font-size:12.5px;color:var(--ink);resize:vertical}
+.np-form textarea{min-height:74px;line-height:1.5}
+.np-form input:focus,.np-form textarea:focus{outline:0;border-color:#d8cdb6;box-shadow:0 0 0 3px rgba(200,178,120,.14)}
+.np-form-row{display:flex;justify-content:flex-end;gap:6px}
+.np-btn{min-height:32px;padding:0 13px;border:1px solid var(--line);background:#fff;border-radius:11px;
+  font-size:12px;font-weight:800;color:var(--ink2);cursor:pointer}
+.np-btn.primary{background:var(--dark);border-color:var(--dark);color:#fff}
+.np-btn.primary:disabled{opacity:.45;cursor:default}
+.np-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:9px 10px 12px;
+  display:flex;flex-direction:column;gap:8px}
+.np-item{border:1px solid #ece3d2;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:var(--sh)}
+.np-item-h{display:flex;align-items:flex-start;gap:6px}
+.np-item-h .np-t{flex:1 1 auto;min-width:0;margin:0;font-size:13px;font-weight:800;line-height:1.45;color:var(--ink);word-break:keep-all}
+.np-tag{flex:0 0 auto;font-size:9px;font-weight:800;border-radius:999px;padding:0 6px;line-height:1.7;white-space:nowrap;
+  background:var(--lilac-l);border:1px solid var(--lilac-b);color:#6a53a8;margin-top:1px}
+.np-tag.main{background:var(--sunk);border-color:var(--line);color:var(--ink2)}
+.np-item-h button{flex:0 0 auto;border:0;background:transparent;color:#9a917f;font-size:10.5px;font-weight:800;cursor:pointer;
+  padding:2px 5px;border-radius:8px;min-height:26px}
+.np-item-h button:hover{background:var(--sunk);color:var(--ink2)}
+.np-body{margin:6px 0 0;font-size:12.5px;line-height:1.62;color:var(--ink2);word-break:keep-all}
+.np-body .np-p{margin:0 0 5px}
+.np-body .np-h{font-weight:800;font-size:13px;color:var(--ink);margin:4px 0 4px}
+.np-body .np-h3{font-weight:800;font-size:12px;color:var(--ink);margin:5px 0 3px}
+.np-body .np-li{display:flex;gap:5px;margin:0 0 3px}
+.np-body .np-li .np-b{flex:0 0 auto;color:#b9a06a}
+.np-body .np-li > span:last-child{min-width:0}
+.np-body .np-quote{margin:4px 0;padding:4px 9px;border-left:3px solid #dcc584;background:#fdf9ee;border-radius:0 8px 8px 0}
+.np-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:var(--sunk);
+  border:1px solid var(--line2);border-radius:6px;padding:0 4px}
+.np-tw{overflow-x:auto;margin:5px 0 7px;border:1px solid var(--line);border-radius:10px}
+.np-body table{width:100%;border-collapse:collapse;font-size:11.5px}
+.np-body th,.np-body td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line2);vertical-align:top;word-break:keep-all}
+.np-body th{background:var(--sunk);font-size:10.5px;font-weight:800;color:var(--ink2);white-space:nowrap}
+.np-body tr:last-child td{border-bottom:0}
+.np-art{display:flex;align-items:center;gap:7px;margin:8px 0 0;padding:8px 10px;border-radius:11px;
+  background:#eef2ff;border:1px solid #d5daf8;color:#3f4bb0;text-decoration:none;font-size:12px;font-weight:800;word-break:break-all}
+.np-art:hover{background:#e5eaff}
+.np-art .np-art-l{white-space:nowrap}
+.np-art .np-art-u{font-weight:600;font-size:10.5px;color:#5b66b5;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;word-break:normal}
+.np-art .np-art-go{margin-left:auto;flex:0 0 auto}
+.np-meta{margin:7px 0 0;font-size:10px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px}
+.np-empty{margin:0;padding:14px 8px;text-align:center;font-size:11.5px;line-height:1.7;color:var(--muted)}
+/* 메시지의 '📌 공지' 단추 — 답장 단추 옆, 데스크톱은 마우스를 올리면 보인다 */
+.f-pin{flex:0 0 auto;border:0;background:transparent;color:#b0a898;font-size:10px;font-weight:800;
+  cursor:pointer;padding:0 3px;line-height:1.6;opacity:0;transition:opacity .12s,color .12s;white-space:nowrap}
+.f-item:hover .f-pin,.f-pin:focus-visible{opacity:1}
+.f-pin:hover{color:#7a7166}
+.f-pin.on{opacity:1;color:#6a53a8}
+@media (hover:none),(pointer:coarse),(max-width:900px){.f-pin{opacity:1;color:#7a6a48;font-size:11px}}
+
 /* ---------- responsive ---------- */
 @media (max-width:1100px){
   .ugrid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -979,7 +1062,18 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .room-chip{max-width:104px;min-height:30px;padding:2px 8px;font-size:11px}
   .dec-chip{max-width:100px;min-height:30px;padding:2px 7px;font-size:11px}
   .fail-chip{max-width:88px;min-height:30px;padding:2px 7px;font-size:11px}
+  .notice-chip{max-width:88px;min-height:30px;padding:2px 7px;font-size:11px}
+  .notice-chip .dnum{font-size:9px;line-height:1.5;padding:0 4px;min-width:14px}
   .dec-chip .dnum,.fail-chip .dnum{font-size:9px;line-height:1.5;padding:0 4px;min-width:14px}
+  .notice-panel{width:calc(100% - 8px);max-height:min(74%,560px);border-radius:0 0 14px 14px}
+  .np-head{padding:7px 10px}
+  .np-head button{min-height:32px}
+  .np-list{padding:8px 8px 10px}
+  .np-item{padding:9px 10px}
+  .np-item-h button{min-height:32px;padding:2px 7px}
+  .np-form input,.np-form textarea{font-size:16px}
+  .np-btn{min-height:40px}
+  .f-pin{min-height:32px;padding:0 6px;display:inline-flex;align-items:center;font-size:11px}
   .filt{min-height:30px;padding:1px 0 1px 7px;gap:3px}
   .filt button{min-width:24px;min-height:28px;padding:0;display:inline-grid;place-items:center;font-size:14px}
   .feed-head .cnt{padding:0 6px}
@@ -1052,18 +1146,21 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
    flex-wrap 으로는 'AI · 제미나이'처럼 긴 필터 이름에서 상태 점이 혼자 다음 줄로 떨어졌으므로(375px),
    첫 줄을 그리드로 고정하고 필터 칸만 남은 폭(1fr)으로 줄어들며 이름을 … 로 줄인다. */
 @media (max-width:440px){
-  .feed-head{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto auto;
+  .feed-head{display:grid;grid-template-columns:auto auto auto auto minmax(0,1fr) auto auto auto;
     column-gap:4px;row-gap:3px;align-items:center;padding:5px 7px}
   .feed-head .grow{display:none}
   #roomChip{grid-column:1;grid-row:1}
   #decChip{grid-column:2;grid-row:1}
   #failChip{grid-column:3;grid-row:1}
-  #filt{grid-column:4;grid-row:1;min-width:0;max-width:100%;justify-self:start}
-  #feedCnt{grid-column:5;grid-row:1}
-  #live2{grid-column:6;grid-row:1}
-  #mobChromeBtn{grid-column:7;grid-row:1}
+  #noticeBtn{grid-column:4;grid-row:1}
+  #filt{grid-column:5;grid-row:1;min-width:0;max-width:100%;justify-self:start}
+  #feedCnt{grid-column:6;grid-row:1}
+  #live2{grid-column:7;grid-row:1}
+  #mobChromeBtn{grid-column:8;grid-row:1}
   .unread-bar{grid-column:1 / -1;grid-row:2}
   .room-chip{padding:2px 8px}
+  .notice-chip{padding:2px 6px}
+  .notice-chip .nc-t{display:none}
   .filt-team{display:none!important}
 }
 /* 400px 이하: '안 본 글' 글자를 빼고 칩과 ✓(모두 읽음)에 자리를 준다 — 방 이름과 건수가 곧 설명이다 */
@@ -1193,6 +1290,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <button class="room-chip" id="roomChip" type="button" aria-haspopup="dialog" aria-expanded="false" title="채팅방 바꾸기"><span class="ri" id="roomChipIcon" aria-hidden="true">💬</span><span id="roomChipTxt">전체</span><span class="cv" aria-hidden="true">▾</span></button>
           <button class="room-chip dec-chip" id="decChip" type="button" aria-haspopup="dialog" aria-expanded="false" data-n="0" title="결정할 것 보기" aria-label="결정할 것 보기"><span aria-hidden="true">☑️</span><span>결정</span><span class="dnum" id="decChipNum">0</span></button>
           <button class="room-chip fail-chip" id="failChip" type="button" aria-pressed="false" data-n="0" title="이 방에서 실패로 끝난 응답만 보기" aria-label="실패한 응답만 보기"><span aria-hidden="true">⚠️</span><span>실패</span><span class="dnum" id="failChipNum">0</span></button>
+          <button class="room-chip notice-chip" id="noticeBtn" type="button" aria-expanded="false" aria-controls="noticePanel" data-n="0" title="아티팩트 공지 보기" aria-label="아티팩트 공지 보기"><span aria-hidden="true">📌</span><span class="nc-t">공지</span><span class="dnum" id="noticeChipNum">0</span></button>
           <span class="filt" id="filt" hidden><span class="filt-team" id="filtTeam" hidden></span><span id="filtName"></span><button type="button" id="filtClear" aria-label="필터 해제">×</button></span>
           <!-- 안 본 글 — 방·결정·실패 칩 바로 뒤. 방마다 몇 건 안 봤는지, 누르면 그 방으로. 없으면 자리를 비운다 -->
           <div class="unread-bar" id="unreadBar" data-n="0" role="group" aria-label="방별 안 본 글">
@@ -1204,6 +1302,25 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <span class="cnt" id="feedCnt">0</span>
           <span class="live" id="live2" data-on=""><i></i></span>
           <button class="room-chip mob-chrome-btn" id="mobChromeBtn" type="button" aria-expanded="false" aria-label="상단 메뉴 펼치기" title="상단 메뉴 펼치기">☰</button>
+        </div>
+        <div class="notice-panel" id="noticePanel" role="region" aria-label="아티팩트 공지" hidden>
+          <div class="np-head">
+            <span class="np-title">📌 공지<span class="np-room" id="noticeRoomTxt">전체</span></span>
+            <span class="np-count" id="noticeCount" hidden>0건</span>
+            <span class="grow"></span>
+            <button class="np-new" id="noticeNew" type="button" title="새 공지 작성">＋ 새 공지</button>
+            <button class="np-x" id="noticeClose" type="button" aria-label="공지 닫기" title="공지 닫기">×</button>
+          </div>
+          <form class="np-form" id="noticeForm" hidden autocomplete="off">
+            <input id="noticeTitle" type="text" maxlength="120" placeholder="공지 제목" aria-label="공지 제목">
+            <textarea id="noticeBody" rows="4" maxlength="4000" placeholder="본문 — 표(| 항목 | 내용 |) · 링크(https://…) 붙여넣기 가능" aria-label="공지 본문"></textarea>
+            <input id="noticeUrl" type="text" inputmode="url" maxlength="500" placeholder="아티팩트 URL (선택) · https://claude.ai/artifact/…" aria-label="아티팩트 URL">
+            <div class="np-form-row">
+              <button class="np-btn" id="noticeCancel" type="button">취소</button>
+              <button class="np-btn primary" id="noticeSave" type="submit">공지 등록</button>
+            </div>
+          </form>
+          <div class="np-list" id="noticeList"></div>
         </div>
         <div class="livebar" id="liveBar" data-mode="idle" role="status" aria-live="polite"><span class="lb-bolt" id="liveBarBolt" aria-hidden="true">●</span><span class="lb-txt" id="liveBarTxt">상태 불러오는 중…</span><span class="lb-time" id="liveBarTime"></span><button class="lb-toggle" id="liveBarToggle" type="button" aria-expanded="false" aria-controls="agentBar" aria-label="에이전트 12명 상태 명단 펼치기" title="에이전트 12명 상태 명단" hidden>명단<span class="lb-chev" aria-hidden="true">▾</span></button></div>
         <div class="agentbar-list" id="agentBar" role="group" aria-label="에이전트 상태 명단" hidden></div>
@@ -2130,6 +2247,370 @@ async function addDecision() {
     toast("안건을 올리지 못했어요. 연결을 확인해 주세요.");
   }
 }
+/* ---------- 📌 공지 아티팩트 (/notices/{방}/{id}) ---------- */
+/* 2026-12-25 서준님 "아티팩트 공지로 볼수있게 해줘" — 비서실 채팅방 피드 머리의 📌 공지 칩으로 연다.
+   경로: /notices/{room}/{id} · main(전체) 공지는 어느 방에서도 함께 보인다.
+   스키마(브리지·에이전트도 같은 모양으로 push하면 화면에 바로 뜬다):
+   { title, body, artifactUrl?, sourceMsgKey?, sourceMsgTs?, room?, createdAt:ms, updatedAt:ms, createdBy? }
+   body 는 평문 + 가벼운 마크다운(## 제목 · - 목록 · | 표 | · **굵게** · `코드` · URL 링크). */
+let notices = {};
+let noticeOpen = false;
+let noticeEdit = null;         // 수정 중인 공지 { room, id }
+let noticePendingSource = null; // 메시지에서 고정하는 중이면 { key, ts }
+let noticeReturnFocus = null;
+const NOTICE_ROOM_MAIN = "main";
+const noticeBtnEl = $("#noticeBtn"), noticePanelEl = $("#noticePanel"), noticeListEl = $("#noticeList");
+const noticeRoomTxtEl = $("#noticeRoomTxt"), noticeCountEl = $("#noticeCount"), noticeChipNumEl = $("#noticeChipNum");
+const noticeFormEl = $("#noticeForm"), noticeTitleEl = $("#noticeTitle"), noticeBodyEl = $("#noticeBody"), noticeUrlEl = $("#noticeUrl");
+const noticeSaveEl = $("#noticeSave"), noticeNewEl = $("#noticeNew"), noticeCloseEl = $("#noticeClose"), noticeCancelEl = $("#noticeCancel");
+const noticeFeedHeadEl = document.querySelector(".feed-head");
+
+function noticeRoomName(room) { return (ROOM_MAP[room] || {}).name || room; }
+/* 지금 방에서 보이는 공지 — 이 방 공지가 먼저, 전체(main) 공지가 그 뒤. 최신 순. */
+function noticeListFor(room) {
+  const pick = (rk, inherited) => Object.entries(notices[rk] || {}).map(([id, n]) => {
+    if (!n || typeof n !== "object") return null;
+    return { id, room: rk, inherited, ...n };
+  }).filter(Boolean).filter((n) => !n.hidden);
+  const own = pick(room, false);
+  const all = room === NOTICE_ROOM_MAIN ? [] : pick(NOTICE_ROOM_MAIN, true);
+  const byNew = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
+  own.sort(byNew);
+  all.sort(byNew);
+  return own.concat(all);
+}
+function noticeById(room, id) {
+  const n = notices[room] && notices[room][id];
+  return n && typeof n === "object" ? { id, room, ...n } : null;
+}
+function noticeSourceKeys() {
+  const set = new Set();
+  Object.keys(notices || {}).forEach((rk) => Object.values(notices[rk] || {}).forEach((n) => {
+    if (n && n.sourceMsgKey) set.add(String(n.sourceMsgKey));
+  }));
+  return set;
+}
+function syncPinButtons() {
+  const set = noticeSourceKeys();
+  document.querySelectorAll(".f-pin").forEach((b) => {
+    const on = set.has(String(b.dataset.pin || ""));
+    b.classList.toggle("on", on);
+    b.textContent = on ? "📌 공지됨" : "📌 공지";
+    b.title = on ? "이미 공지에 고정된 글 — 눌러서 공지 보기" : "이 글을 공지로 고정";
+  });
+}
+function refreshNoticeChip() {
+  const list = noticeListFor(currentRoom);
+  if (noticeChipNumEl) noticeChipNumEl.textContent = String(list.length);
+  if (noticeBtnEl) {
+    noticeBtnEl.dataset.n = String(list.length);
+    noticeBtnEl.setAttribute("aria-label", noticeRoomName(currentRoom) + " 아티팩트 공지 " + list.length + "건 보기");
+    noticeBtnEl.title = noticeRoomName(currentRoom) + " 공지 " + list.length + "건 — 아티팩트 공지 보기";
+  }
+  if (noticeRoomTxtEl) noticeRoomTxtEl.textContent = noticeRoomName(currentRoom);
+  if (noticeCountEl) { noticeCountEl.textContent = list.length + "건"; noticeCountEl.hidden = !list.length; }
+}
+/* 가벼운 마크다운 한 줄: **굵게** · `코드` · [이름](주소) · URL 링크 · @멘션 */
+function noticeInline(node, text) {
+  const s = String(text == null ? "" : text);
+  const re = /\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^[\]\n]{1,160}\]\(https?:\/\/[^\s)]+\)/g;
+  let at = 0, m;
+  const plain = (t) => {
+    if (!t) return;
+    linkParts(t).forEach((p) => {
+      if (!p.href) { fillMentions(node, p.text); return; }
+      const a = document.createElement("a");
+      a.className = "ulink";
+      a.href = p.href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = p.text;
+      node.append(a);
+    });
+  };
+  while ((m = re.exec(s))) {
+    plain(s.slice(at, m.index));
+    const tok = m[0];
+    if (tok.startsWith("**")) {
+      const b = document.createElement("b");
+      noticeInline(b, tok.slice(2, -2));
+      node.append(b);
+    } else if (tok.startsWith("`")) {
+      const c = document.createElement("code");
+      c.textContent = tok.slice(1, -1);
+      node.append(c);
+    } else {
+      const mm = /^\[([^\]]+)\]\((.+)\)$/.exec(tok);
+      const a = document.createElement("a");
+      a.className = "ulink";
+      a.href = mm[2];
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = mm[1];
+      node.append(a);
+    }
+    at = re.lastIndex;
+  }
+  plain(s.slice(at));
+}
+function noticeTableSep(line) { return /^[\s|:-]+$/.test(line) && /-{2,}/.test(line) && line.indexOf("|") >= 0; }
+function noticeCells(line) {
+  let s = String(line).trim();
+  if (s.startsWith("|")) s = s.slice(1);
+  if (s.endsWith("|")) s = s.slice(0, -1);
+  return s.split("|").map((c) => c.trim());
+}
+/* 공지 본문 — ```card 펜스는 떼고 제목·목록·표·인용·문단으로 나눠 그린다. */
+function renderNoticeBody(box, raw) {
+  const lines = String(raw || "").replace(/\r\n?/g, "\n").split("\n").filter((l) => !/^\s*```/.test(l));
+  const addP = (cls, text, bullet) => {
+    if (bullet) {
+      const el = document.createElement("div"); el.className = "np-li";
+      const b = document.createElement("span"); b.className = "np-b"; b.textContent = "•";
+      const t = document.createElement("span"); noticeInline(t, text);
+      el.append(b, t); box.append(el); return;
+    }
+    const el = document.createElement("div"); el.className = cls;
+    noticeInline(el, text);
+    box.append(el);
+  };
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && noticeTableSep(lines[i + 1])) {
+      const head = noticeCells(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) {
+        if (!noticeTableSep(lines[i])) rows.push(noticeCells(lines[i]));
+        i++;
+      }
+      const wrap = document.createElement("div"); wrap.className = "np-tw";
+      const table = document.createElement("table");
+      const thead = document.createElement("thead"); const tr = document.createElement("tr");
+      head.forEach((c) => { const th = document.createElement("th"); noticeInline(th, c); tr.append(th); });
+      thead.append(tr); table.append(thead);
+      const tbody = document.createElement("tbody");
+      rows.forEach((r) => {
+        const rtr = document.createElement("tr");
+        r.forEach((c) => { const td = document.createElement("td"); noticeInline(td, c); rtr.append(td); });
+        tbody.append(rtr);
+      });
+      table.append(tbody); wrap.append(table); box.append(wrap);
+      continue;
+    }
+    const hm = /^(#{1,4})\s+(.*)$/.exec(line);
+    if (hm) { addP(hm[1].length <= 2 ? "np-h" : "np-h3", hm[2]); i++; continue; }
+    const lm = /^\s*[-*•]\s+(.*)$/.exec(line);
+    if (lm) { addP("", lm[1], true); i++; continue; }
+    const qm = /^\s*>\s?(.*)$/.exec(line);
+    if (qm) { addP("np-quote", qm[1]); i++; continue; }
+    addP("np-p", line.trim());
+    i++;
+  }
+}
+function noticeItemEl(n) {
+  const art = document.createElement("article");
+  art.className = "np-item";
+  art.dataset.id = n.id;
+  art.dataset.room = n.room;
+  const head = document.createElement("div"); head.className = "np-item-h";
+  const tag = document.createElement("span");
+  const inheritedMain = n.room === NOTICE_ROOM_MAIN && currentRoom !== NOTICE_ROOM_MAIN;
+  tag.className = "np-tag" + (inheritedMain ? " main" : "");
+  tag.textContent = inheritedMain ? "전체" : noticeRoomName(n.room);
+  const h = document.createElement("h4"); h.className = "np-t"; noticeInline(h, n.title || "(제목 없음)");
+  const edit = document.createElement("button"); edit.type = "button"; edit.dataset.act = "edit"; edit.textContent = "수정"; edit.title = "이 공지 수정";
+  const del = document.createElement("button"); del.type = "button"; del.dataset.act = "del"; del.textContent = "해제"; del.title = "이 공지를 공지에서 내리기";
+  head.append(tag, h, edit, del);
+  art.append(head);
+  if (String(n.body || "").trim()) {
+    const body = document.createElement("div"); body.className = "np-body";
+    renderNoticeBody(body, n.body);
+    art.append(body);
+  }
+  const url = safeHref(n.artifactUrl || "");
+  if (url) {
+    const a = document.createElement("a");
+    a.className = "np-art"; a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    const ic = document.createElement("span"); ic.setAttribute("aria-hidden", "true"); ic.textContent = "🔗";
+    const label = document.createElement("span"); label.className = "np-art-l"; label.textContent = "아티팩트 열기";
+    const u = document.createElement("span"); u.className = "np-art-u"; u.textContent = url;
+    const go = document.createElement("span"); go.className = "np-art-go"; go.setAttribute("aria-hidden", "true"); go.textContent = "↗";
+    a.append(ic, label, u, go);
+    art.append(a);
+  }
+  const ts = n.updatedAt || n.createdAt || 0;
+  const src = String(n.sourceMsgKey || "");
+  if (ts || src) {
+    const meta = document.createElement("div"); meta.className = "np-meta";
+    meta.textContent = (ts ? stamp(ts) : "") + (src ? " · 메시지 " + src + " 에서 고정" : "");
+    art.append(meta);
+  }
+  return art;
+}
+function renderNoticeList() {
+  if (!noticeListEl) return;
+  const list = noticeListFor(currentRoom);
+  noticeListEl.textContent = "";
+  if (!list.length) {
+    const p = document.createElement("p"); p.className = "np-empty";
+    p.textContent = "이 방에 고정된 공지가 없어요. 메시지의 「📌 공지」로 고정하거나 「＋ 새 공지」로 올려 보세요.";
+    noticeListEl.append(p);
+    return;
+  }
+  list.forEach((n) => noticeListEl.append(noticeItemEl(n)));
+}
+function refreshNotices() {
+  refreshNoticeChip();
+  if (noticeOpen) renderNoticeList();
+  syncPinButtons();
+}
+/* 패널은 피드 머리 바로 밑에 내려온다 — 머리 높이는 폭·안 본 글 줄에 따라 달라져서 열 때마다 잰다. */
+function placeNoticePanel() {
+  if (!noticePanelEl || !noticeFeedHeadEl) return;
+  noticePanelEl.style.top = noticeFeedHeadEl.offsetHeight + "px";
+}
+function setNoticeOpen(on) {
+  noticeOpen = typeof on === "boolean" ? on : !noticeOpen;
+  if (!noticePanelEl || !noticeBtnEl) return;
+  noticePanelEl.hidden = !noticeOpen;
+  noticeBtnEl.setAttribute("aria-expanded", String(noticeOpen));
+  if (noticeOpen) {
+    noticeReturnFocus = document.activeElement;
+    placeNoticePanel();
+    refreshNotices();
+    renderNoticeList();
+  } else {
+    closeNoticeForm();
+    const back = noticeReturnFocus;
+    noticeReturnFocus = null;
+    if (back && back.isConnected) { try { back.focus({ preventScroll: true }); } catch (e) {} }
+  }
+}
+function openNoticeForm(draft, editing) {
+  if (!noticeFormEl) return;
+  noticeEdit = editing || null;
+  noticePendingSource = editing ? null : noticePendingSource;
+  noticeTitleEl.value = (draft && draft.title) || "";
+  noticeBodyEl.value = (draft && draft.body) || "";
+  noticeUrlEl.value = (draft && draft.artifactUrl) || "";
+  noticeFormEl.hidden = false;
+  if (noticeNewEl) noticeNewEl.setAttribute("aria-expanded", "true");
+  if (noticeSaveEl) { noticeSaveEl.textContent = noticeEdit ? "공지 저장" : "공지 등록"; noticeSaveEl.disabled = !noticeTitleEl.value.trim(); }
+  if (!noticeOpen) setNoticeOpen(true);
+  if (noticeListEl) noticeListEl.scrollTop = 0;
+  if (!window.matchMedia("(max-width:900px)").matches) { try { noticeTitleEl.focus({ preventScroll: true }); } catch (e) {} }
+}
+function closeNoticeForm() {
+  if (!noticeFormEl) return;
+  noticeFormEl.hidden = true;
+  noticeEdit = null;
+  noticePendingSource = null;
+  if (noticeNewEl) noticeNewEl.setAttribute("aria-expanded", "false");
+}
+async function saveNotice() {
+  const title = noticeTitleEl ? noticeTitleEl.value.trim() : "";
+  if (!title) { if (noticeTitleEl) noticeTitleEl.focus(); return; }
+  const body = noticeBodyEl ? noticeBodyEl.value.trim() : "";
+  const artifactUrl = safeHref(noticeUrlEl ? noticeUrlEl.value.trim() : "");
+  const now = Date.now();
+  const editing = noticeEdit;
+  const src = editing ? null : noticePendingSource;
+  if (noticeSaveEl) noticeSaveEl.disabled = true;
+  const payload = { title, body, artifactUrl: artifactUrl || null, room: editing ? editing.room : currentRoom, updatedAt: now, updatedBy: "office" };
+  try {
+    if (editing) {
+      await update(ref(db, "notices/" + editing.room + "/" + editing.id), payload);
+      toast("공지를 저장했어요.");
+    } else {
+      const item = { ...payload, createdAt: now, createdBy: "office" };
+      if (src && src.key) { item.sourceMsgKey = src.key; item.sourceMsgTs = src.ts || 0; }
+      await push(ref(db, "notices/" + currentRoom), item);
+      toast("공지를 올렸어요.");
+    }
+    closeNoticeForm();
+  } catch (e) {
+    if (noticeSaveEl) noticeSaveEl.disabled = false;
+    toast("공지를 저장하지 못했어요. 연결을 확인해 주세요.");
+  }
+}
+async function removeNotice(room, id) {
+  if (!room || !id) return;
+  if (!window.confirm("이 공지를 공지에서 내릴까요?")) return;
+  try {
+    /* 삭제는 null — /dailyTasks 삭제와 같은 방식(별도 import 없이 update 하나로 쓴다) */
+    await update(ref(db, "notices/" + room), { [id]: null });
+    toast("공지를 내렸어요.");
+    if (noticeEdit && noticeEdit.id === id) closeNoticeForm();
+  } catch (e) {
+    toast("공지를 내리지 못했어요. 연결을 확인해 주세요.");
+  }
+}
+/* 메시지 → 공지 초안. ```card 펜스는 떼고, 첫 줄을 제목으로, claude.ai/artifact 주소는 아티팩트 URL 로 잡는다. */
+function noticeMsgDraft(m) {
+  const text = String((m && m.text) || "").replace(/\r\n?/g, "\n");
+  const urls = linkParts(text).filter((p) => p.href).map((p) => p.href);
+  const art = urls.find((u) => /claude\.ai\/artifact\//i.test(u)) || "";
+  const clean = text.split("\n").filter((l) => !/^\s*```/.test(l)).join("\n").trim();
+  const lines = clean.split("\n").map((l) => l.trim()).filter(Boolean);
+  const firstText = lines.find((l) => !/^https?:\/\//i.test(l)) || "";
+  let title = firstText.replace(/^#{1,4}\s*/, "").replace(/\*\*/g, "")
+    .replace(/^@(전체|열매달|겨울이|맥모닝|봄이|여름이|클로드|제미나이|코덱스|석삼이|고라니|너구리|오징어)\s*/g, "").trim();
+  if (title.length > 48) title = title.slice(0, 48) + "…";
+  if (!title) title = art ? "📎 아티팩트 · " + senderName(m) + " 공유" : "📌 " + senderName(m) + " 공지";
+  return { title, body: clean || art, artifactUrl: art || (urls[0] || "") };
+}
+/* 공지/아티팩트로 볼 만한 글 — 결산 카드·표·긴 요약·아티팩트 링크. 그 글에만 「📌 공지」 단추가 붙는다. */
+function looksLikeNotice(m) {
+  if (!m || !m.key) return false;
+  const t = String(m.text || "");
+  if (t.length >= 180) return true;
+  if (/```card|\|\s*-{2,}/.test(t)) return true;
+  return /claude\.ai\/artifact\//i.test(t);
+}
+function noticeAlreadyPinned(key) {
+  let hit = null;
+  Object.keys(notices || {}).forEach((rk) => Object.entries(notices[rk] || {}).forEach(([id, n]) => {
+    if (n && String(n.sourceMsgKey || "") === String(key)) hit = { room: rk, id };
+  }));
+  return hit;
+}
+function noticeFromMessage(key) {
+  const m = msgIndex.get(key);
+  if (!m) return null;
+  const hit = noticeAlreadyPinned(key);
+  if (hit) { setNoticeOpen(true); toast("이미 공지에 고정된 글이에요."); return hit; }
+  const draft = noticeMsgDraft(m);
+  noticePendingSource = { key, ts: m.ts || 0 };
+  openNoticeForm(draft, null);
+  return draft;
+}
+if (noticeBtnEl) noticeBtnEl.addEventListener("click", () => setNoticeOpen());
+if (noticeCloseEl) noticeCloseEl.addEventListener("click", () => setNoticeOpen(false));
+if (noticeNewEl) noticeNewEl.addEventListener("click", () => { noticePendingSource = null; openNoticeForm({ title: "", body: "", artifactUrl: "" }, null); });
+if (noticeCancelEl) noticeCancelEl.addEventListener("click", closeNoticeForm);
+if (noticeFormEl) noticeFormEl.addEventListener("submit", (e) => { e.preventDefault(); saveNotice(); });
+if (noticeTitleEl) noticeTitleEl.addEventListener("input", () => { if (noticeSaveEl) noticeSaveEl.disabled = !noticeTitleEl.value.trim(); });
+if (noticeListEl) noticeListEl.addEventListener("click", (e) => {
+  const b = e.target && e.target.closest ? e.target.closest("button[data-act]") : null;
+  if (!b) return;
+  const item = b.closest(".np-item");
+  if (!item) return;
+  const room = item.dataset.room, id = item.dataset.id;
+  if (b.dataset.act === "del") { removeNotice(room, id); return; }
+  if (b.dataset.act === "edit") {
+    const n = noticeById(room, id);
+    if (n) openNoticeForm({ title: n.title || "", body: n.body || "", artifactUrl: n.artifactUrl || "" }, { room, id });
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !noticeOpen) return;
+  if (noticeFormEl && !noticeFormEl.hidden) { closeNoticeForm(); e.stopPropagation(); return; }
+  setNoticeOpen(false);
+});
+window.addEventListener("resize", () => { if (noticeOpen) placeNoticePanel(); });
 /* ---------- 오늘 업무(/dailyTasks) ---------- */
 /* 당일(KST 00:00~) 기본업무·지시업무 체크리스트와 완료 보고를 한 사이드메뉴에서 본다.
    경로: /dailyTasks/{YYYY-MM-DD}/{멤버키}/routine/{업무id} · /assigned/{업무id}
@@ -2737,6 +3218,7 @@ function selectRoom(key) {
   }
   if (changed) {
     /* 방을 바꾸면 그 방에서 마지막으로 보던 자리로 돌아간다(저장된 자리가 없으면 바닥) */
+    closeNoticeForm();
     pendingRestoreRoom = key;
     restoreTarget = null;
     feedStickOnce = false;
@@ -2805,6 +3287,7 @@ function paintRoomUI() {
   updateRoomCounts();
   refreshDecisions();
   refreshUnread();
+  refreshNotices();
 }
 
 mcardInner.addEventListener("click", (e) => {
@@ -3488,6 +3971,17 @@ function buildItem(m) {
   rb.title = senderName(m) + "님 글에 답글";
   rb.setAttribute("aria-label", senderName(m) + " 글에 답글");
   who.append(rb);
+  /* 📌 공지 — 결산 카드·표·긴 요약·아티팩트 링크가 있는 글에만 붙는다(목록은 noticeItemEl 처럼) */
+  if (looksLikeNotice(m)) {
+    const pb = document.createElement("button");
+    pb.type = "button";
+    pb.className = "f-pin";
+    pb.dataset.pin = m.key || "";
+    pb.textContent = "📌 공지";
+    pb.title = "이 글을 공지로 고정";
+    pb.setAttribute("aria-label", senderName(m) + " 글을 공지로 고정");
+    who.append(pb);
+  }
   body.append(who);
 
   /* 답장 인용 — 원문 발신자 + 한 줄 스니펫. 누르면 원문으로 점프하고 잠깐 강조한다. */
@@ -4015,6 +4509,7 @@ function renderFeed(val, opts) {
     feedCnt.textContent = list.length + "건";
     updateRoomCounts();
     refreshUnread();
+    syncPinButtons();
     if (touched || restoring || restoreWanted) applyScroll();
     return;
   }
@@ -4058,6 +4553,7 @@ function renderFeed(val, opts) {
   feedCnt.textContent = list.length + "건";
   updateRoomCounts();
   refreshUnread();
+  syncPinButtons();
   applyScroll();
 }
 
@@ -4112,6 +4608,8 @@ feedEl.addEventListener("click", (e) => {
     if (m) setReplyTo(m);
     return;
   }
+  const pin = t.closest(".f-pin");
+  if (pin) { noticeFromMessage(pin.dataset.pin); return; }
   const f = t.closest(".f-fail");
   if (f) { toggleFailFilter(true); return; }
 });
@@ -4389,6 +4887,7 @@ function openMsgMenu(key, x, y) {
     box.append(b);
   };
   add("↩ 답글", () => setReplyTo(msgIndex.get(key) || m));
+  if (looksLikeNotice(m)) add("📌 공지로 고정", () => noticeFromMessage(key));
   if (text.trim()) {
     add("복사", () => copyMsgText(text));
     add("골라서 복사", () => pickMsgText(key));
@@ -5264,6 +5763,7 @@ function startListeners() {
   detach.push(onValue(query(ref(db, "messages"), limitToLast(150)), (s) => renderFeed(s.val()), () => toast("활동 기록을 읽지 못했어요.")));
   detach.push(onValue(ref(db, "usage"), (s) => renderUsage(s.val()), () => toast("사용량을 읽지 못했어요.")));
   detach.push(onValue(ref(db, "decisions"), (s) => { decisions = s.val() || {}; refreshDecisions(); }, () => console.warn("[office] /decisions 읽기 실패 — Firebase 규칙 확인 필요")));
+  detach.push(onValue(ref(db, "notices"), (s) => { notices = s.val() || {}; refreshNotices(); }, () => console.warn("[office] /notices 읽기 실패 — Firebase 규칙 확인 필요")));
   detach.push(onValue(ref(db, ".info/connected"), (s) => setLive(!!s.val())));
   startDaily();
 }
@@ -5310,6 +5810,9 @@ function leave() {
   msgs = [];
   rawMessages = null;
   decisions = {};
+  notices = {};
+  setNoticeOpen(false);
+  refreshNotices();
   feedEl.textContent = "";
   feedEls.clear();
   feedSigs.clear();
@@ -5709,7 +6212,39 @@ window.__office = {
     };
   },
   openReport(key, kind, id) { openDailyReport(key, kind, id); return this.report; },
-  closeReport() { closeDailyReport(); return this.report; }
+  closeReport() { closeDailyReport(); return this.report; },
+
+  /* ---- 📌 공지 아티팩트 검수 ---- */
+  get notices() {
+    const list = noticeListFor(currentRoom);
+    const shown = [...document.querySelectorAll("#noticeList .np-item")].map((el) => ({
+      id: el.dataset.id, room: el.dataset.room,
+      title: (el.querySelector(".np-t") || {}).textContent || "",
+      links: [...el.querySelectorAll("a")].map((a) => a.getAttribute("href")),
+      tables: el.querySelectorAll("table").length,
+      top: Math.round(el.getBoundingClientRect().top)
+    }));
+    return {
+      open: noticeOpen, room: currentRoom, count: list.length,
+      chip: noticeChipNumEl ? noticeChipNumEl.textContent : "",
+      chipN: noticeBtnEl ? noticeBtnEl.dataset.n : "",
+      expanded: noticeBtnEl ? noticeBtnEl.getAttribute("aria-expanded") : "",
+      panelHidden: noticePanelEl ? noticePanelEl.hidden : true,
+      panelTop: noticePanelEl ? noticePanelEl.style.top : "",
+      list: list.map((n) => ({ id: n.id, room: n.room, inherited: !!n.inherited, title: n.title, body: n.body,
+        artifactUrl: n.artifactUrl || "", sourceMsgKey: n.sourceMsgKey || "" })),
+      shown,
+      form: noticeFormEl && !noticeFormEl.hidden ? {
+        title: noticeTitleEl.value, body: noticeBodyEl.value, url: noticeUrlEl.value,
+        editing: noticeEdit ? noticeEdit.id : "", save: noticeSaveEl ? noticeSaveEl.textContent : ""
+      } : null
+    };
+  },
+  openNotices(on) { setNoticeOpen(on); return this.notices; },
+  previewNotices(v) { notices = v || {}; refreshNotices(); if (noticeOpen) renderNoticeList(); return this.notices; },
+  noticeDraft(key) { const m = msgIndex.get(key); return m ? noticeMsgDraft(m) : null; },
+  noticeFromMessage(key) { return noticeFromMessage(key); },
+  closeNoticeForm() { closeNoticeForm(); return this.notices; }
 };
 const imgModalEl = $("#imgModal");
 if (imgModalEl) imgModalEl.addEventListener("click", () => { imgModalEl.hidden = true; });
