@@ -71,7 +71,7 @@
   "description": "광주 카페따므 로스터리 카페 다녀온 기록이에요. 매일 10:00~24:00, 팥빙수 1인 10,000원 · 2인 18,000원.",
   "hashtags": ["광주카페따므", "카페따므", "광주로스터리카페", "광주핸드드립", "광주카페"],
   "seal_sha256": "...",
-  "blog_url": "https://blog.naver.com/mose_love/224464186846",
+  "blog_url": "https://blog.naver.com/example_blog/224464186846",
   "blog_link_title": "광주 카페따므 후기, 로스터리 카페 핸드드립과 팥빙수 입간판",
   "category_1": "여행",
   "category_2": "국내여행"

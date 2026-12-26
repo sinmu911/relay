@@ -122,14 +122,14 @@ class UploaderHelperTests(unittest.TestCase):
 
     def test_extract_blog_log_no(self) -> None:
         self.assertEqual(
-            clip_uploader.extract_blog_log_no("https://blog.naver.com/mose_love/224464186846"),
+            clip_uploader.extract_blog_log_no("https://blog.naver.com/example_blog/224464186846"),
             "224464186846",
         )
         self.assertEqual(
-            clip_uploader.extract_blog_log_no("https://blog.naver.com/PostView.naver?blogId=mose_love&logNo=224464186846"),
+            clip_uploader.extract_blog_log_no("https://blog.naver.com/PostView.naver?blogId=example_blog&logNo=224464186846"),
             "224464186846",
         )
-        self.assertIsNone(clip_uploader.extract_blog_log_no("https://blog.naver.com/mose_love"))
+        self.assertIsNone(clip_uploader.extract_blog_log_no("https://blog.naver.com/example_blog"))
         self.assertIsNone(clip_uploader.extract_blog_log_no(None))
 
     def test_blog_search_candidates_priority(self) -> None:
@@ -144,7 +144,7 @@ class UploaderHelperTests(unittest.TestCase):
         opts = clip_uploader.extract_meta_options(
             {
                 "title": "t",
-                "blog_url": "https://blog.naver.com/mose_love/224464186846",
+                "blog_url": "https://blog.naver.com/example_blog/224464186846",
                 "category_1": "여행",
                 "category_2": " 국내여행 ",
             }
