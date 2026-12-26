@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -28,6 +29,12 @@ MIN_FPS = 30.0
 MAX_FPS = 60.0
 TARGET_RATIO = 9.0 / 16.0
 RATIO_TOLERANCE = 0.02
+
+# macOS(맥미니) 기본 PATH에 /opt/homebrew/bin 이 없어 ffprobe가 안 잡히는 경우 보완
+FFPROBE_FALLBACK_PATHS = (
+    "/opt/homebrew/bin/ffprobe",
+    "/usr/local/bin/ffprobe",
+)
 
 BLAME_SHIFT_PATTERNS = [
     r"확인\s*하(?:세요|시기\s*바랍니다|길\s*바랍니다)",
@@ -59,9 +66,20 @@ def parse_fps(raw: str | float | int | None) -> float:
     return float(s) if s else 0.0
 
 
+def resolve_ffprobe() -> str:
+    """PATH의 ffprobe를 우선 쓰고, 없으면 홈브루/로컬 설치 경로로 보완한다."""
+    found = shutil.which("ffprobe")
+    if found:
+        return found
+    for candidate in FFPROBE_FALLBACK_PATHS:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return "ffprobe"
+
+
 def probe_video(path: Path) -> dict[str, Any]:
     cmd = [
-        "ffprobe",
+        resolve_ffprobe(),
         "-v",
         "error",
         "-show_entries",
@@ -72,7 +90,12 @@ def probe_video(path: Path) -> dict[str, Any]:
         "json",
         str(path),
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            f"ffprobe not found (PATH 및 {', '.join(FFPROBE_FALLBACK_PATHS)} 확인 필요)"
+        ) from exc
     if res.returncode != 0:
         raise RuntimeError(f"ffprobe failed: {res.stderr.strip() or res.stdout.strip()}")
     data = json.loads(res.stdout)

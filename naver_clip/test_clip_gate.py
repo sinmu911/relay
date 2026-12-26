@@ -3,11 +3,15 @@
 
 from __future__ import annotations
 
+import stat
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from clip_gate import run_gate, sha256_file, validate_metadata, validate_probe
+import clip_gate
+import clip_uploader
+from clip_gate import resolve_ffprobe, run_gate, sha256_file, validate_metadata, validate_probe
 
 
 class ClipGateTests(unittest.TestCase):
@@ -86,6 +90,76 @@ class ClipGateTests(unittest.TestCase):
                 probe_override=self._good_probe(),
             )
             self.assertTrue(res_ok["passed"])
+
+
+class FfprobeResolverTests(unittest.TestCase):
+    def test_prefers_path_lookup(self) -> None:
+        with mock.patch.object(clip_gate.shutil, "which", return_value="/usr/bin/ffprobe"):
+            self.assertEqual(resolve_ffprobe(), "/usr/bin/ffprobe")
+
+    def test_falls_back_to_homebrew_or_local_bin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "ffprobe"
+            fake.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+            with mock.patch.object(clip_gate.shutil, "which", return_value=None), mock.patch.object(
+                clip_gate, "FFPROBE_FALLBACK_PATHS", (str(fake),)
+            ):
+                self.assertEqual(resolve_ffprobe(), str(fake))
+
+    def test_returns_plain_name_when_nothing_found(self) -> None:
+        with mock.patch.object(clip_gate.shutil, "which", return_value=None), mock.patch.object(
+            clip_gate, "FFPROBE_FALLBACK_PATHS", ("/nonexistent/ffprobe",)
+        ):
+            self.assertEqual(resolve_ffprobe(), "ffprobe")
+
+
+class UploaderHelperTests(unittest.TestCase):
+    def test_build_caption_appends_hashtags(self) -> None:
+        caption = clip_uploader.build_caption("광주 카페 후기", ["광주카페", "카페따므"])
+        self.assertEqual(caption, "광주 카페 후기\n\n#광주카페 #카페따므")
+        self.assertEqual(clip_uploader.build_caption("설명만", []), "설명만")
+
+    def test_extract_blog_log_no(self) -> None:
+        self.assertEqual(
+            clip_uploader.extract_blog_log_no("https://blog.naver.com/mose_love/224464186846"),
+            "224464186846",
+        )
+        self.assertEqual(
+            clip_uploader.extract_blog_log_no("https://blog.naver.com/PostView.naver?blogId=mose_love&logNo=224464186846"),
+            "224464186846",
+        )
+        self.assertIsNone(clip_uploader.extract_blog_log_no("https://blog.naver.com/mose_love"))
+        self.assertIsNone(clip_uploader.extract_blog_log_no(None))
+
+    def test_blog_search_candidates_priority(self) -> None:
+        cands = clip_uploader.blog_search_candidates(
+            "광주 카페따므 후기, 로스터리 카페 핸드드립과 팥빙수 입간판", "카페따므"
+        )
+        self.assertEqual(cands[0], "카페따므")
+        self.assertIn("광주 카페따므 후기, 로스터리 카페 핸드드립과 팥빙수 입간판", cands)
+        self.assertEqual(len(cands), len(set(cands)))
+
+    def test_extract_meta_options(self) -> None:
+        opts = clip_uploader.extract_meta_options(
+            {
+                "title": "t",
+                "blog_url": "https://blog.naver.com/mose_love/224464186846",
+                "category_1": "여행",
+                "category_2": " 국내여행 ",
+            }
+        )
+        self.assertTrue(opts["blog_requested"])
+        self.assertEqual(opts["blog_log_no"], "224464186846")
+        self.assertEqual(opts["category_1"], "여행")
+        self.assertEqual(opts["category_2"], "국내여행")
+
+        empty = clip_uploader.extract_meta_options({"title": "t"})
+        self.assertFalse(empty["blog_requested"])
+        self.assertIsNone(empty["category_1"])
+
+    def test_description_length_guard_exists(self) -> None:
+        self.assertEqual(clip_uploader.DESCRIPTION_MAX_LEN, 3000)
 
 
 if __name__ == "__main__":
