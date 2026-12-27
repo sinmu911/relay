@@ -162,5 +162,115 @@ class UploaderHelperTests(unittest.TestCase):
         self.assertEqual(clip_uploader.DESCRIPTION_MAX_LEN, 3000)
 
 
+class BlogChipGateTests(unittest.TestCase):
+    TITLE = "광주 카페따므 후기, 로스터리 카페 핸드드립과 팥빙수 입간판"
+
+    def test_accepts_matching_chip(self) -> None:
+        area = "콘텐츠 링크 블로그 네이버TV 뉴스 " + self.TITLE + " 블로그"
+        ok, reason = clip_uploader.evaluate_blog_chip_text(area, self.TITLE)
+        self.assertTrue(ok)
+        self.assertIsNone(reason)
+
+    def test_rejects_wrong_chip(self) -> None:
+        area = (
+            "콘텐츠 링크 블로그 네이버TV 뉴스 "
+            "도산공원 우모크 한우오마카세, 6접시 코스와 영업시간·발렛 주차 정리 블로그"
+        )
+        ok, reason = clip_uploader.evaluate_blog_chip_text(area, self.TITLE)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "BLOG_LINK_CHIP_MISMATCH")
+
+    def test_rejects_html_glitch(self) -> None:
+        area = '콘텐츠 링크 블로그 <em class="srch">광주 카페따므</em> 후기'
+        ok, reason = clip_uploader.evaluate_blog_chip_text(area, self.TITLE)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "BLOG_LINK_HTML_GLITCH")
+
+    def test_missing_title_cannot_verify(self) -> None:
+        ok, reason = clip_uploader.evaluate_blog_chip_text("콘텐츠 링크 블로그", None)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "BLOG_LINK_TITLE_MISSING")
+
+
+class _FakeLoc:
+    def __init__(self, page: "_FakePage", key: tuple) -> None:
+        self.page = page
+        self.key = key
+
+    def count(self) -> int:
+        return 1 if self.page.visible(self.key) else 0
+
+    def nth(self, i: int) -> "_FakeLoc":
+        return self
+
+    def is_visible(self) -> bool:
+        return self.page.visible(self.key)
+
+    def click(self) -> None:
+        self.page.click(self.key)
+
+
+class _FakePage:
+    """open_upload_page 하이드레이션 레이스 재현용 최소 페이지."""
+
+    def __init__(self, hydration_ms: int) -> None:
+        self.url = "https://clipcreators.naver.com/web"
+        self.clock_ms = 0
+        self.hydration_ms = hydration_ms
+        self.menu_open = False
+        self.upload_clicks = 0
+        self.context = type("Ctx", (), {"pages": [self]})()
+
+    def visible(self, key: tuple) -> bool:
+        role, name = key
+        if role == "button" and name == "업로드":
+            return True
+        if role == "menuitem" and name == "동영상 업로드":
+            return self.menu_open
+        return False
+
+    def click(self, key: tuple) -> None:
+        role, name = key
+        if role == "button" and name == "업로드":
+            self.upload_clicks += 1
+            if self.clock_ms >= self.hydration_ms:  # 하이드레이션 전 클릭은 무시됨
+                self.menu_open = True
+        elif role == "menuitem" and name == "동영상 업로드":
+            self.url = "https://clipcreators.naver.com/web/upload"
+            self.menu_open = False
+
+    def wait_for_timeout(self, ms: int) -> None:
+        self.clock_ms += ms
+
+    def locator(self, sel: str) -> _FakeLoc:
+        return _FakeLoc(self, ("css", sel))
+
+    def get_by_role(self, role: str, name: str | None = None, exact: bool = False) -> _FakeLoc:
+        return _FakeLoc(self, (role, name))
+
+    def get_by_text(self, text: str, exact: bool = False) -> _FakeLoc:
+        return _FakeLoc(self, ("text", text))
+
+    def wait_for_url(self, pattern, timeout=None) -> None:
+        if not pattern.search(self.url):
+            raise TimeoutError(self.url)
+
+
+class OpenUploadPageRetryTests(unittest.TestCase):
+    def test_retries_click_until_hydrated_menu_appears(self) -> None:
+        page = _FakePage(hydration_ms=1000)
+        out = clip_uploader.open_upload_page(page)
+        self.assertIs(out, page)
+        self.assertEqual(page.url, "https://clipcreators.naver.com/web/upload")
+        self.assertGreaterEqual(page.upload_clicks, 2)
+
+    def test_gives_up_after_poll_timeout(self) -> None:
+        page = _FakePage(hydration_ms=10**9)
+        with self.assertRaises(RuntimeError):
+            clip_uploader.open_upload_page(page)
+        self.assertGreaterEqual(page.clock_ms, 14000)
+        self.assertLessEqual(page.clock_ms, 20000)
+
+
 if __name__ == "__main__":
     unittest.main()

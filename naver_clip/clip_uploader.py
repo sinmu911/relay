@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 import time
@@ -50,6 +51,9 @@ DRAFT_TIMEOUT_MS = 120000
 DEFAULT_STATE = Path("naver_clip_state.json")
 DEFAULT_HISTORY = Path("upload_history.jsonl")
 BLOG_HTML_GLITCH_MARKERS = ("<em", "</em", "srch")
+UPLOAD_MENU_POLL_TIMEOUT_SEC = 15.0
+UPLOAD_MENU_POLL_INTERVAL_SEC = 1.2
+UPLOAD_MENU_POLL_STEP_MS = 200
 
 
 # ---------------------------------------------------------------------------
@@ -197,17 +201,8 @@ def _first_visible(page: Any, candidates: list[Any]) -> Any:
     return None
 
 
-def open_upload_page(page: Any) -> Any:
-    """대시보드(/web) → [업로드] → [동영상 업로드] 2단계 클릭으로 /web/upload 이동.
-
-    같은 탭 이동을 기본으로 하고, 새 탭으로 열리는 경우 그 탭을 반환한다.
-    """
-    if UPLOAD_URL_PATTERN.search(page.url):
-        return page
-    if _visible_one(page.locator("input[type='file']")) is not None:
-        return page
-
-    upload_btn = _first_visible(
+def _find_upload_button(page: Any) -> Any:
+    return _first_visible(
         page,
         [
             page.get_by_role("button", name="업로드", exact=True),
@@ -215,12 +210,10 @@ def open_upload_page(page: Any) -> Any:
             page.get_by_text("업로드", exact=True),
         ],
     )
-    if upload_btn is None:
-        raise RuntimeError("대시보드(/web)에서 '업로드' 버튼/링크를 찾지 못했습니다.")
-    upload_btn.click()
-    page.wait_for_timeout(800)
 
-    video_btn = _first_visible(
+
+def _find_video_upload_menu_item(page: Any) -> Any:
+    return _first_visible(
         page,
         [
             page.get_by_role("menuitem", name="동영상 업로드"),
@@ -229,8 +222,49 @@ def open_upload_page(page: Any) -> Any:
             page.get_by_text("동영상 업로드", exact=True),
         ],
     )
+
+
+def open_upload_page(page: Any) -> Any:
+    """대시보드(/web) → [업로드] → [동영상 업로드] 2단계 클릭으로 /web/upload 이동.
+
+    2026-12-28 실측: /web 로드 직후에는 React 하이드레이션이 끝나지 않아 첫 [업로드]
+    클릭이 무시된다(3/3 재현). 그래서 '동영상 업로드' 항목이 나타날 때까지
+    UPLOAD_MENU_POLL_INTERVAL_SEC 간격으로 [업로드]를 다시 클릭하며
+    최대 UPLOAD_MENU_POLL_TIMEOUT_SEC 까지 폴링한다.
+    같은 탭 이동을 기본으로 하고, 새 탭으로 열리는 경우 그 탭을 반환한다.
+    """
+    if UPLOAD_URL_PATTERN.search(page.url):
+        return page
+    if _visible_one(page.locator("input[type='file']")) is not None:
+        return page
+
+    max_attempts = max(1, math.ceil(UPLOAD_MENU_POLL_TIMEOUT_SEC / UPLOAD_MENU_POLL_INTERVAL_SEC))
+    steps_per_attempt = max(1, int(UPLOAD_MENU_POLL_INTERVAL_SEC * 1000 // UPLOAD_MENU_POLL_STEP_MS))
+    clicks = 0
+    video_btn = None
+    for _ in range(max_attempts):
+        upload_btn = _find_upload_button(page)
+        if upload_btn is None and clicks == 0:
+            raise RuntimeError("대시보드(/web)에서 '업로드' 버튼/링크를 찾지 못했습니다.")
+        if upload_btn is not None:
+            try:
+                upload_btn.click()
+                clicks += 1
+            except Exception:
+                pass  # 하이드레이션 중 클릭이 무시·실패할 수 있어 다음 폴링에서 재시도
+        for _step in range(steps_per_attempt):
+            page.wait_for_timeout(UPLOAD_MENU_POLL_STEP_MS)
+            video_btn = _find_video_upload_menu_item(page)
+            if video_btn is not None:
+                break
+        if video_btn is not None:
+            break
+
     if video_btn is None:
-        raise RuntimeError("'업로드' 클릭 후 '동영상 업로드' 항목을 찾지 못했습니다.")
+        raise RuntimeError(
+            "'업로드' 클릭 후 '동영상 업로드' 항목을 찾지 못했습니다. "
+            f"({UPLOAD_MENU_POLL_TIMEOUT_SEC:.0f}초 동안 {clicks}회 클릭·재시도)"
+        )
     video_btn.click()
     try:
         page.wait_for_url(UPLOAD_URL_PATTERN, timeout=10000)
@@ -443,6 +477,59 @@ def _confirm_modal_if_open(page: Any) -> None:
                 continue
 
 
+def evaluate_blog_chip_text(area_text: str, title: str | None) -> tuple[bool, str | None]:
+    """첨부 후 '콘텐츠 링크' 영역 텍스트로 실제 첨부된 칩이 목표 제목과 같은지 판정한다.
+
+    하드 게이트: 불일치(BLOG_LINK_CHIP_MISMATCH) 또는 HTML 글리치(BLOG_LINK_HTML_GLITCH)면 실패.
+    """
+    raw = str(area_text or "")
+    if any(marker in raw for marker in BLOG_HTML_GLITCH_MARKERS):
+        return False, "BLOG_LINK_HTML_GLITCH"
+    target = norm_text(title)
+    if not target:
+        return False, "BLOG_LINK_TITLE_MISSING"
+    if target not in norm_text(raw):
+        return False, "BLOG_LINK_CHIP_MISMATCH"
+    return True, None
+
+
+def _blog_card_select_button(el: Any) -> Any:
+    """매칭된 제목 요소가 속한 카드(ContentLinkPopup_card__*) 안의 selectBtn 을 반환한다.
+
+    카드 제목 버튼(cardTitleBtn)은 '새 창에서 열기'라 클릭하면 모달의 첫 번째 '선택'
+    (최신 글)이 눌려 엉뚱한 글이 첨부된다(2026-12-28 실측). 그래서 매칭 카드의
+    selectBtn 을 직접 클릭하기 위해 이 헬퍼를 쓴다.
+    """
+    card = None
+    for xp in (
+        "xpath=ancestor::div[contains(@class,'ContentLinkPopup_card__')][1]",
+        "xpath=ancestor::*[.//button[contains(@class,'selectBtn')]][1]",
+    ):
+        try:
+            cand = el.locator(xp)
+            if cand.count() > 0:
+                card = cand.first
+                break
+        except Exception:
+            continue
+    scope = card if card is not None else el
+    for sel in ("button[class*='selectBtn']", "button[class*='select']"):
+        try:
+            btn = _visible_one(scope.locator(sel))
+        except Exception:
+            btn = None
+        if btn is not None:
+            return btn
+    if card is not None:
+        try:
+            btn = _first_visible(scope, [scope.get_by_role("button", name="선택", exact=True)])
+        except Exception:
+            btn = None
+        if btn is not None:
+            return btn
+    return None
+
+
 def attach_blog_link(
     page: Any,
     opts: dict[str, Any],
@@ -459,6 +546,9 @@ def attach_blog_link(
         "html_glitch": False,
         "warnings": [],
         "shot": None,
+        "click_target": None,
+        "chip_verified": False,
+        "verify_error": None,
     }
     title = opts.get("blog_link_title")
     log_no = opts.get("blog_log_no")
@@ -474,12 +564,21 @@ def attach_blog_link(
         info["warnings"].append(f"BLOG_LINK_OPEN_FAILED: {exc}")
         return info
 
-    # 1) 기본 목록('내 블로그 글') 우선 매칭
+    select_clicked = False
+
+    # 1) 기본 목록('내 블로그 글') 우선 매칭 — 제목(새 창 열기)이 아니라 매칭 카드의 selectBtn 직접 클릭
     matched = _match_blog_item(page, title=title, log_no=log_no)
     if matched is not None:
         info["matched_text"] = matched[0]
         try:
-            matched[1].click()
+            select_btn = _blog_card_select_button(matched[1])
+            if select_btn is not None:
+                select_btn.click()
+                select_clicked = True
+                info["click_target"] = "selectBtn"
+            else:
+                matched[1].click()
+                info["click_target"] = "title_fallback"
             page.wait_for_timeout(800)
             info["via"] = "my_blog_list"
             info["attached"] = True
@@ -501,7 +600,14 @@ def attach_blog_link(
         if searched is not None:
             info["matched_text"] = searched[0]
             try:
-                searched[1].click()
+                select_btn = _blog_card_select_button(searched[1])
+                if select_btn is not None:
+                    select_btn.click()
+                    select_clicked = True
+                    info["click_target"] = "selectBtn"
+                else:
+                    searched[1].click()
+                    info["click_target"] = "title_fallback"
                 page.wait_for_timeout(800)
                 info["via"] = "blog_search"
                 info["attached"] = True
@@ -515,19 +621,36 @@ def attach_blog_link(
             info["warnings"].append("BLOG_LINK_SEARCH_NO_RESULT: '블로그 검색'에서도 매칭 항목을 찾지 못했습니다.")
 
     if info["attached"]:
-        _confirm_modal_if_open(page)
-        page.wait_for_timeout(600)
-        # 3) HTML 태그 글리치 감지 (첨부 칩에 태그 문자열이 그대로 노출되는지)
+        if not select_clicked:
+            _confirm_modal_if_open(page)
+            page.wait_for_timeout(600)
+        # 3) 하드 게이트: 실제 첨부된 칩 텍스트를 다시 읽어 목표 제목과 일치하는지 검증
         try:
             section = _find_content_link_section(page)
             area_text = section.inner_text(timeout=1500) if section is not None else ""
         except Exception:
             area_text = ""
-        if any(marker in area_text for marker in BLOG_HTML_GLITCH_MARKERS):
-            info["html_glitch"] = True
-            info["warnings"].append(
-                "BLOG_LINK_HTML_GLITCH: 첨부된 칩 제목에 HTML 태그 문자열(<em class=\"srch\"> 등)이 노출되고 있습니다. 발행 전 확인이 필요합니다."
-            )
+        info["chip_area_text"] = norm_text(area_text)
+        ok, reason = evaluate_blog_chip_text(area_text, title or info.get("matched_text"))
+        if ok:
+            info["chip_verified"] = True
+        else:
+            info["attached"] = False
+            info["chip_verified"] = False
+            info["verify_error"] = reason
+            if reason == "BLOG_LINK_HTML_GLITCH":
+                info["html_glitch"] = True
+                info["warnings"].append(
+                    "BLOG_LINK_HTML_GLITCH: 첨부된 칩 제목에 HTML 태그 문자열(<em class=\"srch\"> 등)이 노출되고 있습니다. 첨부 실패로 처리합니다."
+                )
+            elif reason == "BLOG_LINK_CHIP_MISMATCH":
+                info["warnings"].append(
+                    "BLOG_LINK_CHIP_MISMATCH: 첨부 후 실제 칩 텍스트가 목표 제목과 일치하지 않아 첨부 실패로 처리했습니다."
+                )
+            else:
+                info["warnings"].append(
+                    "BLOG_LINK_TITLE_MISSING: blog_link_title·matched_text 가 없어 첨부 칩을 검증할 수 없습니다."
+                )
 
     if screenshot_dir is not None:
         shot = screenshot_dir / f"clip{stamp}_blog_link.png"
@@ -630,13 +753,81 @@ def _category_triggers(page: Any) -> list[Any]:
     return triggers
 
 
-def select_category(page: Any, value: str) -> tuple[bool, str]:
-    """카테고리 값 선택. 네이티브 <select> 우선, 커스텀 드롭다운 fallback."""
+def _select_category_by_level(page: Any, value: str, level: int) -> bool:
+    """실측 UI(2026-12-28): '[1차|2차] 카테고리' 버튼 클릭 → 펼쳐진 옵션(li > button.dropdownOption) 클릭.
+
+    2차 카테고리는 1차 선택 후에만 활성화되고, 옵션은 role=button 이라
+    기존 제네릭 탐색(첫 트리거 재클릭·option role)으로는 선택되지 않는다.
+    """
+    target = norm_text(value)
+    if not target:
+        return False
+    part = "Primary" if level == 1 else "Secondary"
+    btn = _first_visible(
+        page,
+        [
+            page.locator(f"button[class*='dropdown{part}']"),
+            page.get_by_role("button", name=re.compile(rf"^{level}차 카테고리")),
+            page.get_by_text(f"{level}차 카테고리", exact=True),
+        ],
+    )
+    if btn is None:
+        return False
+    try:
+        if btn.is_disabled():
+            return False
+    except Exception:
+        pass
+    try:
+        btn.scroll_into_view_if_needed()
+        btn.click()
+    except Exception:
+        return False
+    page.wait_for_timeout(500)
+    option = None
+    try:
+        opts = page.locator("button[class*='dropdownOption']")
+        for i in range(min(opts.count(), 60)):
+            el = opts.nth(i)
+            try:
+                if el.is_visible() and norm_text(el.inner_text(timeout=1000)) == target:
+                    option = el
+                    break
+            except Exception:
+                continue
+    except Exception:
+        option = None
+    if option is None:
+        option = _first_visible(
+            page,
+            [
+                page.get_by_role("button", name=target, exact=True),
+                page.get_by_text(target, exact=True),
+            ],
+        )
+    if option is None:
+        try:
+            page.keyboard.press("Escape")
+        except Exception:
+            pass
+        return False
+    try:
+        option.click()
+        page.wait_for_timeout(600)
+        return True
+    except Exception:
+        return False
+
+
+def select_category(page: Any, value: str, level: int | None = None) -> tuple[bool, str]:
+    """카테고리 값 선택. 레벨 버튼(실측 UI) 우선, 네이티브 <select>, 커스텀 드롭다운 fallback."""
     value = norm_text(value)
     if not value:
         return False, "empty"
     if _try_native_select(page, value):
         return True, "native_select"
+    if level in (1, 2) and _select_category_by_level(page, value, level):
+        return True, "level_dropdown"
     for trigger in _category_triggers(page):
         try:
             trigger.scroll_into_view_if_needed()
@@ -653,6 +844,30 @@ def select_category(page: Any, value: str) -> tuple[bool, str]:
         except Exception:
             pass
     return False, "not_found"
+
+
+def wait_for_encoding_complete(page: Any, timeout_ms: int = 300000) -> bool:
+    """첨부한 동영상 인코딩 진행 표시('인코딩 중'/'인코딩 진행')가 사라질 때까지 기다린다."""
+    deadline = time.time() + timeout_ms / 1000
+    busy_re = re.compile(r"인코딩\s*(중|진행)")
+    while time.time() < deadline:
+        busy = False
+        try:
+            loc = page.get_by_text(busy_re)
+            n = loc.count()
+            for i in range(min(n, 5)):
+                try:
+                    if loc.nth(i).is_visible():
+                        busy = True
+                        break
+                except Exception:
+                    continue
+        except Exception:
+            busy = False
+        if not busy:
+            return True
+        page.wait_for_timeout(2000)
+    return False
 
 
 def cover_selection_pending(page: Any) -> bool:
@@ -855,13 +1070,17 @@ def do_upload(
                 if not value:
                     cat_result["warnings"].append(f"CATEGORY_{level}_NOT_SET: meta.{key} 미지정(필수 항목).")
                     continue
-                ok, how = select_category(page, value)
+                ok, how = select_category(page, value, level=level)
                 if ok:
                     cat_result[key] = {"value": value, "via": how}
                 else:
                     cat_result["warnings"].append(f"CATEGORY_{level}_SELECT_FAILED: '{value}' 선택 실패({how}).")
                 page.wait_for_timeout(400)
             warnings.extend(cat_result["warnings"])
+
+            # 5-1) 업로드한 동영상 인코딩 완료 대기 (진행 표시가 남아 있으면 등록·스크린샷 전에 기다린다)
+            if not wait_for_encoding_complete(page):
+                warnings.append("ENCODING_WAIT_TIMEOUT: 인코딩 진행 표시가 300초 안에 사라지지 않았습니다.")
 
             page.wait_for_timeout(1200)
             page.screenshot(path=str(shot_path), full_page=True)
@@ -870,6 +1089,12 @@ def do_upload(
             published_url = None
             exit_code = 0
             extra: dict[str, Any] = {}
+
+            # 하드 게이트: 블로그 링크를 요청했는데 첨부·칩 제목 검증에 실패하면 드라이런도 성공 아님(exit 6)
+            if mode == "dry_run" and opts["blog_requested"] and not blog_info.get("attached"):
+                result_status = "dry_run_blocked_blog_link"
+                extra["blog_link_verify_error"] = blog_info.get("verify_error")
+                exit_code = 6
 
             if mode == "draft":
                 if not _click_button(page, "임시저장"):
