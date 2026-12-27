@@ -55,6 +55,11 @@ BONUS_AD_MODE="${BONUS_AD_MODE:-1}"       # '광고 보면 추가 보상' 시간
 REWARD_RETRY="${REWARD_RETRY:-180}"        # 아직 안 열렸을 때 재시도 간격
 REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 시
 AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-25}" # 광고 버튼 없음/쿨다운 시 재시도 간격
+BAD_CARD_SEC="${BAD_CARD_SEC:-3600}"        # '광고 아님' 확인 자리 기억 유지(초)
+BAD_WRONG_SLOT_SEC="${BAD_WRONG_SLOT_SEC:-14400}" # 검색 화면 오탭(같은 스크롤 구역) 차단 유지(초) — 1227a
+AD_FALLBACK_BASE_SEC="${AD_FALLBACK_BASE_SEC:-600}" # 광고 탐색 실패 쿨다운 첫 단계(초) — 1227a 600→1200→1800
+AD_FALLBACK_MAX_SEC="${AD_FALLBACK_MAX_SEC:-1800}"  # 광고 탐색 실패 쿨다운 상한(초)
+AD_NO_SLOT_RESEEK_MAX="${AD_NO_SLOT_RESEEK_MAX:-5}" # AD_BLIND_NO_SLOT 재진입·재스캔 상한 연속 수 — 1227a
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
 PICKLE_IDLE_RESUME="${PICKLE_IDLE_RESUME:-0}" # 0=피클 앱 사용 중 자동 복귀 안 함(홈으로 나가면 재개)
@@ -195,6 +200,7 @@ load_daily() {
     LIKE_DONE=0
     if [ -n "$prev_date" ]; then
       MIDNIGHT_APP_RESET=1
+      rm -f "$STATE_DIR/ad_fallback_streak" "$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
       log INFO "자정 경과($prev_date → $today) — 틱톡 앱 완전 종료 후 재실행 예약"
       fb_send "MIDNIGHT_ROLLOVER prev=$prev_date today=$today"
     fi
@@ -904,6 +910,129 @@ $(cat "$STATE_DIR/bad_card_dy" 2>/dev/null || true)
 BADCARDDY
   printf '%s%s %s\n' "$out" "$dy" "$now" | tail -n 12 >"$STATE_DIR/bad_card_dy" 2>/dev/null || true
   return 0
+}
+
+# ── 검색 화면 오탭(AD_BLIND_WRONG_SLOT) 전용 기억 (2026-12-27 1227a) ───────────
+# 검색 미션 카드는 '매일 광고 시청하기' 카드와 높이·배너 상대 오프셋(dy≈683)이 똑같아
+# dy 하나로는 구분할 수 없다. 같은 dy 를 검색 오탭에 1시간 막으면 진짜 광고 자리까지
+# 막혀 장시간 정체되므로(12-27 실측: 00:52 오탭의 dy 685 가 01:02의 실제 광고 1240을
+# 가려 1시간 허비), '같은 스크롤 구역(배너 기준 버튼 상대오프셋 배열)'에서 그 자리가
+# 검색 카드였다는 사실만 BAD_WRONG_SLOT_SEC(기본 4시간) 동안 기억한다.
+# 파일 한 줄: <배너 기준 버튼 dy 목록(쉼표)>	<오탭 dy>	<시각>
+ad_layout_dys() { # $1=scan $2=ban → 버튼 상대오프셋(내림차순) "a,b,c" (없으면 실패)
+  local scan="$1" ban="$2" btns
+  case "$ban" in ''|*[!0-9-]*) return 1 ;; esac
+  [ "$ban" -gt 0 ] 2>/dev/null || return 1
+  btns=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p')
+  case "$btns" in ''|none) return 1 ;; esac
+  printf '%s' "$btns" | tr ',' '\n' | awk -v b="$ban" '
+    $1+0>0 { a[++n]=b-$1 }
+    END {
+      if (n==0) exit 1
+      for (i=2;i<=n;i++) { v=a[i]; j=i-1; while (j>0 && a[j]<v) { a[j+1]=a[j]; j-- } a[j+1]=v }
+      s=""; for (i=1;i<=n;i++) s=s (i>1?",":"") a[i]
+      print s
+    }'
+}
+
+ad_sig_match() { # $1="a,b,c" $2="a,b,c" → 0=원소 수가 같고 원소별 ±24 이내
+  awk -v a="$1" -v b="$2" 'BEGIN {
+    n=split(a, x, ","); m=split(b, y, ",");
+    if (n!=m || n==0) exit 1;
+    for (i=1;i<=n;i++) { d=x[i]-y[i]; if (d<0) d=-d; if (d>24) exit 1 }
+    exit 0
+  }'
+}
+
+mark_wrong_slot_sig() { # $1=scan $2=ban $3=y — 같은 스크롤 구역에서 검색 오탭으로 기억
+  local scan="$1" ban="$2" y="$3" dys dy now out="" s_dys s_dy s_ts
+  dys=$(ad_layout_dys "$scan" "$ban" 2>/dev/null) || return 0
+  [ -n "$dys" ] || return 0
+  case "$y" in ''|*[!0-9]*) return 0 ;; esac
+  dy=$((ban - y)); [ "$dy" -ge 0 ] || return 0
+  now=$(now_s)
+  while read -r s_dys s_dy s_ts; do
+    case "$s_ts" in ''|*[!0-9]*) continue ;; esac
+    [ $(( now - s_ts )) -ge "${BAD_WRONG_SLOT_SEC:-14400}" ] && continue
+    if ad_sig_match "$s_dys" "$dys" && [ "$dy" -ge $(( s_dy - 24 )) ] && [ "$dy" -le $(( s_dy + 24 )) ]; then
+      continue
+    fi
+    out="${out}${s_dys} ${s_dy} ${s_ts}
+"
+  done <<WRONGSIG
+$(cat "$STATE_DIR/wrong_slot_sig" 2>/dev/null || true)
+WRONGSIG
+  printf '%s%s %s %s\n' "$out" "$dys" "$dy" "$now" | tail -n 24 >"$STATE_DIR/wrong_slot_sig" 2>/dev/null || true
+  return 0
+}
+
+wrong_slot_blocked_dys() { # $1=scan $2=ban → 이 스크롤 구역에서 검색 오탭으로 기억된 dy 목록(공백 구분)
+  local scan="$1" ban="$2" dys
+  dys=$(ad_layout_dys "$scan" "$ban" 2>/dev/null) || return 0
+  [ -n "$dys" ] || return 0
+  cat "$STATE_DIR/wrong_slot_sig" 2>/dev/null | awk -v cur="$dys" -v now="$(now_s)" -v ttl="${BAD_WRONG_SLOT_SEC:-14400}" '
+    function abs(v){ return v<0?-v:v }
+    {
+      n=split(cur, x, ","); m=split($1, y, ",");
+      if (n!=m || n==0) next;
+      ok=1; for(i=1;i<=n;i++){ if (abs(x[i]-y[i])>24) { ok=0; break } }
+      if (!ok) next;
+      if (now-$3 >= ttl) next;
+      printf "%s ", $2
+    }'
+}
+
+wrong_dy_blocked() { # $1=y $2=ban $3="dy 목록" → 0=이 스크롤 구역에서 검색 오탭으로 판명된 자리
+  local y="$1" ban="$2" list="$3" d dy
+  case "$y" in ''|*[!0-9]*) return 1 ;; esac
+  case "$ban" in ''|*[!0-9-]*) return 1 ;; esac
+  [ "$ban" -gt 0 ] 2>/dev/null || return 1
+  [ -n "$list" ] || return 1
+  dy=$((ban - y))
+  for d in $list; do
+    [ "$dy" -ge $((d - 24)) ] && [ "$dy" -le $((d + 24)) ] && return 0
+  done
+  return 1
+}
+
+# 광고 탐색 실패 쿨다운 백오프 (2026-12-27 1227a): 600 → 1200 → 1800(상한)초.
+# 12-27 실측: 1800초 쿨다운이면 다음 리워드 사이클(1200초 뒤)이 아직 쿨다운 중이라
+# 한 사이클을 통째로 건너뛰고 그 다음(+2400초)에야 재시도해 실질 정지가 40분이었다.
+# 첫 단계 600초면 다음 사이클(1200초 뒤)이 쿨다운 밖이라 20분 만에 재시도한다.
+# 연속 실패가 이어질수록 1200 → 1800초로 늘리고, 광고 완료(AD_DONE) 때 되돌린다.
+ad_fallback_cooldown() { # 표준출력=쿨다운 초. $STATE_DIR/ad_fallback_streak 를 하나 올린다
+  local n cd max
+  n=$(cat "$STATE_DIR/ad_fallback_streak" 2>/dev/null || echo 0)
+  case "$n" in ''|*[!0-9]*) n=0 ;; esac
+  n=$((n + 1))
+  printf '%s' "$n" >"$STATE_DIR/ad_fallback_streak" 2>/dev/null || true
+  max="${AD_FALLBACK_MAX_SEC:-1800}"
+  case "$n" in
+    1) cd="${AD_FALLBACK_BASE_SEC:-600}" ;;
+    2) cd=$(( ${AD_FALLBACK_BASE_SEC:-600} * 2 )) ;;
+    *) cd="$max" ;;
+  esac
+  [ "$cd" -gt "$max" ] && cd="$max"
+  printf '%s' "$cd"
+}
+
+save_ad_card_pos() { # $1=y $2=ban — 확정 광고 자리(y)와 배너 상대오프셋(ad_card_dy)을 함께 저장 (1227a)
+  local y="$1" ban="$2"
+  printf '%s' "$y" >"$STATE_DIR/ad_card_y" 2>/dev/null || true
+  if [ "${ban:-0}" -gt 0 ] 2>/dev/null; then
+    printf '%s' "$((ban - y))" >"$STATE_DIR/ad_card_dy" 2>/dev/null || true
+  else
+    rm -f "$STATE_DIR/ad_card_dy" 2>/dev/null || true
+  fi
+  return 0
+}
+
+ad_no_slot_stage() { # $1=AD_BLIND_NO_SLOT 연속 횟수 → retry | reseek | cooldown (1227a)
+  local n="$1" max="${AD_NO_SLOT_RESEEK_MAX:-5}"
+  case "$n" in ''|*[!0-9]*) n=0 ;; esac
+  if [ "$n" -ge "$max" ]; then printf 'cooldown'
+  elif [ "$n" -ge 3 ]; then printf 'reseek'
+  else printf 'retry'; fi
 }
 
 # 광고가 아닌 화면(라이브·이벤트·스플래시·팝업)에서 리워드로 확실히 돌아온다.
@@ -3473,7 +3602,7 @@ ad_pill() { # ad_pill "<scan>"
 }
 
 ad_candidates() { # ad_candidates "<scan>" [max]
-  local scan="$1" max="${2:-3}" pill out="" deferred="" b n _cy _im _tol _cards _ban
+  local scan="$1" max="${2:-3}" pill out="" deferred="" b n _cy _im _tol _cards _ban _cdy _bdy _wbd
   # 12-16 실측: 광고 카드는 화면 아래(80~90%)에 걸릴 때가 많다. 옛 상한 82% 는 그 버튼을 후보에서 지웠다.
   local hi=$((H * 93 / 100))
   # 12-17 실측: 맨 위 레이아웃의 60~65%(≈y 1930) 주황 버튼은 '출금/교환' 진입이다 — 누르면 교환 센터→KCP 팝업(자주 뜸).
@@ -3484,16 +3613,26 @@ ad_candidates() { # ad_candidates "<scan>" [max]
   _cards=$(printf '%s\n' "$scan" | sed -n 's/.*CARDS=\([^ ]*\).*/\1/p')
   _ban=$(scan_ban "$scan")
   _tol=$((H * 30 / 1000))
-  # 지난 사이클에서 '진짜 광고'로 확정된 y 를 1순위로 (있으면)
+  # 이번 스캔의 스크롤 구역에서 '검색 오탭'으로 기억된 dy (1227a) — 진짜 광고 dy 는 막지 않는다
+  _wbd=$(wrong_slot_blocked_dys "$scan" "$_ban" 2>/dev/null || true)
+  # 지난 사이클에서 '진짜 광고'로 확정된 y 를 1순위로 (있으면).
+  # 12-27 1227a: 확정 당시의 배너 상대오프셋(ad_card_dy)도 같아야 한다 — 절대 y 만 보면
+  # 스크롤 위치가 바뀐 뒤 그 y 의 다른 카드(08:08 실측 y=1638 SplashActivity)를 먼저 눌렀다.
   _cy=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
   case "$_cy" in ''|*[!0-9]*) _cy="" ;; esac
+  _cdy=$(cat "$STATE_DIR/ad_card_dy" 2>/dev/null || true)
+  case "$_cdy" in ''|*[!0-9]*) _cdy="" ;; esac
   if [ -n "$_cy" ]; then
     b=$(printf '%s\n' "$scan" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$_cy" -v tol="$_tol" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
-    [ -n "$b" ] && ! bad_card_dy_is "$b" "$_ban" && out="$b"
+    if [ -n "$b" ] && [ -n "$_cdy" ] && [ "${_ban:-0}" -gt 0 ] 2>/dev/null; then
+      _bdy=$(( _ban - b ))
+      [ "$_bdy" -ge $(( _cdy - 24 )) ] && [ "$_bdy" -le $(( _cdy + 24 )) ] || b=""
+    fi
+    [ -n "$b" ] && ! bad_card_dy_is "$b" "$_ban" && ! wrong_dy_blocked "$b" "$_ban" "$_wbd" && out="$b"
   fi
   pill=$(ad_pill "$scan" || true)
   if [ -n "$pill" ]; then
-    if ! bad_card_is "$pill" && ! bad_card_dy_is "$pill" "$_ban"; then
+    if ! bad_card_is "$pill" && ! bad_card_dy_is "$pill" "$_ban" && ! wrong_dy_blocked "$pill" "$_ban" "$_wbd"; then
       case " $out " in *" $pill "*) : ;; *) out="${out:+$out }$pill" ;; esac
     fi
     # 12-16 실측: 광고 카드는 '배너 위 카드' 규칙이 짚는 카드(영상 시청 등)의 바로 다음 카드다.
@@ -3507,7 +3646,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
         *) if printf '%s' "$_im" | tr ',' '\n' | awk -v y="$b" -F: '{ if (y+0 >= $1+0 && y+0 <= $2+0) f=1 } END { exit f?0:1 }'; then b=""; fi ;;
       esac
     fi
-    if [ -n "$b" ] && ! bad_card_is "$b" && ! bad_card_dy_is "$b" "$_ban"; then
+    if [ -n "$b" ] && ! bad_card_is "$b" && ! bad_card_dy_is "$b" "$_ban" && ! wrong_dy_blocked "$b" "$_ban" "$_wbd"; then
       if ! y_in_cards "$b" "$_cards"; then
         case " $deferred " in *" $b "*) : ;; *) deferred="${deferred:+$deferred }$b" ;; esac
       else
@@ -3530,7 +3669,7 @@ ad_candidates() { # ad_candidates "<scan>" [max]
     esac
     # 라이브·이벤트로 판명된 자리, 미션 카드(CARDS) 밖의 배너·이벤트 CTA 는 후순위로 민다.
     # (12-16 실측: 카드 밖 버튼 y=2638/2640/2642/2494 는 눌렀다 하면 SplashActivity 로 튀었다)
-    if bad_card_is "$b" || bad_card_dy_is "$b" "$_ban"; then
+    if bad_card_is "$b" || bad_card_dy_is "$b" "$_ban" || wrong_dy_blocked "$b" "$_ban" "$_wbd"; then
       continue
     fi
     if ! y_in_cards "$b" "$_cards"; then
@@ -3560,18 +3699,23 @@ AD_NO_CARD_STREAK=0
 AD_PAUSED_UNTIL=0
 SHADE_FAIL_STREAK=0
 find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN (서브셸 금지: 직접 호출)
-  local max="${1:-20}" i=0 scan pill
+  local max="${1:-20}" i=0 scan pill _wban _wbd
   AD_PILL=""
   while :; do
     scan=$(analyze_screen || true)
     pill=""
+    _wban=""
     case "$scan" in
       ERR=*) : ;;
-      *) pill=$(ad_pill "$scan" || true) ;;
+      *) pill=$(ad_pill "$scan" || true); _wban=$(scan_ban "$scan") ;;
     esac
     if [ -n "$pill" ] && ! bad_card_is "$pill"; then
-      AD_SCAN="$scan"; AD_BAN=$(scan_ban "$scan"); AD_PILL="$pill"
-      return 0
+      # 1227a: 같은 스크롤 구역에서 검색 오탭으로 기억된 자리면 그 레이아웃을 건너뛰고 더 내려가 찾는다
+      _wbd=$(wrong_slot_blocked_dys "$scan" "$_wban" 2>/dev/null || true)
+      if ! wrong_dy_blocked "$pill" "$_wban" "$_wbd"; then
+        AD_SCAN="$scan"; AD_BAN="$_wban"; AD_PILL="$pill"
+        return 0
+      fi
     fi
     i=$((i + 1))
     [ "$i" -gt "$max" ] && break
@@ -3865,9 +4009,10 @@ reward_blind_flow() {
               fb_send "AD_NO_CARD_RECOVERED n=$_ncs y=$AD_PILL"
             elif [ "$_ncs" -ge 3 ]; then
               AD_NO_CARD_STREAK=0
-              AD_PAUSED_UNTIL=$(( $(now_s) + 1800 ))
-              log WARN "AD_NO_CARD ${_ncs}연속 — 30분 광고 쿨다운 후 피드 스와이프·타임혜택 모드 전환"
-              fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=AD_NO_CARD n=$_ncs cooldown=1800s"
+              local _cd; _cd=$(ad_fallback_cooldown)
+              AD_PAUSED_UNTIL=$(( $(now_s) + _cd ))
+              log WARN "AD_NO_CARD ${_ncs}연속 — ${_cd}초 광고 쿨다운 후 피드 스와이프·타임혜택 모드 전환"
+              fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=AD_NO_CARD n=$_ncs cooldown=${_cd}s"
               pixel_reward_sweep || true
               back_to_feed; set_phase feed
               return 0
@@ -4023,16 +4168,37 @@ reward_blind_flow() {
         log INFO "광고 후보 버튼 없음 (${_nss}연속) — 픽셀 리워드 스위프"
         fb_send "AD_BLIND_NO_SLOT n=$_nss"
         pixel_reward_sweep || true
-        if [ "$_nss" -ge 3 ]; then
-          AD_NO_CARD_STREAK=0
-          AD_PAUSED_UNTIL=$(( $(now_s) + 1800 ))
-          rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
-          log INFO "AD_BLIND_NO_SLOT ${_nss}연속 — 30분 광고 쿨다운 후 피드 스와이프 복귀"
-          fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=NO_SLOT n=$_nss cooldown=1800s"
-          back_to_feed; set_phase feed
-          return 0
+        # 12-27 1227a: 3연속이어도 바로 30분 쿨다운하지 않는다. 포인트 탭으로 리워드 화면을 다시 열어
+        # 스크롤을 초기화하고 한 번 더 스캔한다(최대 2회: _nss=3·4). 그래도 없으면(_nss>=5) 쿨다운.
+        if [ "$(ad_no_slot_stage "$_nss")" = "reseek" ]; then
+          log INFO "AD_BLIND_NO_SLOT ${_nss}연속 — 쿨다운 대신 포인트 탭 재진입 후 재스캔"
+          fb_send "AD_BLIND_NO_SLOT_RESEEK n=$_nss"
+          tap_rewards_tab; sleep 3
+          scan=$(analyze_screen || true)
+          if kcp_guard "$scan"; then scan="$KCP_LAST_SCAN"; fi
+          kind=$(scan_kind "$scan"); ban=$(scan_ban "$scan")
+          slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+          fhash=$(printf '%s\n' "$scan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+          cand=$(ad_candidates "$scan" 5)
+          if [ -n "$cand" ]; then
+            printf '0' >"$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
+            log INFO "포인트 탭 재진입 후 광고 후보 회복 — $(printf '%s' "$cand" | tr ' \n' ',')"
+            fb_send "AD_BLIND_NO_SLOT_RECOVERED n=$_nss cand=$(printf '%s' "$cand" | tr ' \n' ',')"
+          fi
         fi
-        return 3
+        if [ -z "$cand" ]; then
+          if [ "$(ad_no_slot_stage "$_nss")" = "cooldown" ]; then
+            local _cd; _cd=$(ad_fallback_cooldown)
+            AD_NO_CARD_STREAK=0
+            AD_PAUSED_UNTIL=$(( $(now_s) + _cd ))
+            rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/ad_card_dy" "$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
+            log INFO "AD_BLIND_NO_SLOT ${_nss}연속 — ${_cd}초 광고 쿨다운 후 피드 스와이프 복귀"
+            fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=NO_SLOT n=$_nss cooldown=${_cd}s"
+            back_to_feed; set_phase feed
+            return 0
+          fi
+          return 3
+        fi
       fi
       rm -f "$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
       # 12-16 실측: 후보 y 는 스캔이 멈춘 스크롤 위치마다 달라진다(±170px). 그래서 '전부 광고 아님'이라도
@@ -4090,10 +4256,11 @@ reward_blind_flow() {
               printf '%s' "$_bstreak" >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
               if [ "$_bstreak" -ge 3 ]; then
                 printf '0' >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
-                rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
-                AD_PAUSED_UNTIL=$(( $(now_s) + 1800 ))
-                log WARN "블라인드 광고 탐색 ${_bstreak}연속 실패(today=${ADS_TODAY}) — 좌표 캐시 초기화·30분 쿨다운 후 재탐색"
-                fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=stale_scan cooldown=1800s"
+                rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/ad_card_dy" 2>/dev/null || true
+                local _cd; _cd=$(ad_fallback_cooldown)
+                AD_PAUSED_UNTIL=$(( $(now_s) + _cd ))
+                log WARN "블라인드 광고 탐색 ${_bstreak}연속 실패(today=${ADS_TODAY}) — 좌표 캐시 초기화·${_cd}초 쿨다운 후 재탐색"
+                fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=stale_scan cooldown=${_cd}s"
               fi
             fi
             return 3
@@ -4112,14 +4279,20 @@ reward_blind_flow() {
       if is_search_screen; then
         wrong=$((wrong + 1))
         log WARN "광고 후보 y=$cy → 검색 화면(오탭) — 되돌아가 다음 후보 확인"
-        local _bn
+        local _bn _wban
         mark_bad_card_y "$cy"
-        mark_bad_card_dy "$cy" "$ban"
+        # 1227a: 검색 오탭은 bad_card_dy(진짜 광고 dy 683 과 겹침) 대신 '같은 스크롤 구역' 서명으로 오래 기억한다
+        _wban=$(scan_ban "$_fresh" 2>/dev/null || echo -1)
+        if [ "${_wban:-0}" -gt 0 ] 2>/dev/null; then
+          mark_wrong_slot_sig "$_fresh" "$_wban" "$cy"
+        else
+          mark_wrong_slot_sig "$scan" "$ban" "$cy"
+        fi
         _bn=$(grep -c . "$STATE_DIR/bad_card_y" 2>/dev/null || echo 0)
-        fb_send "AD_BLIND_WRONG_SLOT y=$cy act=$(fg_act | cut -c1-60) bad=$_bn ttl=${BAD_CARD_SEC:-3600}s"
+        fb_send "AD_BLIND_WRONG_SLOT y=$cy act=$(fg_act | cut -c1-60) bad=$_bn ttl=${BAD_WRONG_SLOT_SEC:-14400}s sig=$(ad_layout_dys "$_fresh" "$_wban" 2>/dev/null | cut -c1-60)"
         local _prev_ay
         _prev_ay=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
-        near_y "$cy" "$_prev_ay" "$((H * 30 / 1000))" && rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
+        near_y "$cy" "$_prev_ay" "$((H * 30 / 1000))" && rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/ad_card_dy" 2>/dev/null || true
         back; sleep 1.2; back; sleep 1.5
         local rscan rkind rhash
         rscan=$(analyze_screen || true)
@@ -4166,7 +4339,7 @@ reward_blind_flow() {
       local _act
       if _act=$(ad_wait_start 7); then
         AD_CONFIRMED=1
-        printf '%s' "$cy" >"$STATE_DIR/ad_card_y" 2>/dev/null || true
+        save_ad_card_pos "$cy" "$ban"
         log INFO "광고 액티비티 확인 y=$cy act=${_act##*/}"
         fb_send "AD_ACT_CONFIRMED y=$cy act=${_act##*/}"
         started=1; ad_y="$cy"
@@ -4179,7 +4352,7 @@ reward_blind_flow() {
       _bad_this="${_bad_this:+$_bad_this }$cy"
       local _prev_ay2
       _prev_ay2=$(cat "$STATE_DIR/ad_card_y" 2>/dev/null || true)
-      near_y "$cy" "$_prev_ay2" "$((H * 30 / 1000))" && rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
+      near_y "$cy" "$_prev_ay2" "$((H * 30 / 1000))" && rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/ad_card_dy" 2>/dev/null || true
       if is_live_activity "$_act"; then
         log WARN "광고 후보 y=$cy → 라이브 화면(광고 아님) — 수령 확인 후 다음 후보"
         mark_bad_card_y "$cy"
@@ -4216,7 +4389,7 @@ reward_blind_flow() {
             _pbar=$(printf '%s\n' "$_ps" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
             if is_ad_activity "$_pa2" || { [ "$_pa2_spl" = "0" ] && ! is_live_activity "$_pa2" && { [ -n "$_pax" ] || [ "$_pbar" = "1" ]; }; }; then
               AD_CONFIRMED=1
-              printf '%s' "$cy" >"$STATE_DIR/ad_card_y" 2>/dev/null || true
+              save_ad_card_pos "$cy" "$ban"
               log INFO "스플래시 뒤 광고 확인 y=$cy act=${_pa2##*/} ADX=${_pax:-none} ADBAR=${_pbar:-0}"
               fb_send "AD_ACT_CONFIRMED y=$cy act=${_pa2##*/} via=splash"
               started=1; ad_y="$cy"; _spl=2
@@ -4251,10 +4424,11 @@ reward_blind_flow() {
         if [ "$_bstreak" -ge 3 ]; then
           AD_NO_CARD_STREAK=0
           printf '0' >"$STATE_DIR/blind_empty_streak" 2>/dev/null || true
-          rm -f "$STATE_DIR/ad_card_y" 2>/dev/null || true
-          AD_PAUSED_UNTIL=$(( $(now_s) + 1800 ))
-          log WARN "블라인드 광고 후보 ${_bstreak}회 누적 미시작(today=${ADS_TODAY}, wrong=$wrong) — 30분 광고 쿨다운·피드 스와이프 전환"
-          fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong cooldown=1800s"
+          rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/ad_card_dy" 2>/dev/null || true
+          local _cd; _cd=$(ad_fallback_cooldown)
+          AD_PAUSED_UNTIL=$(( $(now_s) + _cd ))
+          log WARN "블라인드 광고 후보 ${_bstreak}회 누적 미시작(today=${ADS_TODAY}, wrong=$wrong) — ${_cd}초 광고 쿨다운·피드 스와이프 전환"
+          fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX wrong=$wrong cooldown=${_cd}s"
           back_to_feed; set_phase feed
           return 0
         fi
@@ -4358,6 +4532,7 @@ reward_blind_flow() {
     ADS_TODAY=$((ADS_TODAY + 1))
     save_daily
     printf '0' >"$STATE_DIR/ad_fail_streak" 2>/dev/null || true
+    rm -f "$STATE_DIR/ad_fallback_streak" 2>/dev/null || true
     [ "${UI_OK:-0}" = "1" ] && { ad_sync_from_app || true; }
     log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
     fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind confirmed=${AD_CONFIRMED:-0} act=$(fg_act | sed 's#.*/##')"
@@ -4902,7 +5077,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1225a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1227a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -5600,6 +5775,49 @@ d	e')
     rm -rf "$_td"
     [ "$_r" = "fresh" ] && echo "✔ 오래된 bad_card_y(1시간 전)는 제외" || { echo "✘ 오래된 bad_card_y 가 계속 후순위"; exit 1; } )
   [ $? -ne 0 ] && fail=1
+
+  # 12-27 1227a: 검색 오탭은 '같은 스크롤 구역' 서명(wrong_slot_sig)으로 4시간 기억하고,
+  # 진짜 광고와 dy 가 겹쳐도(683~685) 다른 스크롤 구역의 광고 자리는 막지 않는다
+  local s_wrong s_wrong2 s_good
+  s_wrong='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1806 SLOTS=363:O,1122:O,1638:O,2396:O BTNS=363,1122,1638,2396 GRAYS=none CARDS=312:879,1041:1365,1536:2154,2316:2529 GBOX=312:879 IMGC=1536:2154 HASH=bd'
+  s_wrong2='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1809 SLOTS=364:O,1124:O,1640:O,2398:O BTNS=364,1124,1640,2398 GRAYS=none CARDS=312:882,1044:1365,1539:2154,2319:2532 GBOX=312:882 IMGC=1539:2154 HASH=bb'
+  s_good='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1923 SLOTS=595:O,1240:O,1754:O,2514:O BTNS=595,1240,1754,2514 GRAYS=none CARDS=516:996,1161:1482,1653:2271 GBOX=none IMGC=1653:2271 HASH=3d44be346049'
+  [ "$(ad_layout_dys "$s_wrong" 1806)" = "1443,684,168,-590" ] && echo "✔ ad_layout_dys 스크롤 구역 서명" || { echo "✘ ad_layout_dys ($(ad_layout_dys "$s_wrong" 1806))"; fail=1; }
+  ( _td=$(mktemp -d); STATE_DIR="$_td"
+    _before=$(ad_candidates "$s_wrong" 5 | head -1)
+    mark_wrong_slot_sig "$s_wrong" 1806 1122
+    _after=$(ad_candidates "$s_wrong" 5 | tr '\n' ' ')
+    _drift=$(wrong_slot_blocked_dys "$s_wrong2" 1809 | wc -w)
+    _good=$(ad_candidates "$s_good" 5 | head -1)
+    printf '1443,684,168,-590 684 %s\n' $(( $(date +%s) - 14401 )) >"$STATE_DIR/wrong_slot_sig"
+    _ex=$(wrong_slot_blocked_dys "$s_wrong" 1806 | wc -w)
+    rm -rf "$_td"
+    [ "$_before" = "1122" ] || { echo "✘ 오탭 전 첫 후보가 1122 가 아님 ($_before)"; exit 1; }
+    case " $_after " in *" 1122 "*) echo "✘ 검색 오탭 자리(1122)가 같은 스크롤 구역에서 또 후보 ($_after)"; exit 1 ;; esac
+    [ "$_drift" -ge 1 ] || { echo "✘ 살짝 밀린 같은 구역(1809)이 차단되지 않음"; exit 1; }
+    [ "$_good" = "1240" ] || { echo "✘ 다른 구역의 진짜 광고(1240)가 막힘 ($_good)"; exit 1; }
+    [ "$_ex" = "0" ] || { echo "✘ 만료된 오탭 기록이 아직 차단 ($_ex)"; exit 1; }
+    echo "✔ 검색 오탭 = 같은 스크롤 구역만 차단(4h) · 다른 구역 광고 dy 683 은 통과 · 만료 무시" )
+  [ $? -ne 0 ] && fail=1
+
+  # 12-27 1227a: 확정 광고 캐시(ad_card_y)는 배너 상대오프셋(ad_card_dy)도 맞아야 쓴다 (08:08 실측 y=1638 Splash 오탭 방지)
+  ( _td=$(mktemp -d); STATE_DIR="$_td"
+    printf '1550' >"$STATE_DIR/ad_card_y"; printf '685' >"$STATE_DIR/ad_card_dy"
+    _c1=$(ad_candidates "$s_wrong" 5 | head -1)
+    rm -rf "$_td"
+    [ "$_c1" = "1122" ] && echo "✔ ad_card_dy 불일치 캐시(1550→1638) 거부 → 첫 후보 1122" || { echo "✘ ad_card_dy 검증 실패 (first=$_c1)"; exit 1; } )
+  [ $? -ne 0 ] && fail=1
+
+  # 12-27 1227a: 광고 탐색 실패 백오프 600 → 1200 → 1800(상한)초, 성공(AD_DONE) 시 초기화
+  ( _td=$(mktemp -d); STATE_DIR="$_td"
+    _b1=$(ad_fallback_cooldown); _b2=$(ad_fallback_cooldown); _b3=$(ad_fallback_cooldown); _b4=$(ad_fallback_cooldown)
+    rm -f "$STATE_DIR/ad_fallback_streak"; _b5=$(ad_fallback_cooldown)
+    rm -rf "$_td"
+    [ "$_b1$_b2$_b3$_b4$_b5" = "600120018001800600" ] && echo "✔ 광고 실패 백오프 600→1200→1800→1800, 리셋 후 600" || { echo "✘ 백오프 ($_b1 $_b2 $_b3 $_b4 $_b5)"; exit 1; } )
+  [ $? -ne 0 ] && fail=1
+
+  # 12-27 1227a: AD_BLIND_NO_SLOT 연속 횟수별 처리 (3·4회=포인트 탭 재진입 재스캔, 5회 이상=쿨다운)
+  [ "$(ad_no_slot_stage 1)/$(ad_no_slot_stage 2)/$(ad_no_slot_stage 3)/$(ad_no_slot_stage 4)/$(ad_no_slot_stage 5)/$(ad_no_slot_stage 6)" = "retry/retry/reseek/reseek/cooldown/cooldown" ] && echo "✔ NO_SLOT 3·4회 재진입 재스캔 · 5회부터 쿨다운 상한" || { echo "✘ NO_SLOT 단계 ($(ad_no_slot_stage 1)/$(ad_no_slot_stage 3)/$(ad_no_slot_stage 5))"; fail=1; }
 
   # 카드 범위(CARDS) 밖 버튼은 배너·이벤트 CTA 로 보고 후순위(12-16 실측: 눌렀다 하면 SplashActivity)
   if y_in_cards 2136 '312:582,753:1278,1440:1893,2055:2379'; then echo "✔ 카드 안 버튼 판정(2136)"; else echo "✘ 카드 안 버튼 판정 실패"; fail=1; fi
