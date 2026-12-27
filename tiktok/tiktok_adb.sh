@@ -60,6 +60,8 @@ BAD_WRONG_SLOT_SEC="${BAD_WRONG_SLOT_SEC:-14400}" # 검색 화면 오탭(같은 
 AD_FALLBACK_BASE_SEC="${AD_FALLBACK_BASE_SEC:-600}" # 광고 탐색 실패 쿨다운 첫 단계(초) — 1227a 600→1200→1800
 AD_FALLBACK_MAX_SEC="${AD_FALLBACK_MAX_SEC:-1800}"  # 광고 탐색 실패 쿨다운 상한(초)
 AD_NO_SLOT_RESEEK_MAX="${AD_NO_SLOT_RESEEK_MAX:-5}" # AD_BLIND_NO_SLOT 재진입·재스캔 상한 연속 수 — 1227a
+POINTS_BAL_LOG="${POINTS_BAL_LOG:-1}"       # 리워드 화면 포인트 잔액을 읽어 POINTS_BALANCE 로그로 남김 — 1228a
+POINTS_LOG_EVERY="${POINTS_LOG_EVERY:-3600}" # 잔액 변화가 없어도 이 간격(초)마다 한 번은 기록 — 1228a
 GUARD_EVERY="${GUARD_EVERY:-3}"            # 몇 편마다 화면 상태 점검(XML)
 USER_GRACE="${USER_GRACE:-8}"              # 다른 앱으로 나갔을 때 지켜보는 시간(초)
 PICKLE_IDLE_RESUME="${PICKLE_IDLE_RESUME:-0}" # 0=피클 앱 사용 중 자동 복귀 안 함(홈으로 나가면 재개)
@@ -184,6 +186,9 @@ AD_FULL_APP=0           # 앱 카드가 40/40 이라고 한 상태
 DAILY_PROBE=0           # 목표 완료 대기 중 재확인 플래그
 LAST_BLIND_REW_TS=0
 MIDNIGHT_APP_RESET=0    # 자정 넘어 날짜 바뀔 때 틱톡 앱 완전 종료 후 재실행 플래그
+POINTS_DAY_START=""     # 당일 최초로 읽은 포인트 잔액 (daily 파일 POINTS_DAY_START) — 1228a
+POINTS_LAST=""          # 최근에 읽은 포인트 잔액 (daily 파일 POINTS_LAST)
+POINTS_UNIT=""          # 잔액 단위 P | KRW
 
 load_daily() {
   local today f prev_date
@@ -198,6 +203,9 @@ load_daily() {
     ADS_TODAY=0
     SEARCH_DONE=0
     LIKE_DONE=0
+    POINTS_DAY_START=""
+    POINTS_LAST=""
+    POINTS_UNIT=""
     if [ -n "$prev_date" ]; then
       MIDNIGHT_APP_RESET=1
       rm -f "$STATE_DIR/ad_fallback_streak" "$STATE_DIR/ad_no_slot_streak" 2>/dev/null || true
@@ -206,7 +214,7 @@ load_daily() {
     fi
   fi
   if [ -r "$f" ]; then
-    local c rv r a s lk
+    local c rv r a s lk pbs pb pbu
     c=$(sed -n 's/^CHECKIN_DONE=//p' "$f" | tail -1)
     rv=$(sed -n 's/^RESERVE_DONE=//p' "$f" | tail -1)
     r=$(sed -n 's/^REWARDS_TODAY=//p' "$f" | tail -1)
@@ -219,6 +227,12 @@ load_daily() {
     case "$a" in ''|*[!0-9]*) : ;; *) ADS_TODAY="$a" ;; esac
     case "$s" in ''|*[!0-9]*) : ;; *) SEARCH_DONE="$s" ;; esac
     case "$lk" in 0|1) LIKE_DONE="$lk" ;; esac
+    pbs=$(sed -n 's/^POINTS_DAY_START=//p' "$f" | tail -1)
+    pb=$(sed -n 's/^POINTS_LAST=//p' "$f" | tail -1)
+    pbu=$(sed -n 's/^POINTS_UNIT=//p' "$f" | tail -1)
+    case "$pbs" in ''|*[!0-9]*) : ;; *) POINTS_DAY_START="$pbs" ;; esac
+    case "$pb" in ''|*[!0-9]*) : ;; *) POINTS_LAST="$pb" ;; esac
+    case "$pbu" in P|KRW) POINTS_UNIT="$pbu" ;; esac
   fi
   # 오탐된 ADS_TODAY 리셋 (STATE_DIR/ad_fix_v4 없을 때만 1회)
   if [ ! -f "$STATE_DIR/ad_fix_v4" ]; then
@@ -263,6 +277,9 @@ save_daily() {
     printf 'ADS_TODAY=%s\n' "$ADS_TODAY"
     printf 'SEARCH_DONE=%s\n' "$SEARCH_DONE"
     printf 'LIKE_DONE=%s\n' "$LIKE_DONE"
+    printf 'POINTS_DAY_START=%s\n' "$POINTS_DAY_START"
+    printf 'POINTS_LAST=%s\n' "$POINTS_LAST"
+    printf 'POINTS_UNIT=%s\n' "$POINTS_UNIT"
     printf 'UPDATED=%s\n' "$(now_s)"
   } >"$f.tmp" 2>/dev/null && mv -f "$f.tmp" "$f" 2>/dev/null
   return 0
@@ -2168,6 +2185,188 @@ ui_pair_below() { # ui_pair_below "<제목조각>" [offset%] → "N MAX"
   printf '%s' "$t" | sed -n 's/.*\(^\|[^0-9]\)\([0-9][0-9]*\)[^0-9]*\/[[:space:]]*\([0-9][0-9]*\).*/\2 \3/p'
 }
 
+# ── 포인트 잔액 파싱 (2026-12-28 1228a) ──────────────────────────────
+# 리워드(포인트) 화면 UI 표에서 잔액을 읽는다. 추가 화면 전환·탭 없이 이미 떠 있는 UI_TABLE 만 본다.
+#   사용: parse_points_balance ["$UI_TABLE"] [W] [H]
+#   출력: bal=<숫자> unit=<P|KRW> src=<top_pill|top_split|currency|label>  (잔액 노드가 없으면 출력 없이 1)
+#   1) top_pill : 최상단 우측 알약의 숫자 노드 — 실기기 화면(12-28 01:30)은 우상단에 "P 12,969 >" 로 보인다
+#   2) top_split: 같은 줄에 한 글자씩(오도미터) 놓인 숫자·쉼표 노드를 x 순으로 이어 붙임
+#                 (12-04 실기기 덤프: 보유 포인트 / 5 / , / 5 / 9 / 2 / = / ₩ / 5 / , / 5 / 9 / 2)
+#   3) currency : 상단 25% 안의 "₩12,969"·"12,969원"·"P 12,969" 처럼 단위가 붙은 글자
+#   4) label    : '보유 포인트'·'내 포인트' 라벨 바로 뒤에 이어지는 숫자/쉼표 토큰
+parse_points_balance() {
+  local table="${1:-$UI_TABLE}" w="${2:-${W:-1440}}" h="${3:-${H:-3120}}"
+  [ -n "$table" ] && [ -n "$AWK" ] || return 1
+  case "$w" in ''|*[!0-9]*) w=1440 ;; esac
+  case "$h" in ''|*[!0-9]*) h=3120 ;; esac
+  printf '%s\n' "$table" | $AWK -F'\t' -v W="$w" -v H="$h" '
+    function trim(s) { gsub(/^ +| +$/, "", s); return s }
+    function nocomma(s) { gsub(/,/, "", s); return s }
+    BEGIN { n = 0 }
+    {
+      t = $2; d = $3; b = $4
+      if (b == "") next
+      gsub(/[][]/, " ", b); gsub(/,/, " ", b); gsub(/ +/, " ", b); split(b, p, " ")
+      if (p[4] == "") next
+      n++; TX[n] = t; DS[n] = d
+      X1[n] = p[1] + 0; Y1[n] = p[2] + 0; X2[n] = p[3] + 0; Y2[n] = p[4] + 0
+      CX[n] = int((X1[n] + X2[n]) / 2); CY[n] = int((Y1[n] + Y2[n]) / 2)
+    }
+    END {
+      if (n == 0) exit 1
+      # 2) 최상단의 한 글자씩 나뉜 숫자(오도미터) 먼저 — 한 글자 노드가 top_pill 로 오인되지 않게
+      bestlen = 0
+      for (i = 1; i <= n; i++) {
+        if (USED[i]) continue
+        if (CY[i] * 100 / H > 14) continue
+        s = trim(TX[i]); if (s == "") s = trim(DS[i])
+        if (s !~ /^[0-9]$/ && s != ",") continue
+        cnt = 0; gx = 0
+        for (j = 1; j <= n; j++) {
+          if (USED[j]) continue
+          if (CY[j] * 100 / H > 14) continue
+          s2 = trim(TX[j]); if (s2 == "") s2 = trim(DS[j])
+          if (s2 !~ /^[0-9]$/ && s2 != ",") continue
+          if (CY[j] - CY[i] > 45 || CY[i] - CY[j] > 45) continue
+          cnt++; G[cnt] = j; gx += CX[j]
+        }
+        for (a = 2; a <= cnt; a++) {
+          k = G[a]
+          for (b = a - 1; b >= 1 && X1[G[b]] > X1[k]; b--) G[b + 1] = G[b]
+          G[b + 1] = k
+        }
+        sval = ""
+        for (a = 1; a <= cnt; a++) {
+          s2 = trim(TX[G[a]]); if (s2 == "") s2 = trim(DS[G[a]])
+          sval = sval s2
+        }
+        for (a = 1; a <= cnt; a++) USED[G[a]] = 1
+        if (cnt == 0) continue
+        if ((gx / cnt) * 100 / W < 55) continue
+        num = nocomma(sval)
+        if (sval ~ /^[0-9][0-9,]*$/ && length(num) >= 2 && length(num) <= 9 && length(num) > bestlen) {
+          bestlen = length(num); BV = num; BU = "P"
+        }
+      }
+      if (bestlen > 0) { printf "bal=%s unit=%s src=top_split\n", BV, BU; exit 0 }
+
+      # 1) 최상단 우측 알약의 숫자 노드 (예: "12,969", "P 12,969", "12,969 포인트")
+      hit = 0
+      for (i = 1; i <= n; i++) {
+        if (CY[i] * 100 / H > 14) continue
+        if (CX[i] * 100 / W < 55) continue
+        s = TX[i]; if (s == "") s = DS[i]
+        s = trim(s)
+        if (s == "") continue
+        u = ""; q = s
+        if (index(q, "₩") || q ~ /원$/) u = "KRW"
+        else if (q ~ /[Pp]/ || index(q, "포인트")) u = "P"
+        gsub(/포인트/, "", q)
+        gsub(/[₩원Pp<>›» ]/, "", q)
+        if (q !~ /^[0-9][0-9,]*$/) continue
+        num = nocomma(q)
+        if (length(num) < 1 || length(num) > 9) continue
+        if (!hit || CY[i] < CY[hit]) { hit = i; BV = num; BU = (u == "" ? "P" : u) }
+      }
+      if (hit) { printf "bal=%s unit=%s src=top_pill\n", BV, BU; exit 0 }
+
+      # 3) 상단 25% 안의 단위 붙은 금액 글자
+      hit = 0
+      for (i = 1; i <= n; i++) {
+        if (CY[i] * 100 / H > 25) continue
+        s = trim(TX[i]); sd = trim(DS[i]); cand = ""; q = ""
+        if (s ~ /^[Pp] ?[0-9][0-9,]*$/ || s ~ /^[0-9][0-9,]* ?[Pp]$/) { cand = "P"; q = s }
+        else if (sd ~ /^[Pp] ?[0-9][0-9,]*$/ || sd ~ /^[0-9][0-9,]* ?[Pp]$/) { cand = "P"; q = sd }
+        else if (s ~ /^₩ ?[0-9][0-9,]*$/ || s ~ /^[0-9][0-9,]* ?원$/) { cand = "KRW"; q = s }
+        else if (sd ~ /^₩ ?[0-9][0-9,]*$/ || sd ~ /^[0-9][0-9,]* ?원$/) { cand = "KRW"; q = sd }
+        if (cand == "") continue
+        gsub(/[^0-9,]/, "", q)
+        num = nocomma(q)
+        if (length(num) < 1 || length(num) > 9) continue
+        if (!hit || CY[i] < CY[hit]) { hit = i; BV = num; BU = cand }
+      }
+      if (hit) { printf "bal=%s unit=%s src=currency\n", BV, BU; exit 0 }
+
+      # 4) 보유 포인트·내 포인트 라벨 뒤의 숫자 토큰 (구 UI: 5 / , / 5 / 9 / 2)
+      lbl = 0
+      for (i = 1; i <= n; i++) {
+        s = TX[i]; sd = DS[i]
+        if (index(s, "보유 포인트") || index(sd, "보유 포인트") || index(s, "보유포인트") || index(sd, "보유포인트") || index(s, "내 포인트") || index(sd, "내 포인트")) { lbl = i; break }
+      }
+      if (lbl) {
+        out = ""; started = 0; unit = ""
+        for (j = lbl + 1; j <= n && j <= lbl + 40; j++) {
+          s = trim(TX[j]); if (s == "") s = trim(DS[j])
+          if (s == "") continue
+          if (s == "=") { if (started) break; else continue }
+          if (s == "₩") { if (!started) unit = "KRW"; continue }
+          if (s == "원" || s == "P" || s == "p") { if (started) break; else continue }
+          if (s ~ /^[0-9]$/ || s == ",") { out = out s; started = 1; continue }
+          if (s ~ /^[0-9][0-9,]*$/) { if (!started) { out = s; started = 1; continue } else break }
+          if (started) break
+        }
+        num = nocomma(out)
+        if (num ~ /^[0-9]+$/ && length(num) >= 2 && length(num) <= 9) {
+          printf "bal=%s unit=%s src=label\n", num, (unit == "" ? "P" : unit); exit 0
+        }
+      }
+      exit 1
+    }' 2>/dev/null
+}
+
+# 이미 확보된 UI_TABLE(리워드 화면)에서 잔액을 읽어 POINTS_BALANCE 로그·일일 상태에 남긴다 — 1228a
+#   로그는 당일 최초 / 값·단위 변화 / POINTS_LOG_EVERY(기본 1시간) 경과 중 하나일 때만 남긴다(폭주 방지).
+#   delta = 당일 최초 잔액 대비 증감 (같은 단위일 때만).
+points_balance_sync() {
+  [ "${POINTS_BAL_LOG:-1}" = "1" ] || return 0
+  [ "${UI_OK:-0}" = "1" ] || return 1
+  [ -n "$UI_TABLE" ] || return 1
+  on_rewards || return 1
+  load_daily
+  local res bal unit src prev changed=0 delta="" now lf lb lu lt lday today need=0
+  res=$(parse_points_balance "$UI_TABLE" "${W:-1440}" "${H:-3120}" 2>/dev/null) || return 1
+  bal=${res#*bal=}; bal=${bal%% *}
+  unit=$(printf '%s' "$res" | sed -n 's/.*unit=\([A-Z]*\).*/\1/p')
+  src=$(printf '%s' "$res" | sed -n 's/.*src=\([a-z_]*\).*/\1/p')
+  case "$bal" in ''|*[!0-9]*) return 1 ;; esac
+  case "$unit" in P|KRW) : ;; *) unit="UNKNOWN" ;; esac
+  # 단위가 바뀌면(P↔KRW) 같은 기준으로 빼지 않는다 — 당일 기준을 다시 잡는다
+  if [ -n "$POINTS_UNIT" ] && [ "$POINTS_UNIT" != "$unit" ]; then
+    POINTS_DAY_START=""; POINTS_LAST=""; changed=1
+  fi
+  prev="$POINTS_LAST"
+  [ -n "$POINTS_DAY_START" ] || { POINTS_DAY_START="$bal"; changed=1; }
+  [ "$prev" = "$bal" ] || changed=1
+  [ "$POINTS_UNIT" = "$unit" ] || changed=1
+  POINTS_LAST="$bal"; POINTS_UNIT="$unit"
+  case "$POINTS_DAY_START" in ''|*[!0-9]*) : ;; *) delta=$(( bal - POINTS_DAY_START )) ;; esac
+  now=$(now_s)
+  today=$(date '+%Y%m%d')
+  lf="$STATE_DIR/points_log_state"
+  lb=""; lu=""; lt=0; lday=""
+  if [ -r "$lf" ]; then
+    lb=$(sed -n 's/^BAL=//p' "$lf" | tail -1)
+    lu=$(sed -n 's/^UNIT=//p' "$lf" | tail -1)
+    lt=$(sed -n 's/^TS=//p' "$lf" | tail -1)
+    lday=$(sed -n 's/^DAY=//p' "$lf" | tail -1)
+    case "$lt" in ''|*[!0-9]*) lt=0 ;; esac
+  fi
+  [ "$bal" != "$lb" ] || [ "$unit" != "$lu" ] && need=1
+  [ "$lday" != "$today" ] && need=1
+  [ "$lt" -eq 0 ] && need=1
+  [ $(( now - lt )) -ge "${POINTS_LOG_EVERY:-3600}" ] && need=1
+  if [ "$need" = "1" ]; then
+    local _dtxt=""
+    [ -n "$delta" ] && if [ "$delta" -ge 0 ]; then _dtxt=" delta=+${delta}"; else _dtxt=" delta=${delta}"; fi
+    log INFO "POINTS_BALANCE bal=$bal unit=$unit src=$src${_dtxt}"
+    fb_send "POINTS_BALANCE bal=$bal unit=$unit src=$src${_dtxt}"
+    mkdir -p "$STATE_DIR" 2>/dev/null
+    printf 'BAL=%s\nUNIT=%s\nTS=%s\nDAY=%s\n' "$bal" "$unit" "$now" "$today" >"$lf.tmp.$$" 2>/dev/null && mv -f "$lf.tmp.$$" "$lf" 2>/dev/null
+  fi
+  [ "$changed" = "1" ] && save_daily
+  return 0
+}
+
 # 앱 카드의 (N/40회)를 읽어 ADS_TODAY 를 앱 값으로 맞춘다.
 # 12-13: 우리 카운터는 40/40인데 앱 카드는 0/40회로 리셋돼 있어 하루치 광고를 통째로 놓쳤다.
 ad_sync_from_app() {
@@ -2226,6 +2425,7 @@ claim_time_benefit() {
   close_popups
   ui_refresh || true
   reward_sync_from_app || true
+  points_balance_sync || true   # 1228a: 수령 직후 잔액 읽기
   after="$REWARDS_TODAY"
   if [ "$after" = "$before" ]; then
     log INFO "20분 타임 혜택 탭함 — 앱 카운터 변화 미확인 (${after}/${DAILY_REWARD_MAX})"
@@ -2398,6 +2598,7 @@ rewards_text_pass() {
     dbg "text_pass skip: not on rewards ($(ui_sig))"
     return 0
   fi
+  points_balance_sync || true   # 1228a: 글자 덤프가 이미 확보된 리워드 화면에서 포인트 잔액 읽기
   TEXT_PASS_TS=$now
   TEXT_PASS_CLAIMED=0
   log INFO "텍스트 패스 시작 texts=$(ui_texts)"
@@ -3930,6 +4131,7 @@ reward_blind_flow() {
       return 0
     fi
     if ui_refresh && ad_sync_from_app; then _ad_synced=1; fi
+    [ "${UI_OK:-0}" = "1" ] && { points_balance_sync || true; }   # 1228a: 포인트 잔액
     if [ "$AD_MODE" != "off" ] && [ "$_ad_synced" = "1" ] && [ "${UI_OK:-0}" = "1" ] && [ "${AD_FULL_APP:-1}" = "0" ] && [ "$ADS_TODAY" -ge "$DAILY_AD_MAX" ]; then
       log INFO "앱 실제 카운터 미완료 확인 — 오늘 광고 다시 시작"
       fb_send "AD_APP_RESET was=$ADS_TODAY/$DAILY_AD_MAX"
@@ -4073,6 +4275,7 @@ reward_blind_flow() {
   #    슬롯 순서로 찍는 픽셀 후보 탭은 잭팟·상자·검색을 눌러 이벤트 화면을 여는 원인이라 기본 꺼둔다.
   local _ad_synced=0
   if ui_refresh && ad_sync_from_app; then _ad_synced=1; fi
+  [ "${UI_OK:-0}" = "1" ] && { points_balance_sync || true; }   # 1228a: 포인트 잔액
   # 앱 카드는 0/40식으로 다시 시작되는데 우리 카운터만 40에 머무를 수 있다(12-13 실제 발생).
   # 단, 블라인드(UI_OK!=1) 또는 광고 카드 미검출(_ad_synced!=1) 상태에서 기본값(AD_FULL_APP=0)으로
   # 40/40을 리셋하면 완주 후에도 무한 헛스캔에 빠진다(12-19 실측).
@@ -5077,7 +5280,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1227a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1228a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -5325,9 +5528,10 @@ run_loop() {
     if [ $(( now - last_hb )) -ge "$HEARTBEAT" ]; then
       last_hb=$now
       log INFO "진행: ${SWIPES}편 / 리워드 ${REWARDS}회 / 복귀 ${BOUNCES}회"
-      local _hbcnt
+      local _hbcnt _hbpt=""
       _hbcnt=$(grep -c . "$STATE_DIR/bad_card_y" 2>/dev/null || echo 0)
-      fb_send "HEARTBEAT up=$(( now - START_TS ))s swipes=$SWIPES rewards=$REWARDS returns=$BOUNCES today=$ADS_TODAY/$DAILY_AD_MAX bad=$_hbcnt"
+      case "${POINTS_LAST:-}" in ''|*[!0-9]*) : ;; *) _hbpt=" bal=${POINTS_LAST}${POINTS_UNIT}" ;; esac
+      fb_send "HEARTBEAT up=$(( now - START_TS ))s swipes=$SWIPES rewards=$REWARDS returns=$BOUNCES today=$ADS_TODAY/$DAILY_AD_MAX bad=$_hbcnt${_hbpt}"
       save_state
       # ADB 연결이 끊겼는지 (재부팅·무선 디버깅 꺼짐) 점검
       if ! adb_ok; then
@@ -5829,6 +6033,73 @@ d	e')
     *" 1930 "*) echo "✘ 상단 출금/교환 버튼(1930, 61.9%)이 후보에 남음 ($c_list)"; fail=1 ;;
     *) echo "✔ 상단 출금/교환 버튼 대역(60~65%) 광고 후보 제외" ;;
   esac
+
+  # 12-28 1228a: 포인트 잔액 파싱 + 당일 delta (일일 최초·변화 시에만 로그)
+  local pt_table
+  pt_table=$(printf '%s\n' \
+    $'-\tTikTok Lite\t\t[480,150][1010,280]' \
+    $'C\t12,969\t\t[1040,160][1270,280]' \
+    $'-\tP\t\t[1000,170][1040,270]' \
+    $'C\t매일 광고 시청하기(13/40회)\t\t[80,1620][1000,1720]')
+  p=$(parse_points_balance "$pt_table" 1440 3120)
+  [ "$p" = "bal=12969 unit=P src=top_pill" ] && echo "✔ 잔액 파싱: 상단 우측 알약 ($p)" || { echo "✘ 잔액 파싱 top_pill ($p)"; fail=1; }
+  # 자리수별(오도미터) 노드
+  pt_table=$(printf '%s\n' \
+    $'-\t1\t\t[1090,200][1120,270]' \
+    $'-\t2\t\t[1120,200][1150,270]' \
+    $'-\t,\t\t[1150,200][1170,270]' \
+    $'-\t9\t\t[1170,200][1200,270]' \
+    $'-\t6\t\t[1200,200][1230,270]' \
+    $'-\t9\t\t[1230,200][1260,270]' \
+    $'C\t매일 광고 시청하기(13/40회)\t\t[80,1620][1000,1720]')
+  p=$(parse_points_balance "$pt_table" 1440 3120)
+  [ "$p" = "bal=12969 unit=P src=top_split" ] && echo "✔ 잔액 파싱: 자리수별 숫자 노드 ($p)" || { echo "✘ 잔액 파싱 top_split ($p)"; fail=1; }
+  # 단위가 붙은 글자(원)
+  pt_table=$(printf '%s\n' \
+    $'-\t₩12,969\t\t[100,300][500,360]' \
+    $'C\t매일 광고 시청하기(13/40회)\t\t[80,1620][1000,1720]')
+  p=$(parse_points_balance "$pt_table" 1440 3120)
+  [ "$p" = "bal=12969 unit=KRW src=currency" ] && echo "✔ 잔액 파싱: 단위 붙은 금액 ($p)" || { echo "✘ 잔액 파싱 currency ($p)"; fail=1; }
+  # 구 UI: '보유 포인트' 라벨 뒤 한 글자씩 나뉜 숫자
+  pt_table=$(printf '%s\n' \
+    $'-\t보유 포인트\t\t[100,300][400,340]' \
+    $'-\t5\t\t[420,300][450,340]' \
+    $'-\t,\t\t[450,300][465,340]' \
+    $'-\t5\t\t[465,300][495,340]' \
+    $'-\t9\t\t[495,300][525,340]' \
+    $'-\t2\t\t[525,300][555,340]' \
+    $'-\t=\t\t[570,300][600,340]' \
+    $'-\t₩\t\t[610,300][640,340]' \
+    $'-\t5\t\t[640,300][670,340]' \
+    $'-\t,\t\t[670,300][685,340]' \
+    $'-\t5\t\t[685,300][715,340]' \
+    $'-\t9\t\t[715,300][745,340]' \
+    $'-\t2\t\t[745,300][775,340]' \
+    $'-\t출금하기\t\t[80,420][400,480]')
+  p=$(parse_points_balance "$pt_table" 1440 3120)
+  [ "$p" = "bal=5592 unit=P src=label" ] && echo "✔ 잔액 파싱: 보유 포인트 라벨 ($p)" || { echo "✘ 잔액 파싱 label ($p)"; fail=1; }
+  # 잔액이 없는 화면(피드)은 추정하지 않는다
+  pt_table=$(printf '%s\n' $'-\t드라마\t\t[353,124][562,327]' $'-\t추천\t\t[929,124][1087,327]')
+  p=$(parse_points_balance "$pt_table" 1440 3120)
+  [ -z "$p" ] && echo "✔ 잔액 없는 화면은 미검출" || { echo "✘ 잔액 없는 화면인데 추정 ($p)"; fail=1; }
+
+  # 잔액 로그·일일 상태(delta) — 같은 값은 다시 남기지 않는다
+  ( STATE_DIR=$(mktemp -d); FB_ON=0; RUN_LOG="$STATE_DIR/run.log"; : >"$RUN_LOG"
+    W=1440; H=3120; UI_OK=1; DAILY_DATE=""; CHECKIN_DONE=0; RESERVE_DONE=0; REWARDS_TODAY=0; ADS_TODAY=0; SEARCH_DONE=0; LIKE_DONE=0
+    POINTS_DAY_START=""; POINTS_LAST=""; POINTS_UNIT=""; touch "$STATE_DIR/ad_fix_v4"
+    UI_TABLE=$(printf '%s\n' $'C\t12,969\t\t[1040,160][1270,280]' $'C\t매일 광고 시청하기(13/40회)\t\t[80,1620][1000,1720]')
+    points_balance_sync || { rm -rf "$STATE_DIR"; echo "✘ points_balance_sync 실패"; exit 1; }
+    _df="$STATE_DIR/daily_$(date +%Y%m%d)"
+    _s=$(sed -n 's/^POINTS_DAY_START=//p' "$_df" | tail -1); _l=$(sed -n 's/^POINTS_LAST=//p' "$_df" | tail -1); _u=$(sed -n 's/^POINTS_UNIT=//p' "$_df" | tail -1)
+    [ "$_s" = "12969" ] && [ "$_l" = "12969" ] && [ "$_u" = "P" ] || { rm -rf "$STATE_DIR"; echo "✘ 일일 잔액 저장 ($_s/$_l/$_u)"; exit 1; }
+    grep -q 'POINTS_BALANCE bal=12969 unit=P src=top_pill delta=+0' "$RUN_LOG" || { rm -rf "$STATE_DIR"; echo "✘ 첫 잔액 로그 ($(cat "$RUN_LOG"))"; exit 1; }
+    : >"$RUN_LOG"; points_balance_sync || { rm -rf "$STATE_DIR"; exit 1; }
+    grep -q 'POINTS_BALANCE' "$RUN_LOG" && { rm -rf "$STATE_DIR"; echo "✘ 같은 잔액을 또 기록"; exit 1; }
+    UI_TABLE=$(printf '%s\n' $'C\t13,059\t\t[1040,160][1270,280]' $'C\t매일 광고 시청하기(13/40회)\t\t[80,1620][1000,1720]')
+    points_balance_sync || { rm -rf "$STATE_DIR"; exit 1; }
+    grep -q 'POINTS_BALANCE bal=13059 unit=P src=top_pill delta=+90' "$RUN_LOG" || { rm -rf "$STATE_DIR"; echo "✘ 변경 잔액·delta 로그 ($(cat "$RUN_LOG"))"; exit 1; }
+    rm -rf "$STATE_DIR"; exit 0 )
+  [ $? -eq 0 ] && echo "✔ 포인트 잔액 로그·일일 delta (최초·변화만 기록)" || { echo "✘ 포인트 잔액 로그·delta"; fail=1; }
 
   # 4) 화면 크기 파싱
   local o="Physical size: 1440x3120"
