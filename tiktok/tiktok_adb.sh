@@ -56,7 +56,7 @@ REWARD_RETRY="${REWARD_RETRY:-180}"        # 아직 안 열렸을 때 재시도 
 REWARD_PAGE_RETRY="${REWARD_PAGE_RETRY:-300}" # 리워드 화면 진입 실패 시
 AD_COOLDOWN_RETRY="${AD_COOLDOWN_RETRY:-25}" # 광고 버튼 없음/쿨다운 시 재시도 간격
 BAD_CARD_SEC="${BAD_CARD_SEC:-3600}"        # '광고 아님' 확인 자리 기억 유지(초)
-BAD_WRONG_SLOT_SEC="${BAD_WRONG_SLOT_SEC:-14400}" # 검색 화면 오탭(같은 스크롤 구역) 차단 유지(초) — 1227a
+BAD_WRONG_SLOT_SEC="${BAD_WRONG_SLOT_SEC:-28800}" # 검색 화면 오탭(같은 스크롤 구역) 차단 유지(초) 4h→8h — 1227a/1229a
 AD_FALLBACK_BASE_SEC="${AD_FALLBACK_BASE_SEC:-600}" # 광고 탐색 실패 쿨다운 첫 단계(초) — 1227a 600→1200→1800
 AD_FALLBACK_MAX_SEC="${AD_FALLBACK_MAX_SEC:-1800}"  # 광고 탐색 실패 쿨다운 상한(초)
 AD_NO_SLOT_RESEEK_MAX="${AD_NO_SLOT_RESEEK_MAX:-5}" # AD_BLIND_NO_SLOT 재진입·재스캔 상한 연속 수 — 1227a
@@ -929,12 +929,21 @@ BADCARDDY
   return 0
 }
 
-# ── 검색 화면 오탭(AD_BLIND_WRONG_SLOT) 전용 기억 (2026-12-27 1227a) ───────────
+# ── 검색 화면 오탭(AD_BLIND_WRONG_SLOT) 전용 기억 (2026-12-27 1227a, 2026-12-29 1229a) ──
 # 검색 미션 카드는 '매일 광고 시청하기' 카드와 높이·배너 상대 오프셋(dy≈683)이 똑같아
 # dy 하나로는 구분할 수 없다. 같은 dy 를 검색 오탭에 1시간 막으면 진짜 광고 자리까지
 # 막혀 장시간 정체되므로(12-27 실측: 00:52 오탭의 dy 685 가 01:02의 실제 광고 1240을
 # 가려 1시간 허비), '같은 스크롤 구역(배너 기준 버튼 상대오프셋 배열)'에서 그 자리가
-# 검색 카드였다는 사실만 BAD_WRONG_SLOT_SEC(기본 4시간) 동안 기억한다.
+# 검색 카드였다는 사실만 BAD_WRONG_SLOT_SEC 동안 기억한다.
+# 12-28 실측(1229a): 같은 구역이 화면 아래 버튼 하나가 빠진 3버튼 배열로 보이는 경우가 있다
+#   ([1453,685,169,-589] ↔ [1452,682,168], [684,168,-590,-966] ↔ [684,170,-590], [1454,684,170,-590] ↔ [685,170,-589]).
+#   그래서 서명은 '짧은 쪽이 긴 쪽의 앞부분과 ±24 이내'면 같은 구역으로 본다(뒷부분만 빠짐).
+#   진짜 광고 구역([1329,684,170,-590] 등)과 부딪히지 않도록 '접두'만 허용한다 — [684,170,-590] 이
+#   [1329,684,170,-590] 의 뒷부분(접미)이라도 같은 구역으로 치면 40/40 광고 자리 자체가 막힌다.
+#   한 구역에서 검색 오탭이 확인되면 그 구역의 다른 버튼도 검색·스플래시·라이브였다(12-28: 1226 다음 458,
+#   1652 다음 882, 816 다음 2090 Splash) → 오탭한 dy 하나가 아니라 구역 전체(zone)를 막는다.
+# 4시간이면 00:44 기록이 04:44 만료돼 04:48([1452,682,168])·06:08([685,170,-589])에 같은 구역을 다시 눌렀다
+#   → BAD_WRONG_SLOT_SEC 기본값을 8시간으로 늘렸다.
 # 파일 한 줄: <배너 기준 버튼 dy 목록(쉼표)>	<오탭 dy>	<시각>
 ad_layout_dys() { # $1=scan $2=ban → 버튼 상대오프셋(내림차순) "a,b,c" (없으면 실패)
   local scan="$1" ban="$2" btns
@@ -952,11 +961,12 @@ ad_layout_dys() { # $1=scan $2=ban → 버튼 상대오프셋(내림차순) "a,b
     }'
 }
 
-ad_sig_match() { # $1="a,b,c" $2="a,b,c" → 0=원소 수가 같고 원소별 ±24 이내
+ad_sig_match() { # $1="a,b,c" $2="a,b,c" → 0=같은 스크롤 구역: 원소 수가 같거나, 짧은 쪽이 긴 쪽의 앞부분과 원소별 ±24 이내(접두 일치, 1229a)
   awk -v a="$1" -v b="$2" 'BEGIN {
     n=split(a, x, ","); m=split(b, y, ",");
-    if (n!=m || n==0) exit 1;
-    for (i=1;i<=n;i++) { d=x[i]-y[i]; if (d<0) d=-d; if (d>24) exit 1 }
+    if (n==0 || m==0) exit 1;
+    k = (n < m ? n : m);
+    for (i=1;i<=k;i++) { d=x[i]-y[i]; if (d<0) d=-d; if (d>24) exit 1 }
     exit 0
   }'
 }
@@ -983,24 +993,27 @@ WRONGSIG
   return 0
 }
 
-wrong_slot_blocked_dys() { # $1=scan $2=ban → 이 스크롤 구역에서 검색 오탭으로 기억된 dy 목록(공백 구분)
+wrong_slot_blocked_dys() { # $1=scan $2=ban → 이 스크롤 구역이 검색 오탭 구역이면 "zone", 아니면 빈값 (1229a: 접두 일치·구역 전체 차단)
   local scan="$1" ban="$2" dys
   dys=$(ad_layout_dys "$scan" "$ban" 2>/dev/null) || return 0
   [ -n "$dys" ] || return 0
-  cat "$STATE_DIR/wrong_slot_sig" 2>/dev/null | awk -v cur="$dys" -v now="$(now_s)" -v ttl="${BAD_WRONG_SLOT_SEC:-14400}" '
+  cat "$STATE_DIR/wrong_slot_sig" 2>/dev/null | awk -v cur="$dys" -v now="$(now_s)" -v ttl="${BAD_WRONG_SLOT_SEC:-28800}" '
     function abs(v){ return v<0?-v:v }
     {
       n=split(cur, x, ","); m=split($1, y, ",");
-      if (n!=m || n==0) next;
-      ok=1; for(i=1;i<=n;i++){ if (abs(x[i]-y[i])>24) { ok=0; break } }
-      if (!ok) next;
+      if (n==0 || m==0) next;
       if (now-$3 >= ttl) next;
-      printf "%s ", $2
-    }'
+      k = (n < m ? n : m);
+      ok=1; for(i=1;i<=k;i++){ if (abs(x[i]-y[i])>24) { ok=0; break } }
+      if (!ok) next;
+      hit=1
+    }
+    END { if (hit) print "zone" }'
 }
 
-wrong_dy_blocked() { # $1=y $2=ban $3="dy 목록" → 0=이 스크롤 구역에서 검색 오탭으로 판명된 자리
+wrong_dy_blocked() { # $1=y $2=ban $3="zone 또는 dy 목록" → 0=이 스크롤 구역이 검색 오탭 구역이거나 그 자리가 오탭 자리
   local y="$1" ban="$2" list="$3" d dy
+  case " $list " in *" zone "*) return 0 ;; esac
   case "$y" in ''|*[!0-9]*) return 1 ;; esac
   case "$ban" in ''|*[!0-9-]*) return 1 ;; esac
   [ "$ban" -gt 0 ] 2>/dev/null || return 1
@@ -4470,6 +4483,14 @@ reward_blind_flow() {
           fi
           ;;
       esac
+      # 1229a: 직전 후보가 검색 오탭이면 그 스크롤 구역 전체가 기억된다 — 같은 구역의 남은 후보는 누르지 않는다
+      local _fban _fwbd
+      _fban=$(scan_ban "$_fresh" 2>/dev/null || echo -1)
+      _fwbd=$(wrong_slot_blocked_dys "$_fresh" "$_fban" 2>/dev/null || true)
+      if [ -n "$_fwbd" ] && wrong_dy_blocked "$cy" "$_fban" "$_fwbd"; then
+        log INFO "후보 y=$cy — 같은 스크롤 구역에서 검색 오탭으로 기억된 구역, 건너뜀"
+        continue
+      fi
       _fbtns=$(printf '%s\n' "$_fresh" | sed -n 's/.*BTNS=\([^ ]*\).*/\1/p' | tr ',' '\n' | awk -v c="$cy" -v tol="$((H * 22 / 1000))" '$1+0>=c-tol && $1+0<=c+tol { print; exit }')
       if [ -z "$_fbtns" ]; then
         log INFO "후보 y=$cy 자리에 주황 버튼 미존재 — 다음 후보로"
@@ -5280,7 +5301,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1228a"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1229a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -5980,7 +6001,7 @@ d	e')
     [ "$_r" = "fresh" ] && echo "✔ 오래된 bad_card_y(1시간 전)는 제외" || { echo "✘ 오래된 bad_card_y 가 계속 후순위"; exit 1; } )
   [ $? -ne 0 ] && fail=1
 
-  # 12-27 1227a: 검색 오탭은 '같은 스크롤 구역' 서명(wrong_slot_sig)으로 4시간 기억하고,
+  # 12-27 1227a: 검색 오탭은 '같은 스크롤 구역' 서명(wrong_slot_sig)으로 BAD_WRONG_SLOT_SEC(1229a부터 8h) 기억하고,
   # 진짜 광고와 dy 가 겹쳐도(683~685) 다른 스크롤 구역의 광고 자리는 막지 않는다
   local s_wrong s_wrong2 s_good
   s_wrong='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1806 SLOTS=363:O,1122:O,1638:O,2396:O BTNS=363,1122,1638,2396 GRAYS=none CARDS=312:879,1041:1365,1536:2154,2316:2529 GBOX=312:879 IMGC=1536:2154 HASH=bd'
@@ -5993,7 +6014,7 @@ d	e')
     _after=$(ad_candidates "$s_wrong" 5 | tr '\n' ' ')
     _drift=$(wrong_slot_blocked_dys "$s_wrong2" 1809 | wc -w)
     _good=$(ad_candidates "$s_good" 5 | head -1)
-    printf '1443,684,168,-590 684 %s\n' $(( $(date +%s) - 14401 )) >"$STATE_DIR/wrong_slot_sig"
+    printf '1443,684,168,-590 684 %s\n' $(( $(date +%s) - ${BAD_WRONG_SLOT_SEC:-28800} - 1 )) >"$STATE_DIR/wrong_slot_sig"
     _ex=$(wrong_slot_blocked_dys "$s_wrong" 1806 | wc -w)
     rm -rf "$_td"
     [ "$_before" = "1122" ] || { echo "✘ 오탭 전 첫 후보가 1122 가 아님 ($_before)"; exit 1; }
@@ -6001,7 +6022,57 @@ d	e')
     [ "$_drift" -ge 1 ] || { echo "✘ 살짝 밀린 같은 구역(1809)이 차단되지 않음"; exit 1; }
     [ "$_good" = "1240" ] || { echo "✘ 다른 구역의 진짜 광고(1240)가 막힘 ($_good)"; exit 1; }
     [ "$_ex" = "0" ] || { echo "✘ 만료된 오탭 기록이 아직 차단 ($_ex)"; exit 1; }
-    echo "✔ 검색 오탭 = 같은 스크롤 구역만 차단(4h) · 다른 구역 광고 dy 683 은 통과 · 만료 무시" )
+    echo "✔ 검색 오탭 = 같은 스크롤 구역 전체 차단(8h) · 다른 구역 광고 dy 683 은 통과 · 만료 무시" )
+  [ $? -ne 0 ] && fail=1
+
+  # 12-29 1229a: 12-28 실측 — 같은 스크롤 구역이 화면 아래 버튼 하나가 빠진 3버튼 배열로 보여도
+  #   접두 일치로 차단한다([1453,685,169,-589] ↔ [1452,682,168], [684,168,-590,-966] ↔ [685,170,-589],
+  #   [1452,682,168] ↔ [1454,684,170,-590]). 한 구역이 검색 오탭이면 그 구역의 다른 버튼도 누르지 않는다.
+  #   진짜 광고 구역([1329,684,170,-590] — dy 684)은 접미가 같아도 절대 막히면 안 된다.
+  local s_w3 s_w1 s_w4 s_w7 s_w8 s_g1
+  s_w3='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1911 SLOTS=458:O,1226:O,1742:O,2500:O BTNS=458,1226,1742,2500 GRAYS=none CARDS=378:984,1146:1467,1641:2256,2421:2742 GBOX=378:984 IMGC=1641:2256 HASH=ac'
+  s_w1='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1500 SLOTS=816:O,1332:O,2090:O,2466:O BTNS=816,1332,2090,2466 GRAYS=none CARDS=312:573,735:1059,1230:1848,2010:2223,2385:2709 GBOX=312:573 IMGC=1230:1848 HASH=w1'
+  s_w4='KIND=REWARD_MAIN W=1440 H=3120 BANNER=2220 SLOTS=768:O,1538:O,2052:O BTNS=768,1538,2052 GRAYS=none CARDS=312:525,687:1293,1458:1779,1950:2568 GBOX=312:525,687:1293 IMGC=1950:2568 HASH=1c'
+  s_w7='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1896 SLOTS=442:O,1212:O,1726:O,2486:O BTNS=442,1212,1726,2486 GRAYS=none CARDS=363:969,1131:1452,1626:2241,2406:2727 GBOX=363:969 IMGC=1626:2241 HASH=de'
+  s_w8='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1299 SLOTS=614:O,1129:O,1888:O BTNS=614,1129,1888 GRAYS=none CARDS=534:855,1029:1644,1809:2130,2292:2781 GBOX=2292:2781 IMGC=1029:1644 HASH=34'
+  s_g1='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1920 SLOTS=591:O,1236:O,1750:O,2510:O BTNS=591,1236,1750,2510 GRAYS=none CARDS=510:993,1155:1479,1650:2268 GBOX=none IMGC=1650:2268 HASH=7d'
+  if ad_sig_match "1453,685,169,-589" "1452,682,168" && ! ad_sig_match "1329,684,170,-590" "684,170,-590"; then
+    echo "✔ 서명 접두 일치(4→3버튼) 허용 · 진짜 광고 구역의 뒷부분(접미)은 불일치"
+  else
+    echo "✘ 서명 접두 일치 규칙"; fail=1
+  fi
+  ( _td=$(mktemp -d); STATE_DIR="$_td"
+    _before3=$(ad_candidates "$s_w3" 5 | tr '\n' ' ')
+    mark_wrong_slot_sig "$s_w3" 1911 1226
+    _same=$(ad_candidates "$s_w3" 5 | tr -d ' \n')
+    _pref=$(ad_candidates "$s_w4" 5 | tr -d ' \n')
+    _g1=$(ad_candidates "$s_g1" 5 | head -1)
+    wrong_dy_blocked 458 1911 "$(wrong_slot_blocked_dys "$s_w3" 1911)"; _z=$?
+    rm -rf "$_td"
+    [ "$_before3" = "1226 458 2500 " ] || { echo "✘ 오탭 전 후보가 1226 458 2500 이 아님 ($_before3)"; exit 1; }
+    [ -z "$_same" ] || { echo "✘ 구역 전체 차단 실패 — 같은 구역의 다른 후보가 남음 ($_same)"; exit 1; }
+    [ -z "$_pref" ] || { echo "✘ 3버튼(접두) 같은 구역이 차단되지 않음 ($_pref)"; exit 1; }
+    [ "$_g1" = "1236" ] || { echo "✘ 진짜 광고 구역([1329,684,170,-590])이 막힘 ($_g1)"; exit 1; }
+    [ "$_z" = "0" ] || { echo "✘ 구역 전체 차단(dy 458 → 차단) 실패"; exit 1; }
+    echo "✔ 검색 오탭 구역 = 구역 전체 차단(1226·458·2500) · 3버튼 접두 구역 차단 · 진짜 광고 구역(1236) 통과" )
+  [ $? -ne 0 ] && fail=1
+  ( _td=$(mktemp -d); STATE_DIR="$_td"
+    mark_wrong_slot_sig "$s_w1" 1500 816
+    _w8=$(ad_candidates "$s_w8" 5 | tr -d ' \n')
+    _g2=$(ad_candidates "$s_g1" 5 | head -1)
+    rm -rf "$_td"
+    [ -z "$_w8" ] || { echo "✘ [685,170,-589] 이 [684,168,-590,-966] 구역으로 차단되지 않음 ($_w8)"; exit 1; }
+    [ "$_g2" = "1236" ] || { echo "✘ 진짜 광고 구역이 막힘 ($_g2)"; exit 1; }
+    echo "✔ [684,168,-590,-966] 구역 기억 → [685,170,-589] 차단 · 진짜 광고 구역 통과" )
+  [ $? -ne 0 ] && fail=1
+  ( _td=$(mktemp -d); STATE_DIR="$_td"
+    mark_wrong_slot_sig "$s_w4" 2220 1538
+    _w7=$(ad_candidates "$s_w7" 5 | tr -d ' \n')
+    _g3=$(ad_candidates "$s_g1" 5 | head -1)
+    rm -rf "$_td"
+    [ -z "$_w7" ] || { echo "✘ [1454,684,170,-590] 이 [1452,682,168] 구역으로 차단되지 않음 ($_w7)"; exit 1; }
+    [ "$_g3" = "1236" ] || { echo "✘ 진짜 광고 구역이 막힘 ($_g3)"; exit 1; }
+    echo "✔ [1452,682,168] 구역 기억 → [1454,684,170,-590] 차단 · 진짜 광고 구역 통과" )
   [ $? -ne 0 ] && fail=1
 
   # 12-27 1227a: 확정 광고 캐시(ad_card_y)는 배너 상대오프셋(ad_card_dy)도 맞아야 쓴다 (08:08 실측 y=1638 Splash 오탭 방지)
