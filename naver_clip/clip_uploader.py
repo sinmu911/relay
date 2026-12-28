@@ -11,8 +11,12 @@ creator web interface with a persisted Playwright storage state.
      textarea#content-description (필수 '설명 *', 최대 3,000자)에 설명+해시태그 입력
      (제목 입력칸 없음 — 해시태그는 설명란의 '#태그'를 자동으로 칩 인식)
   4. 선택 항목:
-     - 콘텐츠 링크 > 블로그: meta.blog_link_title / blog_url 로 '내 블로그 글' 목록 우선 매칭
-       (없으면 '블로그 검색' fallback — 검색 결과 선택 시 <em class="srch"> HTML 태그 노출 글리치 경고)
+     - 콘텐츠 링크 > 블로그: meta.blog_link_title 로 '내 블로그 글' 목록(최신 30건) 우선 매칭.
+       모달(section[aria-label='블로그']) 안의 카드만 탐색하고, 매칭 카드의 selectBtn 만 클릭한다.
+       목록에 없으면 '블로그 검색' fallback — 검색어가 제목과 겹치면 네이버가 제목에
+       <em class="srch"> HTML 강조를 literal 로 박아 내려오므로(2026-12-28 실측 UI 버그)
+       그런 카드는 절대 선택하지 않는다. 본문에만 있는 검색어(meta.blog_link_query)면
+       강조 태그 없이 제목이 39자+'...'로 잘려 내려오고, 그 카드만 선택한다.
      - 카테고리 1·2차: meta.category_1 / category_2
   5. 하단 버튼: 취소 · 임시저장(--draft) · 등록(--publish)
      - 기본 --dry-run: 입력까지만 하고 등록/임시저장 미클릭, 스크린샷·초안 URL 출력
@@ -51,6 +55,11 @@ DRAFT_TIMEOUT_MS = 120000
 DEFAULT_STATE = Path("naver_clip_state.json")
 DEFAULT_HISTORY = Path("upload_history.jsonl")
 BLOG_HTML_GLITCH_MARKERS = ("<em", "</em", "srch")
+BLOG_MODAL_SELECTOR = "section[aria-label='블로그']"
+BLOG_CARD_SELECTOR = "[class*='ContentLinkPopup_card__']"
+BLOG_CARD_CLASS_MARKER = "ContentLinkPopup_card__"
+BLOG_SEARCH_API_MARKER = "/editor-meta/blog/posts/search"
+BLOG_CHIP_MIN_PREFIX_LEN = 20
 UPLOAD_MENU_POLL_TIMEOUT_SEC = 15.0
 UPLOAD_MENU_POLL_INTERVAL_SEC = 1.2
 UPLOAD_MENU_POLL_STEP_MS = 200
@@ -367,93 +376,247 @@ def _find_content_link_blog_button(page: Any) -> Any:
     )
 
 
-def _match_blog_item(page: Any, *, title: str | None, log_no: str | None) -> tuple[str, Any] | None:
-    """'내 블로그 글' 목록/검색 결과에서 글 번호 우선, 없으면 제목으로 항목을 찾는다."""
-    if log_no:
-        for cand in (
-            page.locator(f"a[href*='{log_no}']"),
-            page.locator(f"[data-log-no*='{log_no}'], [data-id*='{log_no}']"),
-        ):
-            el = _visible_one(cand)
-            if el is not None:
-                try:
-                    return norm_text(el.inner_text(timeout=1500)) or log_no, el
-                except Exception:
-                    return log_no, el
-    if title:
-        el = _visible_one(page.get_by_text(title, exact=False))
-        if el is not None:
+def _find_blog_modal(page: Any) -> Any:
+    """'콘텐츠 링크 > 블로그' 모달(section[aria-label='블로그'])만 반환한다.
+
+    모달 밖(설명란 textarea·본문 등)은 절대 탐색 범위에 넣지 않는다(2026-12-28 실측:
+    설명란이 모달 목록보다 먼저 매칭돼 최신 1번 글이 첨부되는 사고가 있었다).
+    """
+    el = _visible_one(page.locator(BLOG_MODAL_SELECTOR))
+    if el is not None:
+        return el
+    for sel in ("[role='dialog']", "dialog[open]"):
+        loc = page.locator(sel)
+        try:
+            n = loc.count()
+        except Exception:
+            continue
+        for i in range(n - 1, -1, -1):
+            dlg = loc.nth(i)
             try:
-                return norm_text(el.inner_text(timeout=1500)) or title, el
+                if not dlg.is_visible():
+                    continue
+                if dlg.locator("input[placeholder*='검색']").count() > 0:
+                    return dlg
             except Exception:
-                return title, el
-        head = norm_text(title)[:20].strip()  # 목록에서 제목이 잘려 표시되는 경우 대비
-        if head and head != title:
-            el = _visible_one(page.get_by_text(head, exact=False))
-            if el is not None:
-                try:
-                    return norm_text(el.inner_text(timeout=1500)) or head, el
-                except Exception:
-                    return head, el
+                continue
+    return None
+
+
+def has_blog_html_glitch(text: str | None) -> bool:
+    """검색 결과 제목/칩 텍스트에 <em class="srch"> HTML 강조 문자열이 그대로 노출되는지."""
+    raw = str(text or "")
+    return any(marker in raw for marker in BLOG_HTML_GLITCH_MARKERS)
+
+
+def title_matches_card_title(card_title: str, target: str | None) -> bool:
+    """카드 제목이 목표 블로그 제목과 같은 글인지 판정한다.
+
+    - 내 블로그 글 목록 카드: 제목 전체가 그대로 내려온다 → 완전 일치/포함.
+    - 블로그 검색 카드: 네이버가 제목을 39자에서 '...'로 잘라 내려준다(2026-12-28 실측)
+      → 잘린 머리(>= BLOG_CHIP_MIN_PREFIX_LEN)가 목표 제목의 접두사면 같은 글로 본다.
+    """
+    ct = norm_text(card_title)
+    tg = norm_text(target)
+    if not ct or not tg:
+        return False
+    if ct == tg or tg in ct:
+        return True
+    stem = ct.rstrip(".… ").strip()
+    if stem != ct and len(stem) >= BLOG_CHIP_MIN_PREFIX_LEN and tg.startswith(stem):
+        return True
+    return False
+
+
+def _blog_card_title(card: Any) -> str:
+    """카드(div.ContentLinkPopup_card__*)의 제목 텍스트만 읽는다(날짜·'선택' 제외)."""
+    try:
+        t = _visible_one(card.locator("[class*='cardTitle']"))
+        if t is not None:
+            return norm_text(t.inner_text(timeout=1500))
+    except Exception:
+        pass
+    try:
+        return norm_text(card.inner_text(timeout=1500))
+    except Exception:
+        return ""
+
+
+def _blog_card_select_button(card: Any) -> Any:
+    """카드(div.ContentLinkPopup_card__*) 내부의 selectBtn 만 반환한다.
+
+    카드 밖(조상·body)으로 절대 올라가지 않는다 — 예전 ancestor XPath 가 body 까지 올라가
+    목록 첫 번째 카드(최신 글)의 selectBtn 을 누르는 사고가 재발하지 않도록
+    카드 클래스를 확인하고 카드 내부만 뒤진다.
+    """
+    if card is None:
+        return None
+    try:
+        cls = card.get_attribute("class") or ""
+    except Exception:
+        cls = ""
+    if BLOG_CARD_CLASS_MARKER not in cls:
+        return None
+    try:
+        btn = _visible_one(card.locator("button[class*='selectBtn']"))
+    except Exception:
+        btn = None
+    if btn is not None:
+        return btn
+    try:
+        return _first_visible(card, [card.get_by_role("button", name="선택", exact=True)])
+    except Exception:
+        return None
+
+
+def _match_blog_item(modal: Any, *, title: str | None) -> tuple[str, Any] | None:
+    """모달(내 블로그 글 목록·검색 결과) 안의 카드만 탐색해 목표 글 카드를 반환한다.
+
+    반환: (카드 제목 텍스트, 카드 locator). 설명란(textarea)이나 모달 밖은 보지 않는다.
+    """
+    if modal is None or not title:
+        return None
+    try:
+        cards = modal.locator(BLOG_CARD_SELECTOR)
+        n = cards.count()
+    except Exception:
+        return None
+    for i in range(min(n, 60)):
+        card = cards.nth(i)
+        ct = _blog_card_title(card)
+        if ct and title_matches_card_title(ct, title):
+            return ct, card
+    return None
+
+
+def _latest_search_api_items(search_responses: list[dict[str, Any]] | None, query: str) -> list[dict[str, Any]] | None:
+    """방금 수행한 '블로그 검색' API 응답(items)을 찾는다. 못 찾으면 None."""
+    if not search_responses:
+        return None
+    from urllib.parse import unquote
+
+    q = norm_text(query)
+    for entry in reversed(search_responses):
+        url = str(entry.get("url") or "")
+        try:
+            if unquote(url).replace("+", " ").find(q) < 0:
+                continue
+        except Exception:
+            pass
+        data = entry.get("json")
+        if isinstance(data, dict) and isinstance(data.get("items"), list):
+            return data["items"]
+    data = search_responses[-1].get("json")
+    if isinstance(data, dict) and isinstance(data.get("items"), list):
+        return data["items"]
+    return None
+
+
+def _search_api_log_no(items: list[dict[str, Any]] | None, card_title: str) -> str | None:
+    """검색 API 응답 items 에서 카드 제목과 같은 항목의 logNo 를 찾는다."""
+    if not items:
+        return None
+    ct = norm_text(card_title)
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        t = norm_text(it.get("title"))
+        if t and (t == ct or t.rstrip(".… ").strip() == ct.rstrip(".… ").strip()):
+            ln = it.get("logNo")
+            return str(ln) if ln is not None else None
     return None
 
 
 def _search_and_pick_blog_item(
     page: Any,
+    modal: Any,
     *,
     title: str | None,
     log_no: str | None,
     query_override: str | None = None,
-) -> tuple[str, Any] | None:
-    """'블로그 검색' 탭에서 검색어 후보를 차례로 시도해 결과 항목을 찾는다."""
-    search_tab = _first_visible(
-        page,
+    search_responses: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """'블로그 검색'으로 목표 글 카드를 찾는다.
+
+    하드 규칙(2026-12-28 실측): 검색 결과 제목에 `<em class="srch">` HTML 강조가
+    literal 로 노출되는 카드(검색어가 제목과 겹칠 때)는 절대 선택하지 않는다.
+    검색어가 제목이 아닌 본문에만 걸린 경우엔 강조 태그 없이 깨끗한 제목이 내려온다.
+    선택 전 검색 API 응답의 logNo 로 목표 글(blog_log_no)이 맞는지 대조한다.
+    """
+    out: dict[str, Any] = {
+        "card_title": None,
+        "card": None,
+        "query": None,
+        "glitched_titles": [],
+        "identity_log_no": None,
+        "warnings": [],
+    }
+    if modal is None:
+        out["warnings"].append("BLOG_LINK_SEARCH_NO_MODAL")
+        return out
+    box = _first_visible(
+        modal,
         [
-            page.get_by_role("button", name="블로그 검색"),
-            page.get_by_role("tab", name="블로그 검색"),
-            page.get_by_text("블로그 검색", exact=True),
+            modal.locator("input[placeholder*='검색']"),
+            modal.locator("input[type='search']"),
+            modal.locator("input[type='text']"),
         ],
     )
-    if search_tab is not None:
-        try:
-            search_tab.click()
-            page.wait_for_timeout(500)
-        except Exception:
-            pass
+    if box is None:
+        out["warnings"].append("BLOG_LINK_SEARCH_BOX_NOT_FOUND: '블로그 검색' 입력칸을 찾지 못했습니다.")
+        return out
 
     queries = blog_search_candidates(title, query_override)
     if log_no:
         queries.append(log_no)
 
     for query in queries:
-        box = _first_visible(
-            page,
-            [
-                page.locator("input[placeholder*='검색']"),
-                page.locator("input[type='search']"),
-                page.locator("[role='dialog'] input[type='text']"),
-                page.locator("input[type='text']"),
-            ],
-        )
-        if box is None:
-            return None
         try:
             box.click()
             box.fill(query)
             box.press("Enter")
-        except Exception:
+        except Exception as exc:
+            out["warnings"].append(f"BLOG_LINK_SEARCH_INPUT_FAILED: {query} ({exc})")
             continue
-        page.wait_for_timeout(1800)
-        found = _match_blog_item(page, title=title, log_no=log_no)
-        if found is not None:
-            return found
-        el = _visible_one(page.get_by_text(query, exact=False))
-        if el is not None:
-            try:
-                return norm_text(el.inner_text(timeout=1500)) or query, el
-            except Exception:
-                return query, el
-    return None
+        page.wait_for_timeout(2500)
+        m = _find_blog_modal(page) or modal
+        try:
+            cards = m.locator(BLOG_CARD_SELECTOR)
+            n = cards.count()
+        except Exception:
+            n = 0
+        if n == 0:
+            continue
+        api_items = _latest_search_api_items(search_responses, query)
+        for i in range(min(n, 20)):
+            card = cards.nth(i)
+            ct = _blog_card_title(card)
+            if not ct:
+                continue
+            if has_blog_html_glitch(ct):
+                if ct not in out["glitched_titles"]:
+                    out["glitched_titles"].append(ct)
+                continue
+            if not title_matches_card_title(ct, title):
+                continue
+            item_log_no = _search_api_log_no(api_items, ct)
+            if log_no and api_items is not None and item_log_no is None:
+                out["warnings"].append(
+                    "BLOG_LINK_SEARCH_IDENTITY_UNVERIFIED: 검색 응답에서 카드 제목과 같은 항목을 찾지 못했습니다."
+                    f"(query={query})"
+                )
+                continue
+            if log_no and item_log_no is not None and str(item_log_no) != str(log_no):
+                out["warnings"].append(
+                    f"BLOG_LINK_SEARCH_LOGNO_MISMATCH: 검색 결과 logNo={item_log_no} != 목표 {log_no} (query={query})"
+                )
+                continue
+            out["card_title"] = ct
+            out["card"] = card
+            out["query"] = query
+            out["identity_log_no"] = item_log_no
+            return out
+    return out
 
 
 def _confirm_modal_if_open(page: Any) -> None:
@@ -481,6 +644,8 @@ def evaluate_blog_chip_text(area_text: str, title: str | None) -> tuple[bool, st
     """첨부 후 '콘텐츠 링크' 영역 텍스트로 실제 첨부된 칩이 목표 제목과 같은지 판정한다.
 
     하드 게이트: 불일치(BLOG_LINK_CHIP_MISMATCH) 또는 HTML 글리치(BLOG_LINK_HTML_GLITCH)면 실패.
+    '블로그 검색' 결과 칩은 제목이 39자에서 '...'로 잘려 표시되므로(실측),
+    잘린 머리(>= BLOG_CHIP_MIN_PREFIX_LEN)가 목표 제목의 접두사이고 뒤가 말줄임표면 같은 글로 인정한다.
     """
     raw = str(area_text or "")
     if any(marker in raw for marker in BLOG_HTML_GLITCH_MARKERS):
@@ -488,46 +653,20 @@ def evaluate_blog_chip_text(area_text: str, title: str | None) -> tuple[bool, st
     target = norm_text(title)
     if not target:
         return False, "BLOG_LINK_TITLE_MISSING"
-    if target not in norm_text(raw):
-        return False, "BLOG_LINK_CHIP_MISMATCH"
-    return True, None
-
-
-def _blog_card_select_button(el: Any) -> Any:
-    """매칭된 제목 요소가 속한 카드(ContentLinkPopup_card__*) 안의 selectBtn 을 반환한다.
-
-    카드 제목 버튼(cardTitleBtn)은 '새 창에서 열기'라 클릭하면 모달의 첫 번째 '선택'
-    (최신 글)이 눌려 엉뚱한 글이 첨부된다(2026-12-28 실측). 그래서 매칭 카드의
-    selectBtn 을 직접 클릭하기 위해 이 헬퍼를 쓴다.
-    """
-    card = None
-    for xp in (
-        "xpath=ancestor::div[contains(@class,'ContentLinkPopup_card__')][1]",
-        "xpath=ancestor::*[.//button[contains(@class,'selectBtn')]][1]",
-    ):
-        try:
-            cand = el.locator(xp)
-            if cand.count() > 0:
-                card = cand.first
-                break
-        except Exception:
+    txt = norm_text(raw)
+    if target in txt:
+        return True, None
+    for k in range(min(len(target), 120), BLOG_CHIP_MIN_PREFIX_LEN - 1, -1):
+        prefix = target[:k].rstrip()
+        if len(prefix) < BLOG_CHIP_MIN_PREFIX_LEN:
             continue
-    scope = card if card is not None else el
-    for sel in ("button[class*='selectBtn']", "button[class*='select']"):
-        try:
-            btn = _visible_one(scope.locator(sel))
-        except Exception:
-            btn = None
-        if btn is not None:
-            return btn
-    if card is not None:
-        try:
-            btn = _first_visible(scope, [scope.get_by_role("button", name="선택", exact=True)])
-        except Exception:
-            btn = None
-        if btn is not None:
-            return btn
-    return None
+        idx = txt.find(prefix)
+        if idx < 0:
+            continue
+        tail = txt[idx + len(prefix): idx + len(prefix) + 4].lstrip()
+        if tail.startswith("...") or tail.startswith("…"):
+            return True, None
+    return False, "BLOG_LINK_CHIP_MISMATCH"
 
 
 def attach_blog_link(
@@ -549,9 +688,27 @@ def attach_blog_link(
         "click_target": None,
         "chip_verified": False,
         "verify_error": None,
+        "search_query": None,
+        "search_identity_log_no": None,
+        "search_glitched_titles": [],
     }
     title = opts.get("blog_link_title")
     log_no = opts.get("blog_log_no")
+
+    # '블로그 검색' API 응답(제목·logNo)을 신원 대조용으로 수집한다.
+    search_responses: list[dict[str, Any]] = []
+
+    def _on_response(resp: Any) -> None:
+        try:
+            if BLOG_SEARCH_API_MARKER in resp.url:
+                search_responses.append({"url": resp.url, "json": resp.json()})
+        except Exception:
+            pass
+
+    try:
+        page.on("response", _on_response)
+    except Exception:
+        pass
 
     try:
         blog_btn = _find_content_link_blog_button(page)
@@ -564,59 +721,76 @@ def attach_blog_link(
         info["warnings"].append(f"BLOG_LINK_OPEN_FAILED: {exc}")
         return info
 
+    modal = _find_blog_modal(page)
+    if modal is None:
+        info["warnings"].append("BLOG_LINK_MODAL_NOT_FOUND: '콘텐츠 링크 > 블로그' 모달을 찾지 못했습니다.")
+        return info
+
     select_clicked = False
 
-    # 1) 기본 목록('내 블로그 글') 우선 매칭 — 제목(새 창 열기)이 아니라 매칭 카드의 selectBtn 직접 클릭
-    matched = _match_blog_item(page, title=title, log_no=log_no)
+    # 1) 기본 목록('내 블로그 글', 최신 30건) 우선 매칭 — 모달 카드 안에서만 탐색, 카드의 selectBtn 직접 클릭
+    matched = _match_blog_item(modal, title=title)
     if matched is not None:
         info["matched_text"] = matched[0]
-        try:
-            select_btn = _blog_card_select_button(matched[1])
-            if select_btn is not None:
+        select_btn = _blog_card_select_button(matched[1])
+        if select_btn is not None:
+            try:
                 select_btn.click()
                 select_clicked = True
                 info["click_target"] = "selectBtn"
-            else:
-                matched[1].click()
-                info["click_target"] = "title_fallback"
-            page.wait_for_timeout(800)
-            info["via"] = "my_blog_list"
-            info["attached"] = True
-        except Exception as exc:
-            info["warnings"].append(f"BLOG_LINK_CLICK_FAILED: {exc}")
+                page.wait_for_timeout(800)
+                info["via"] = "my_blog_list"
+                info["attached"] = True
+            except Exception as exc:
+                info["warnings"].append(f"BLOG_LINK_CLICK_FAILED: {exc}")
+        else:
+            info["warnings"].append("BLOG_LINK_SELECT_BTN_NOT_FOUND: 매칭 카드 안에서 '선택' 버튼을 찾지 못했습니다.")
     else:
         info["warnings"].append(
-            "BLOG_LINK_NOT_IN_MY_LIST: '내 블로그 글' 기본 목록에서 매칭 항목을 찾지 못해 '블로그 검색'으로 fallback 합니다."
+            "BLOG_LINK_NOT_IN_MY_LIST: '내 블로그 글' 기본 목록(최신 30건)에서 매칭 항목을 찾지 못해 '블로그 검색'으로 fallback 합니다."
         )
 
-    # 2) fallback: 블로그 검색 (검색 결과 선택 시 <em class="srch"> 글리치 주의)
-    if not info["attached"]:
-        searched = _search_and_pick_blog_item(
+    # 2) fallback: 블로그 검색 — <em class="srch"> HTML 강조가 없는 깨끗한 검색 결과만 선택한다
+    if not info["attached"] and not select_clicked:
+        found = _search_and_pick_blog_item(
             page,
+            modal,
             title=title,
             log_no=log_no,
             query_override=opts.get("blog_search_query"),
+            search_responses=search_responses,
         )
-        if searched is not None:
-            info["matched_text"] = searched[0]
-            try:
-                select_btn = _blog_card_select_button(searched[1])
-                if select_btn is not None:
+        info["search_glitched_titles"] = found.get("glitched_titles", [])
+        info["warnings"].extend(found.get("warnings", []))
+        card = found.get("card")
+        if card is not None:
+            info["matched_text"] = found.get("card_title")
+            info["search_query"] = found.get("query")
+            info["search_identity_log_no"] = found.get("identity_log_no")
+            select_btn = _blog_card_select_button(card)
+            if select_btn is not None:
+                try:
                     select_btn.click()
                     select_clicked = True
                     info["click_target"] = "selectBtn"
-                else:
-                    searched[1].click()
-                    info["click_target"] = "title_fallback"
-                page.wait_for_timeout(800)
-                info["via"] = "blog_search"
-                info["attached"] = True
-                info["warnings"].append(
-                    "BLOG_LINK_SEARCH_FALLBACK: '블로그 검색' 결과에서 선택했습니다. "
-                    "선택 후 칩 제목에 <em class=\"srch\"> 같은 HTML 태그가 노출되는 UI 글리치가 있는지 확인하세요."
-                )
-            except Exception as exc:
-                info["warnings"].append(f"BLOG_LINK_SEARCH_CLICK_FAILED: {exc}")
+                    page.wait_for_timeout(800)
+                    info["via"] = "blog_search"
+                    info["attached"] = True
+                    info["warnings"].append(
+                        "BLOG_LINK_SEARCH_CLEAN: '블로그 검색' 결과 중 HTML 강조 태그가 없는 제목의 카드를 선택했습니다"
+                        f"(query={found.get('query')}, logNo={found.get('identity_log_no')})."
+                        " 검색 결과 제목은 네이버가 39자에서 '...'로 잘라 내려줍니다."
+                    )
+                except Exception as exc:
+                    info["warnings"].append(f"BLOG_LINK_SEARCH_CLICK_FAILED: {exc}")
+            else:
+                info["warnings"].append("BLOG_LINK_SELECT_BTN_NOT_FOUND: 검색 결과 카드 안에서 '선택' 버튼을 찾지 못했습니다.")
+        elif info["search_glitched_titles"]:
+            info["html_glitch"] = True
+            info["verify_error"] = "BLOG_LINK_SEARCH_HTML_GLITCH"
+            info["warnings"].append(
+                "BLOG_LINK_SEARCH_HTML_GLITCH: '블로그 검색' 결과 제목에 <em class=\"srch\"> HTML 문자열이 그대로 노출되는 카드뿐이라 선택하지 않았습니다(네이버 UI 버그, 2026-12-28 실측)."
+            )
         else:
             info["warnings"].append("BLOG_LINK_SEARCH_NO_RESULT: '블로그 검색'에서도 매칭 항목을 찾지 못했습니다.")
 
