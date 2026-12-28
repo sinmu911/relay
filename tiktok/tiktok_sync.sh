@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 1229b: 30초 워처가 네트워크·ADB 멈춤으로 영영 멈추지 않게 모든 curl/외부 명령에 타임아웃을 건다.
 set -u
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
@@ -148,7 +149,7 @@ refresh_fb_token() {
   # 3) refresh_token 갱신 — signInWithPassword 쿼터를 쓰지 않는다
   rtk=$(fb_cache_field refreshToken 2>/dev/null || true)
   if [ -n "${rtk}" ]; then
-    resp=$(curl -s -X POST "https://securetoken.googleapis.com/v1/token?key=${FB_KEY}" \
+    resp=$(curl -s --connect-timeout 5 --max-time 15 -X POST "https://securetoken.googleapis.com/v1/token?key=${FB_KEY}" \
       -H "Content-Type: application/x-www-form-urlencoded" \
       --data-urlencode "grant_type=refresh_token" \
       --data-urlencode "refresh_token=${rtk}" 2>/dev/null || true)
@@ -160,7 +161,7 @@ refresh_fb_token() {
   fi
 
   # 4) 캐시·refresh 둘 다 없을 때만 비밀번호 로그인
-  resp=$(curl -s -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_KEY}" \
+  resp=$(curl -s --connect-timeout 5 --max-time 15 -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_KEY}" \
     -H "Content-Type: application/json" \
     -d "{\"email\":\"${FB_EMAIL}\",\"password\":\"${FB_PASS}\",\"returnSecureToken\":true}" 2>/dev/null || true)
   tok=$(fb_json_field "${resp}" idToken || true)
@@ -176,7 +177,7 @@ fb_rtdb_get() { # fb_rtdb_get <path> → FB_GET_BODY (401/403 이면 갱신 후 
   path="$1"
   FB_GET_BODY=""
   for try in 1 2; do
-    out=$(curl -sSL -w '\n%{http_code}' "${FB_DB}/${path}.json?auth=${FB_TOKEN}" 2>/dev/null || true)
+    out=$(curl -sSL --connect-timeout 5 --max-time 15 -w '\n%{http_code}' "${FB_DB}/${path}.json?auth=${FB_TOKEN}" 2>/dev/null || true)
     code=$(printf '%s' "${out}" | tail -n1)
     body=$(printf '%s' "${out}" | sed '$d')
     case "${code}" in
@@ -196,7 +197,7 @@ fb_rtdb_patch() { # fb_rtdb_patch <path> <json>
   local path payload code try
   path="$1"; payload="$2"
   for try in 1 2; do
-    code=$(curl -sS -o /dev/null -w '%{http_code}' -X PATCH \
+    code=$(curl -sS --connect-timeout 5 --max-time 15 -o /dev/null -w '%{http_code}' -X PATCH \
       "${FB_DB}/${path}.json?auth=${FB_TOKEN}" \
       -H "Content-Type: application/json" -d "${payload}" 2>/dev/null || true)
     case "${code}" in
@@ -269,8 +270,8 @@ import base64, json, os, struct, subprocess, sys, time, zlib, urllib.request
 url, cid = sys.argv[1], sys.argv[2]
 raw_p = os.path.expanduser("~/.tiktok_adb/remote_sc.raw")
 os.makedirs(os.path.dirname(raw_p), exist_ok=True)
-subprocess.run(["adb", "shell", "screencap", "/data/local/tmp/remote_sc.raw"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-subprocess.run(["adb", "pull", "/data/local/tmp/remote_sc.raw", raw_p], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.run(["adb", "shell", "screencap", "/data/local/tmp/remote_sc.raw"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+subprocess.run(["adb", "pull", "/data/local/tmp/remote_sc.raw", raw_p], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
 with open(raw_p, "rb") as f:
     w, h, _ = struct.unpack("<III", f.read(12))
     data = f.read(w * h * 4)
@@ -288,7 +289,7 @@ def chunk(t, p):
     return struct.pack(">I", len(p)) + c + struct.pack(">I", zlib.crc32(c) & 0xffffffff)
 png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", nw, nh, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + chunk(b"IEND", b"")
 b64 = base64.b64encode(png).decode("ascii")
-fg = subprocess.run("adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp'", shell=True, capture_output=True, text=True).stdout.strip()
+fg = subprocess.run("adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp'", shell=True, capture_output=True, text=True, timeout=10).stdout.strip()
 payload = json.dumps({"png_b64": b64, "sid": cid, "info": f"remote_screen {nw}x{nh} {fg[:80]}", "ts": int(time.time()*1000)}).encode()
 urllib.request.urlopen(urllib.request.Request(url, data=payload, method="PUT", headers={"Content-Type": "application/json"}), timeout=12).read()
 print(f"screen_ok {nw}x{nh} b64={len(b64)}")
@@ -324,7 +325,7 @@ print(json.dumps({"status":"done","handled_at":int(time.time()*1000),"output":sy
 
 echo "[tiktok-sync] 자동 동기화 + 원격 명령 워처 시작 (30초 간격)"
 while true; do
-  if curl -fsSL "${SYNC_URL}?t=$(date +%s)" -o "${TMP_SYNC}" 2>/dev/null; then
+  if curl -fsSL --connect-timeout 5 --max-time 30 "${SYNC_URL}?t=$(date +%s)" -o "${TMP_SYNC}" 2>/dev/null; then
     if head -n1 "${TMP_SYNC}" | grep -q '^#!' && bash -n "${TMP_SYNC}" 2>/dev/null; then
       new_sync=$(file_hash "${TMP_SYNC}")
       old_sync=$([ -f "${SELF_PATH}" ] && file_hash "${SELF_PATH}" || echo "")
@@ -338,7 +339,7 @@ while true; do
     rm -f "${TMP_SYNC}"
   fi
 
-  if curl -fsSL "${ADB_URL}?t=$(date +%s)" -o "${TMP_ADB}" 2>/dev/null; then
+  if curl -fsSL --connect-timeout 5 --max-time 30 "${ADB_URL}?t=$(date +%s)" -o "${TMP_ADB}" 2>/dev/null; then
     if head -n1 "${TMP_ADB}" | grep -q '^#!' && bash -n "${TMP_ADB}" 2>/dev/null; then
       new_hash=$(file_hash "${TMP_ADB}")
       old_hash=$([ -f "${TARGET}" ] && file_hash "${TARGET}" || echo "")
