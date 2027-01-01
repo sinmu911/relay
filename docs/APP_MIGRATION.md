@@ -18,7 +18,7 @@
 
 | 파일 | 역할 |
 | --- | --- |
-| `office/manifest.webmanifest` | `name: 합동 비서실` · `short_name: 비서실` · `display: standalone` · `start_url/scope: ./` · `theme_color #f4efe7` · `background_color #faf8f3` · 아이콘 4종 |
+| `office/manifest.webmanifest` | `name: 합동 비서실` · `short_name: 비서실` · `display: standalone` · `start_url/scope: ./` · `theme_color #faf8f3` · `background_color #faf8f3` · 아이콘 4종 |
 | `office/sw.js` | 오피스 전용 서비스워커(scope `/relay/office/`). **네트워크 우선**(화면은 `cache: no-store`) + 정적 자산만 앱 셸 캐시. **RTDB·Firebase SDK·API 요청은 절대 캐시하지 않는다** |
 | `office/icons/icon-192.png` · `icon-512.png` | `purpose: any` 아이콘 |
 | `office/icons/icon-maskable-512.png` | 안전 영역 80% 안에 건물을 줄여 넣은 마스커블 아이콘 |

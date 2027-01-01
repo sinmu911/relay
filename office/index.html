@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>비서실</title>
-<meta name="theme-color" content="#f4efe7">
-<!-- 2027-01-01 PWA(웹→앱 전환 1단계, actor_id: macmorning) · docs/APP_MIGRATION.md -->
+<meta name="theme-color" content="#faf8f3">
+<!-- 2027-01-01 PWA(웹→앱 전환 1단계, actor_id: macmorning) · docs/APP_MIGRATION.md · docs/MOBILE_APP_GUIDE.md -->
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -30,6 +30,8 @@
   --slate-l:#eef0f3;--slate-b:#d7dbe2;
   --muse-l:#fbe9f2;--muse-b:#f2c9dd;
   --ok:#3fa76a;--warn:#e0a628;--off:#c6c0b5;--bad:#cf5a4e;
+  /* 피클 스타일 말풍선 — 내 글(우측 소프트 블루), 2027-01-01 actor_id: macmorning */
+  --me-l:#dbe8ff;--me-b:#bcd3fb;--me-ink:#1b2d52;
   --r:20px;
   --sh:0 1px 2px rgba(66,54,40,.05);
   --sh2:0 16px 40px rgba(66,54,40,.08);
@@ -576,18 +578,21 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .f-who .f-fail:hover{background:#fbdcd7}
 .f-who .f-fail code{font:inherit;font-weight:800;opacity:.85}
 .f-who .f-fail.old{background:#f6f3ee;border-color:#e7e0d6;color:#8a8078}
-.f-txt{max-width:100%;background:#fff;border:1px solid #eee7db;border-radius:4px 15px 15px 15px;
+/* 피클 스타일 말풍선(2027-01-01 actor_id: macmorning): 상대는 왼쪽 흰 둥근 말풍선(+캐릭터 아바타·이름·시간),
+   내 글은 오른쪽 소프트 블루 둥근 말풍선. 꼬리 쪽 모서리만 작게(6px) 남겨 누가 말했는지 방향으로도 읽힌다. */
+.f-txt{max-width:100%;background:#fff;border:1px solid #e9e2d6;border-radius:6px 18px 18px 18px;
   padding:9px 13px;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;
-  color:var(--ink);box-shadow:var(--sh)}
-.f-item[data-sender="user"] .f-txt{background:var(--butter);border-color:var(--butter-b);
-  border-radius:15px 4px 15px 15px;color:#2f2817}
+  color:var(--ink);box-shadow:0 1px 2px rgba(66,54,40,.05)}
+.f-item[data-sender="user"] .f-txt{background:var(--me-l);border-color:var(--me-b);
+  border-radius:18px 6px 18px 18px;color:var(--me-ink);box-shadow:0 1px 2px rgba(60,90,160,.10)}
 /* 글 속 링크 — 위아래 4px 를 덧대 손가락이 닿는 자리를 넓힌다(줄 간격은 그대로) */
 .ulink{color:#2f639c;text-decoration:underline;text-underline-offset:2px;padding:4px 0;cursor:pointer;
   overflow-wrap:anywhere}
 .ulink:hover{color:#234c7a}
 .mn{color:#5c44a0;background:#ece4fa;border-radius:6px;padding:0 4px;font-weight:700;white-space:nowrap}
 .mn.all{color:#8a5c0c;background:#fbeec4}
-.f-item[data-sender="user"] .mn{background:#f7e59f;color:#6b4c00}
+.f-item[data-sender="user"] .mn{background:#fff;color:#2c4a86}
+.f-item[data-sender="user"] .ulink{color:#1e4f8c}
 .f-empty{flex:1 1 auto;display:grid;place-items:center;text-align:center;color:var(--muted);
   font-size:12.5px;line-height:1.7;padding:24px 18px}
 .f-empty b{display:block;font-size:13.5px;color:var(--ink2);margin-bottom:4px}
@@ -665,8 +670,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .f-quote .fq-who{flex:0 0 auto;font-weight:800;color:#5c5348;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .f-quote .fq-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .f-quote.missing{opacity:.72;cursor:default;border-left-color:#ddd6ca}
-.f-item[data-sender="user"] .f-quote{background:#fdf7e6;border-color:#efe2bf;border-left-color:#dcc584}
-.f-item[data-sender="user"] .f-quote .fq-who{color:#6b5a33}
+.f-item[data-sender="user"] .f-quote{background:#f1f7ff;border-color:#d3e2fb;border-left-color:#a9c6f5}
+.f-item[data-sender="user"] .f-quote .fq-who{color:#3f5b8f}
 /* 원문으로 점프했을 때 잠깐 강조 */
 @keyframes msgFlash{0%,100%{background:transparent}12%,68%{background:#fff2c4;box-shadow:0 0 0 7px #fff2c4}}
 .f-item.flash{border-radius:12px;animation:msgFlash 1.2s ease-out}
@@ -738,6 +743,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .chip.room-all:hover{background:#eae4f6}
 .chip[data-name="구글"]{background:#f1f8e9;border-color:#d9e8c0;color:#557a1e}
 .chip[data-name="카카오"]{background:#e0f2f1;border-color:#bfe3e0;color:#00695c}
+/* 멘션 칩의 좌석 캐릭터(아바타)·온라인 점 — 기본(데스크톱)은 예전처럼 글자 칩, 좁은 화면(≤900px)에서만
+   캐릭터 스트립으로 펴진다(맨 아래 '피클 스타일 모바일' 블록). 2027-01-01 actor_id: macmorning */
+.chip .chip-face{display:none}
+@media (min-width:901px){.chip .chip-t::before{content:"@"}}   /* 데스크톱은 글자 칩 그대로 — 모바일 스트립은 얼굴·이름만 */
 .composer{position:relative;flex:0 0 auto;border-top:1px solid var(--line2);background:#fff;
   padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
 .row{display:flex;gap:8px;align-items:flex-end}
@@ -827,6 +836,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .ptag.tk b{color:#175f4c}
 .ptag.ev{background:#fff3e2;border-color:#f6dfb8;color:#9a6a12}
 .ptag.ev b{color:#8a5c0c}
+.ptag.out{background:#fdeceb;border-color:#f3c9c3;color:#a8392f;font-weight:800}
 .ptag.mute{display:none}
 
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
@@ -1236,10 +1246,20 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .f-who .f-state[data-state="waiting_owner"]{background:var(--lilac-l);border-color:var(--lilac-b);color:#5f47a0}
 .f-who .f-state[data-state="done"]{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
 .f-who .f-state[data-state="expired"]{background:#f1efe9;border-color:#dfd8cb;color:#7c7466}
-/* 실지시(command): 왼쪽 강조 띠 / 자동 보고(notice): 한 톤 낮춘 회색 말풍선 */
-.f-item[data-kind="command"] .f-txt{box-shadow:inset 3px 0 0 #d9b348,var(--sh)}
-.f-item[data-kind="notice"] .f-txt{background:#f8f6f1;border-color:#ebe5d9;color:var(--ink2);font-size:12.5px;box-shadow:none}
+/* 인박스 v2 카드(2027-01-01 actor_id: macmorning): 한눈에 구분되는 둥근 카드 + 상태 배지
+   · 실지시(command, 내 글 아님): 흰 카드 + 인디고 왼쪽 강조 띠 + 은은한 그림자
+   · 자동 보고(notice): 한 톤 낮춘 회색 카드
+   · 내가 보낸 지시(내 글)는 위의 소프트 블루 말풍선 그대로 — 왼쪽 띠를 덧붙이지 않는다(배지 '지시'가 알린다).
+   · 상태(inbox)에 따라 카드 테두리가 그 상태 색을 띤다: Open 파랑 · Claimed 노랑 · Waiting 라일락 · Done 민트 · Expired 회색 */
+.f-item[data-kind="command"]:not([data-sender="user"]) .f-txt{background:#fff;border:1px solid #ccd5f7;border-radius:6px 18px 18px 18px;
+  box-shadow:inset 4px 0 0 #7b8fe6,0 4px 12px rgba(74,88,170,.08)}
+.f-item[data-kind="notice"] .f-txt{background:#f7f5ef;border-color:#e8e1d4;color:var(--ink2);font-size:12.5px;box-shadow:none;border-radius:6px 18px 18px 18px}
 .f-item[data-kind="notice"] .f-who b{color:var(--ink2)}
+.f-item:not([data-sender="user"]):not([data-kind="notice"])[data-inbox="open"] .f-txt{border-color:#c6d8f6}
+.f-item:not([data-sender="user"]):not([data-kind="notice"])[data-inbox="claimed"] .f-txt{border-color:#efd99a}
+.f-item:not([data-sender="user"]):not([data-kind="notice"])[data-inbox="waiting_owner"] .f-txt{border-color:#ded2f5;box-shadow:0 0 0 2px rgba(184,164,227,.20)}
+.f-item:not([data-sender="user"]):not([data-kind="notice"])[data-inbox="done"] .f-txt{border-color:#c5ebdf}
+.f-item:not([data-sender="user"]):not([data-kind="notice"])[data-inbox="expired"] .f-txt{border-color:#e4ded2}
 /* 좌석별 현재 작업 한 줄(focus) 슬롯 */
 .focus-tag{font-size:8.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#8a7d67;background:#f3efe6;border:1px solid #e7dfd0;border-radius:999px;padding:0 5px;margin-left:4px;vertical-align:1px}
 .mcard-focus{margin:0 0 5px;font-size:12px;font-weight:700;line-height:1.5;color:#3f3a30;background:#fbf6e9;border:1px solid #efe4c8;
@@ -1297,6 +1317,94 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 }
 @media (max-width:440px){
   .feed-head{column-gap:3px}
+}
+
+/* ======================================================================
+   2027-01-01 피클 스타일 모바일 PWA (≤900px) — actor_id: macmorning
+   근거: 서준님 지시 [#64186] "비서실 모바일 어플을 피클처럼 만들어서 모아놔줘"
+   규격: docs/MOBILE_APP_GUIDE.md · DESIGN.md
+   · 상단 캐릭터 스트립(좌석 SVG + 온라인 점) → 대화 → 입력창 → 하단 탭바
+   · 내 글 소프트 블루 말풍선(우측) · 상대 흰 말풍선(좌측 + 캐릭터·이름·시간)
+   · 모든 터치 타겟 44px 이상 · safe-area(노치·홈 인디케이터) · 가로 넘침 0
+   ====================================================================== */
+@media (max-width:900px){
+  /* ① 대화 카드 차례: 머리 → 상단 캐릭터 스트립 → (상태 바) → 대화 → 입력창 */
+  .card.feed > .feed-head{order:1}
+  .card.feed > .chips{order:2}
+  .card.feed > .livebar,.card.feed > .agentbar-list{order:3}
+  .card.feed > .f-list{order:4}
+  .card.feed > .composer{order:5}
+
+  /* ② 상단 캐릭터 스트립 — 좌석 캐릭터 SVG + 온라인 점(초록/회색), 가로 스크롤 */
+  .chips{align-items:flex-start;gap:1px;padding:4px 6px 3px;background:#fff;border-bottom:1px solid var(--line2);
+    scroll-snap-type:x proximity}
+  .chips .chip{position:relative;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;
+    min-width:52px;min-height:60px;padding:4px 4px 2px;border:0;background:transparent;border-radius:14px;
+    scroll-snap-align:start;font-size:9.5px;font-weight:700;line-height:1.25}
+  .chips .chip:hover{filter:none}
+  .chips .chip:active{transform:scale(.96);background:#f6f2ea}
+  .chips .chip .chip-face{display:block;position:relative;width:36px;height:36px;flex:0 0 auto;border-radius:50%}
+  .chips .chip .chip-av{position:absolute;inset:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;
+    background:#f3efe8;font-size:15px;font-weight:800;color:#fff}
+  .chips .chip .chip-av svg{position:absolute;left:-18%;top:-20.5%;width:136%;height:136%;display:block}
+  .chips .chip .chip-av.chip-av-all{background:var(--dark)}
+  .chips .chip .chip-dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;
+    border:2px solid #fff;background:#cdc7d2}
+  .chips .chip[data-state="online"] .chip-dot,.chips .chip[data-state="idle"] .chip-dot{background:var(--ok)}
+  .chips .chip[data-state="working"] .chip-dot{background:var(--warn);animation:pulse 1.8s infinite}
+  .chips .chip[data-state="limit"] .chip-dot{background:#d9822b}
+  .chips .chip[data-state="blocked"] .chip-dot{background:var(--bad)}
+  .chips .chip[data-state="offline"] .chip-dot{background:#b0a9b6}
+  .chips .chip[data-state="unknown"] .chip-dot{background:#cdc7d2}
+  .chips .chip .chip-t{display:block;max-width:54px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
+  /* 전체·방 전체 칩은 얼굴이 없으니 어두운 원에 ＠ — 좌석이 아니므로 온라인 점은 달지 않는다 */
+  .chips .chip[data-name="전체"],.chips .chip.room-all{color:var(--ink2)}
+  .chips .chip[data-name="전체"] .chip-dot,.chips .chip.room-all .chip-dot{display:none}
+  .chips .chip.inroom{box-shadow:none}
+  .chips .chip.inroom .chip-face{box-shadow:0 0 0 2px currentColor}
+  /* 한도 소진·오프라인 좌석은 흐리게 + 이름 줄줄이 그은 자리에 이유를 적는다 */
+  .chips .chip.quota{opacity:.5;filter:grayscale(.85);text-decoration:none}
+  .chips .chip.quota .chip-t{text-decoration:line-through}
+  .chips .chip.quota::after{margin:0;padding:0;border:0;font-size:8px;line-height:1.3;font-weight:800;color:#a8392f;text-decoration:none;white-space:nowrap}
+  /* 좌석 탭으로 현황판을 펼치면 같은 13인이 위에 있으니 스트립은 숨긴다 */
+  body.mob-chrome-open .chips{display:none}
+
+  /* ③ 말풍선 — 모바일은 조금 더 동글고 넓게. 대화 바탕을 한 톤 깊게 해 흰 말풍선이 또렷하게 떠 보인다 */
+  .f-list{padding:12px 10px 10px;gap:12px;background:#f5f1e8}
+  .f-item{gap:8px}
+  .f-txt{padding:10px 14px;border-radius:6px 20px 20px 20px}
+  .f-item[data-sender="user"] .f-txt{border-radius:20px 6px 20px 20px}
+  .f-item[data-kind="command"]:not([data-sender="user"]) .f-txt,.f-item[data-kind="notice"] .f-txt{border-radius:6px 20px 20px 20px}
+  .f-who .f-state{font-size:10px;line-height:1.7;padding:0 8px}
+  .f-who .f-kind{font-size:9.5px;line-height:1.7;padding:0 7px}
+
+  /* ④ 손끝 닿는 자리 44px 이상 — 브리프 규격 */
+  .room-chip{min-height:44px}
+  .mob-chrome-btn{min-width:44px;min-height:44px}
+  .f-reply,.f-pin{min-height:44px;margin:-10px 0}
+  .f-quote{min-height:44px}
+  .np-head button{min-height:44px}
+  .np-head .np-x{width:44px;height:44px}
+  .dec-add input,.dadd input{min-height:44px}
+  .dec-add button,.dadd button{width:44px;min-height:44px}
+  .np-item-h button{min-height:44px}
+  .np-art{min-height:44px}
+  .livebar .lb-toggle{height:44px;min-width:44px;padding:0 12px}
+  .f-who .f-fail{min-width:44px;min-height:44px;margin:-12px 0}
+  .people-head .mini{min-height:44px}
+  .filt{min-height:44px}
+  .filt button{min-width:44px;min-height:44px}
+  .jump{min-height:44px;bottom:66px}
+  #logout{min-height:44px}
+  .composer #send,.composer #attachBtn{width:44px;height:44px}
+  #input{min-height:44px}
+  .seat{min-width:44px}
+  .mobtab-btn{min-height:50px}
+  .mp-opt{min-height:44px}
+  .reply-bar button{min-width:44px;min-height:44px}
+  /* 안 본 글 칩·모두 읽음 — 좌석 탭(상단 메뉴 펼침)에서만 보이는 줄이다 */
+  .ub-chip{min-height:44px;padding:4px 5px 4px 8px}
+  .ub-all{min-height:44px;padding:4px 9px}
 }
 
 </style>
@@ -3421,6 +3529,7 @@ function applyRoomChips() {
     rc.dataset.roomAll = currentRoom;
     rc.textContent = "@전체";
     rc.title = (r.name || "이 방") + " 멤버 " + roomMembers(currentRoom).length + "명을 한 번에 부릅니다";
+    enhanceChip(rc);   /* 모바일 스트립에서도 같은 얼굴(＠)·이름 모양으로 */
     order.push(rc);
     roomMembers(currentRoom).forEach((k) => {
       const c = chips.find((x) => NAME_TO_KEY[x.dataset.name] === k);
@@ -3630,7 +3739,9 @@ function applyQuotaChips() {
     const out = q.out && g.state !== "working";
     c.classList.toggle("quota", out);
     if (out) {
-      c.disabled = true;
+      /* disabled 대신 aria-disabled — 누르면 왜 대화할 수 없는지 상태를 토스트로 알려 준다(2027-01-01 actor_id: macmorning).
+         멘션은 넣지 않는다(click 처리기에서 quota 칩은 먼저 돌려보낸다). */
+      c.disabled = false;
       c.setAttribute("aria-disabled", "true");
       c.dataset.quotaLabel = q.label === "한도 소진" ? "한도" : q.label;
       c.title = "@" + t.name + " — " + q.label + " · 지금은 대화할 수 없어요";
@@ -3643,7 +3754,62 @@ function applyQuotaChips() {
       if (c.title && /지금은 대화할 수 없어요/.test(c.title)) c.removeAttribute("title");
     }
   });
+  applyChipStatus();   /* 스트립의 온라인 점·상태 설명도 같은 기준으로 맞춘다 */
 }
+
+/* ---------- 멘션 칩 → 캐릭터 스트립(모바일 상단, 2027-01-01 actor_id: macmorning) ----------
+   칩마다 좌석 캐릭터 SVG(작은 얼굴)와 온라인 점을 심는다. 데스크톱은 .chip-face 가 숨겨져 예전 글자 칩 그대로.
+   글자는 '@'를 뗀 이름만 두고 데스크톱에서만 .chip-t::before 로 '@'를 붙인다(모바일은 얼굴 아래 이름). */
+function enhanceChip(c) {
+  if (!c || c.dataset.enh === "1") return c;
+  c.dataset.enh = "1";
+  const raw = String(c.textContent || "").trim().replace(/^@/, "");
+  c.textContent = "";
+  c.dataset.label = raw;
+  const face = document.createElement("span");
+  face.className = "chip-face";
+  face.setAttribute("aria-hidden", "true");
+  const av = document.createElement("span");
+  av.className = "chip-av";
+  const key = NAME_TO_KEY[raw];
+  if (key && ART[key]) {
+    av.innerHTML = ART[key];
+    av.style.background = "color-mix(in srgb," + M[key].color + " 20%,#fff)";
+  } else {
+    av.classList.add("chip-av-all");
+    av.textContent = "＠";
+  }
+  const dot = document.createElement("span");
+  dot.className = "chip-dot";
+  face.append(av, dot);
+  const lab = document.createElement("span");
+  lab.className = "chip-t";
+  lab.textContent = raw;
+  c.append(face, lab);
+  return c;
+}
+function enhanceChips() {
+  if (!chipsEl) return;
+  chipsEl.querySelectorAll(".chip").forEach(enhanceChip);
+  applyChipStatus();
+}
+/* 스트립 칩의 온라인 점·상태 설명 — 좌석 현황판(renderStatus)과 같은 기준(statusOf · seatQuota) */
+function applyChipStatus() {
+  if (!chipsEl) return;
+  chipsEl.querySelectorAll(".chip").forEach((c) => {
+    const k = NAME_TO_KEY[c.dataset.name || c.dataset.label];
+    const t = k && M[k];
+    if (!t) return;
+    const g = statusOf(t, lastStatusVal || {});
+    const q = seatQuota(t, g, g.state);
+    const shown = q.out && g.state !== "working" ? q.state : g.state;
+    c.dataset.state = shown;
+    if (!c.classList.contains("quota")) {
+      c.title = "@" + t.name + " · " + STATE_TXT[shown] + (g.ts ? " · 갱신 " + stamp(g.ts) : "") + " · 눌러서 멘션";
+    }
+  });
+}
+enhanceChips();
 
 function renderStatus(val) {
   val = val || {};
@@ -5324,6 +5490,17 @@ function insertMention(name) {
 chipsEl.addEventListener("click", (e) => {
   const c = e.target.closest(".chip");
   if (!c) return;
+  /* 한도 소진·오프라인·차단 좌석: 멘션을 넣지 않고 지금 상태를 알려 준다 — 「누르면 상태 확인」 */
+  if (c.classList.contains("quota")) {
+    const kq = NAME_TO_KEY[c.dataset.name || c.dataset.label];
+    const tq = kq && M[kq];
+    if (tq) {
+      const gq = statusOf(tq, lastStatusVal || {});
+      const qq = seatQuota(tq, gq, gq.state);
+      toast("@" + tq.name + " · " + (qq.label || STATE_TXT[gq.state]) + " — 지금은 대화할 수 없어요");
+    }
+    return;
+  }
   /* 방 전체 호출 — 그 방 멤버 전원을 @이름 형태로 한 번에 멘션한다 */
   if (c.dataset.roomAll) {
     const roomKey = c.dataset.roomAll;
@@ -5632,6 +5809,14 @@ function buildUsageCard(o) {
   const meta = document.createElement("span");
   meta.className = "uc-meta";
   (o.chips || []).forEach((c) => { if (c) meta.append(tagEl(c)); });
+  /* 차단 여부 — 잔여 0%·한도 소진·오프라인·차단이면 이 자리와는 지금 대화할 수 없다(2027-01-01 actor_id: macmorning) */
+  if (o.blocked) {
+    const bl = document.createElement("span");
+    bl.className = "ptag out";
+    bl.textContent = "⛔ 대화 불가 · " + o.blocked;
+    bl.title = "지금은 이 자리와 대화할 수 없어요 — " + o.blocked;
+    meta.append(bl);
+  }
   if (o.note) {
     const s = document.createElement("span");
     s.textContent = o.note;
@@ -5880,7 +6065,12 @@ function renderUsageSummary(rows) {
   pill("info", "🛠 작업 중 ", String(working) + "석", "지금 응답 상태가 작업 중인 자리(/status 기준)");
   /* 잔여 0% 석 — 자리와 멘션 칩이 자동 비활성된다(2026-12-15). 주간·5시간 어느 쪽이든 0이면 해당. */
   const outRows = rows.filter((r) => (r.pcts && r.pcts.length ? r.pcts : [r.pct]).some((p) => p === 0));
-  if (outRows.length) {
+  const blockedRows = rows.filter((r) => r.blocked);
+  if (blockedRows.length) {
+    /* 잔여 0%뿐 아니라 상태가 한도 소진·오프라인·차단인 자리까지 「대화 불가」 하나로 묶어 보여 준다 */
+    pill("out", "⛔ 대화 불가 ", String(blockedRows.length) + "석",
+      "지금은 대화할 수 없는 자리: " + blockedRows.map((r) => r.name + " (" + r.blocked + ")").join(" · "));
+  } else if (outRows.length) {
     pill("out", "⛔ 한도 소진 ", String(outRows.length) + "석",
       "잔여 0% — 지금은 대화할 수 없는 자리: " + outRows.map((r) => r.name).join(" · "));
   }
@@ -5910,7 +6100,8 @@ function fillUsage() {
         example: !!u.example,
         updatedAt: u.updated_at || u.updatedAt,
         source: g.node.model || u.model || t.plate,
-        state: { txt: STATE_TXT[shownKey] + (g.from !== t.key ? " · " + g.label : ""), dot: stateDot(shownKey) }
+        state: { txt: STATE_TXT[shownKey] + (g.from !== t.key ? " · " + g.label : ""), dot: stateDot(shownKey) },
+        blocked: q.out && stateKey !== "working" ? q.label : ""
       };
       let spec;
       if (t.key === "claude") {
@@ -5925,7 +6116,8 @@ function fillUsage() {
       box.append(buildUsageCard(spec));
       const hero = (spec.metrics || [])[0] || {};
       rows.push({ key: t.key, name: spec.name, pct: hero.pct === undefined ? null : hero.pct, unknown: !!spec.unknown,
-                  pcts: (spec.metrics || []).map((m) => m.pct).filter((v) => v !== null && v !== undefined) });
+                  pcts: (spec.metrics || []).map((m) => m.pct).filter((v) => v !== null && v !== undefined),
+                  blocked: spec.blocked || "" });
     });
   });
 
@@ -6285,12 +6477,22 @@ setTimeout(() => { if (document.body.dataset.screen === "boot") { booting = fals
 
 window.__office = {
   get screen() { return document.body.dataset.screen; },
+  /* 멘션 칩(=모바일 상단 캐릭터 스트립) 검수: 좌석명·상태점·한도소진·보임 */
+  get chips() {
+    return [...document.querySelectorAll("#chips .chip")].map((c) => ({
+      name: c.dataset.name || c.dataset.label || "", state: c.dataset.state || "", quota: c.classList.contains("quota"),
+      hidden: c.hidden || !c.offsetParent, label: (c.querySelector(".chip-t") || {}).textContent || c.textContent.trim(),
+      avArt: !!c.querySelector(".chip-av svg"), dot: (c.querySelector(".chip-dot") || {}).className || ""
+    }));
+  },
   get tab() { return activeTab; },
   get seats() { return [...document.querySelectorAll(".seat")].map((s) => ({ key: s.dataset.key, state: s.dataset.state, task: s.querySelector(".task").textContent, bubble: s.querySelector('[data-role="bubble"]').textContent })); },
   get feed() { return document.querySelectorAll(".f-item").length; },
   get usageCards() { return document.querySelectorAll(".ucard").length; },
   /* 검수용: 데이터를 넣어 카드 모양만 확인한다(통신 없이 화면 표시만 바뀌고,
      새로고침하면 RTDB 값으로 돌아온다). */
+  /* 검수용: 지금 화면에 들어와 있는 /usage 원문 사본(읽기 전용 — 수정해서 previewUsage로 되돌려 그려 보는 데만 쓴다) */
+  get rawUsage() { return lastUsageVal ? JSON.parse(JSON.stringify(lastUsageVal)) : null; },
   previewUsage(v) { renderUsage(v || {}); return this.usageDetail; },
   previewStatus(v) { renderStatus(v || {}); return this.seats; },
   get usageDetail() {

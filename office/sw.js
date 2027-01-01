@@ -4,7 +4,7 @@
    · 정적 자산(아이콘·매니페스트·에이전트 카드)만 캐시한다.
    · RTDB(/messages·/status·/usage …)와 Firebase SDK(gstatic)·어떤 API 요청도 절대 캐시하지 않는다.
      → 이 워커는 같은 출처(same-origin)의 /relay/office/ 아래 GET 정적 파일만 다룬다. 그 밖은 브라우저 기본 동작. */
-const SHELL_CACHE = "office-shell-v1";
+const SHELL_CACHE = "office-shell-v2";  /* v2: 피클 스타일 모바일 PWA(2027-01-01) — 옛 셸 캐시 정리 */
 const SHELL_ASSETS = [
   "./",
   "./index.html",

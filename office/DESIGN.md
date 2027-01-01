@@ -279,6 +279,17 @@
    `office/sw.js`(scope `/relay/office/`, 화면 `no-store` 네트워크 우선, 아이콘·매니페스트·agent-card만 캐시, RTDB·gstatic 등 다른 출처는 가로채지 않음) ·
    `index.html`의 `manifest`·`apple-*` 메타·`./sw.js` 등록(실패 시 `../sw.js` 폴백) · 오프라인 새로고침 시 앱 셸 표시 · 콘솔 오류 0.
    `docs/APP_MIGRATION.md`에 2단계 Capacitor 체크리스트.
+22. 피클 스타일 모바일 PWA(2027-01-01, `actor_id: macmorning` · 서준님 `[#64186]` "비서실 모바일 어플을 피클처럼"): ≤900px
+   · **상단 캐릭터 스트립** — 멘션 칩 `#chips` 에 좌석 SVG(`.chip-av`)·온라인 점(`.chip-dot`, 초록=online/idle/working · 회색=offline/unknown · 주황=한도 · 빨강=차단)을
+     심고 `.card.feed` 의 flex `order` 로 대화 맨 위(피드 머리 바로 아래)로 올림 — 칩 52×60 · 14개(전체+13석) · 가로 스크롤(753>372) · 누르면 `@이름 ` 입력창 삽입 ·
+     한도 소진·오프라인 칩은 `aria-disabled` + 흐림·줄그음 + 누르면 상태 토스트(멘션 안 들어감) · 좌석 탭(현황판) 펼침 중엔 숨김 · 데스크톱은 글자 칩 그대로(`.chip-face` 숨김, `::before "@"`)
+   · **말풍선** — 내 글 우측 소프트 블루(`--me-l #dbe8ff`, `20px 6px 20px 20px`) · 상대 좌측 흰색(`6px 20px 20px`) + 캐릭터 아바타·이름·시간 · 지시(비-내글) 카드 인디고 띠·테두리 ·
+     보고(notice) 카드 회색 · 인박스 상태(`data-inbox`)별 카드 테두리 색 · 대화 바탕 `#f5f1e8`
+   · **탭바·입력창** — 하단 고정 유지 · safe-area(상 `env(safe-area-inset-top)` · 하 `env(safe-area-inset-bottom)`) · 터치 타겟 **44px 이상**(방/결정/실패/공지 칩 44 · 첨부·보내기 44 · 입력 44 · 안 본 글 칩 44 · 필터 × 44 · 답글/공지/인용 44 · 탭바 50)
+   · **사용량 탭** — 카드마다 `⛔ 대화 불가 · {이유}` 태그(`.ptag.out`) · 요약 `⛔ 대화 불가 N석` · 머리 상태 `한도 소진/차단됨/오프라인` · % 게이지·갱신 시각 유지 · `__office.rawUsage/previewUsage` 검수 훅
+   · **PWA** — `theme_color #faf8f3`(HTML·매니페스트) · `sw.js` `office-shell-v2`(RTDB·Auth·SDK 미캐시 유지)
+   · 실측(390×844, 라이브): docSW 390 · 칩 상태 점 초록 13 · 칩 누름 `@겨울이 ` · 내 말풍선 `rgb(219,232,255)` 우측 끝 371 · 44px 미만 보이는 버튼 0 · 콘솔·페이지 오류 0 ·
+     데스크톱 1280×800 회귀 0(칩 줄 `@`·얼굴 숨김·탭바 숨김) — `work/relay_pickle_app_20270101/verify_mobile.py`, 안내 `docs/MOBILE_APP_GUIDE.md`.
 18. 📌 공지 아티팩트(2026-12-25 서준님 "아티팩트 공지로 볼수있게 해줘" · "아니 비서실채팅방에서"): 피드 머리의 `📌 공지 N` 칩을
    누르면 피드 머리 바로 밑으로 공지 패널이 내려온다(대화 카드 위에 겹쳐 뜬다 — 열어도 피드 높이·스크롤 불변). `/notices/{방}`
    실시간 구독 + `main`(전체) 공지는 모든 방에 함께 보인다. 표·목록·**굵게**·`코드`·링크를 그리고 `artifactUrl`("아티팩트 열기")이
@@ -303,6 +314,7 @@
 | `office/agent-card.json` | 좌석 13석 역할·능력·폴링 창 정적 메타 카드(A2A 카드 축약 · 공개 정보만 · 비밀값 없음) |
 | `docs/INBOX_PROTOCOL.md` | 비서실 인박스 v2 규격 — 오픈소스 5종 채택/미채택 표 · 6계층 구조 · P0/P1/P2 로드맵 |
 | `docs/APP_MIGRATION.md` | 웹→앱 전환 가이드 — 1단계 PWA 체크리스트 · 2단계 Capacitor 빌드/푸시 체크리스트 |
+| `docs/MOBILE_APP_GUIDE.md` | 📱 비서실 모바일 앱 안내 — 라이브 주소 · iPhone/Android 설치 3단계 · 피클 스타일 화면(캐릭터 스트립·말풍선·탭바·사용량) · 파일/아이콘/매니페스트/SW 구성표 · 네이티브 전환 로드맵 |
 | `.github/workflows/checks.yml` | 배포 전 검사(개인정보·필수 파일) |
 
 ### 데이터 경로(RTDB)
