@@ -1944,7 +1944,7 @@ back_to_feed() {
       kcp_guard "$sc" || true
       sc=$(analyze_screen || true)
     fi
-    if ! ui_refresh; then
+    if ! ui_refresh_opt; then
       k=$(scan_kind "$sc")
       case "$k" in
         REWARD_MAIN|REWARD_SCROLL)
