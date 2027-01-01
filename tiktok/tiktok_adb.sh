@@ -1550,6 +1550,12 @@ close_popups() {
       _k=$(printf '%s\n' "$_s" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
       case "$_k" in REWARD_MAIN) return 0 ;; esac
       _i=$((_i + 1))
+      # 0101a: 피드·리워드 탭(MainActivity)이나 광고 화면에서 back 을 누르면 앱이 홈으로 나가거나
+      #   광고가 닫히지 않는다 — 이 경우 back 대신 그대로 두고 호출자에게 맡긴다.
+      #   (01-01 실측: 피드에서 back 두 번 → 홈 → PT_TAB_RELAUNCH try=1 반복)
+      case "$(blind_scan_action "$_s" "$(fg_act 2>/dev/null || true)" 0)" in
+        feed|none|adclose) return 0 ;;
+      esac
       [ "$(scan_kcp "$_s")" = "1" ] || { back; sleep 1.2; }
     done
     return 0
@@ -1858,15 +1864,19 @@ tap_rewards_tab() {
   # 12-16 실측: 옛 폴백 (30%,92%)은 탭 바 위 캡션·리포스트 바를 눌러 피드 설명·댓글창으로 샜다.
   tap $((W * 285 / 1000)) $((H * 95 / 100))
   dbg "pt_tab=coord"
-  local _ft=0
+  local _ft=0 _wt
   while [ "$_ft" -lt 2 ] && [ "$(fg_pkg)" != "$PKG" ]; do
     _ft=$((_ft + 1))
     log WARN "포인트 탭 후 앱 밖으로 나감 → 틱톡 복귀"
     fb_send "PT_TAB_RELAUNCH try=$_ft"
     ensure_tiktok || true
-    sleep 1.5
+    # 0101a: 틱톡이 앞으로 올 때까지 잠깐 기다린다(못 오면 탭이 무효라 재시도 횟수만 늘었다)
+    _wt=0
+    while [ "$_wt" -lt 8 ] && [ "$(fg_pkg)" != "$PKG" ]; do sleep 0.5; _wt=$((_wt + 1)); done
+    [ "$(fg_pkg)" = "$PKG" ] || break
+    sleep 1.0
     tap $((W * 285 / 1000)) $((H * 95 / 100))
-    sleep 1.2
+    sleep 1.5
   done
   return 0
 }
@@ -2180,6 +2190,7 @@ daily_ads() {
         save_daily
         log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
         fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX"
+        blind_bsf_reset   # 0101a: 광고 완료 = 진행 회복이므로 BLIND_SCAN_FAIL 연속 횟수 초기화
         AD_OKS=$((AD_OKS + 1))
       fi
     else
@@ -3533,17 +3544,18 @@ ensure_reward_main() {
   while [ "$try" -lt 3 ]; do
     user_using_other_app && return 2
     close_popups
-    ui_refresh || true
+    ui_refresh_opt || true
     res=$(analyze_screen || true)
     kind=$(printf '%s\n' "$res" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-    [ "$kind" = "REWARD_MAIN" ] && { printf '%s\n' "$res"; return 0; }
+    # 0101a: REWARD_SCROLL(스크롤된 리워드 페이지·스켈레톤)도 리워드 화면으로 본다
+    case "$kind" in REWARD_MAIN|REWARD_SCROLL) printf '%s\n' "$res"; return 0 ;; esac
     if [ "$(scan_kcp "$res")" = "1" ]; then
       # KCP 본인인증 팝업(교환 센터) — '나중에'로 닫고, 교환 센터면 back 후 리워드로
       dismiss_kcp_modal || true
       recover_from_withdraw || true
       res=$(analyze_screen || true)
       kind=$(printf '%s\n' "$res" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-      [ "$kind" = "REWARD_MAIN" ] && { printf '%s\n' "$res"; return 0; }
+      case "$kind" in REWARD_MAIN|REWARD_SCROLL) printf '%s\n' "$res"; return 0 ;; esac
     elif [ "$kind" = "POPUP_MODAL" ]; then
       tap $((W * 50 / 100)) $((H * 72 / 100)); sleep 1
       back; sleep 1
@@ -3716,6 +3728,67 @@ scan_kcp() { # scan_kcp "<scan>" → 1/0
   v=$(printf '%s\n' "$1" | sed -n 's/.*KCP=\([01]\).*/\1/p')
   printf '%s' "${v:-0}"
 }
+
+# ── 0101a: 블라인드(BLIND_SCAN_FAIL) 복구 판정 ────────────────────────────────
+# 01-01 실측: 리워드 카드가 사라진 뒤 20스텝 블라인드 스캔이 피드까지 넘어갔고,
+#   피드 상단의 검색 돋보기(1342,224)를 광고 ×(ADX)로, 어두운 상단 바를 ADBAR=1 로 읽어
+#   BLIND_AD_CLOSE 가 검색 화면을 열었다. 그 뒤 back 두 번으로 앱이 홈까지 나가
+#   PT_TAB_RELAUNCH 가 반복됐다(6시간 21분 정체, BLIND_AD_CLOSE 117회·PT_TAB_RELAUNCH 479회).
+act_is_main_like() { # 틱톡 메인(피드·리워드 탭) 액티비티인가 — 여기서 back 을 누르면 앱이 홈으로 나간다
+  case "$1" in *MainActivity*|*SplashActivity*) return 0 ;; esac
+  return 1
+}
+
+blind_is_feed_scan() { # blind_is_feed_scan "<scan>" "<act>" → 0=피드(검색 아이콘을 광고 ×로 오인한 스캔)
+  local scan="$1" act="$2" kind adx adbar slots ax ay
+  kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+  [ "$kind" = "AD_OR_SUB" ] || return 1
+  act_is_main_like "$act" || return 1
+  slots=$(printf '%s\n' "$scan" | sed -n 's/.*SLOTS=\([^ ]*\).*/\1/p')
+  case "$slots" in ''|none) ;; *) return 1 ;; esac
+  adbar=$(printf '%s\n' "$scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
+  [ "$adbar" = "1" ] || return 1
+  adx=$(printf '%s\n' "$scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+  [ -n "$adx" ] || return 0
+  # 우상단 검색 돋보기 실측(1342,224) 부근이면 여전히 피드 상단으로 본다
+  ax=${adx%,*}; ay=${adx#*,}
+  [ "$ax" -ge 1280 ] 2>/dev/null && [ "$ax" -le 1410 ] && [ "$ay" -ge 170 ] && [ "$ay" -le 300 ]
+}
+
+blind_scan_action() { # blind_scan_action "<scan>" "<act>" "<search 0/1>" → search|feed|adclose|modal|adx|back|none
+  local scan="$1" act="$2" srch="${3:-0}" kind adx adbar
+  [ "$srch" = "1" ] && { printf 'search'; return 0; }
+  kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+  adx=$(printf '%s\n' "$scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+  adbar=$(printf '%s\n' "$scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
+  case "$kind" in
+    REWARD_MAIN|REWARD_SCROLL) printf 'none'; return 0 ;;
+    POPUP_MODAL) printf 'modal'; return 0 ;;
+  esac
+  if [ "$kind" = "AD_OR_SUB" ]; then
+    if blind_is_feed_scan "$scan" "$act"; then printf 'feed'; return 0; fi
+    if is_ad_activity "$act"; then printf 'adclose'; return 0; fi
+    if [ -n "$adx" ] || [ "$adbar" = "1" ]; then printf 'adx'; return 0; fi
+  fi
+  if act_is_main_like "$act"; then printf 'feed'; return 0; fi
+  printf 'back'
+}
+
+# BLIND_SCAN_FAIL 연속 횟수(파일에 누적). 한도(기본 3)에 닿으면 1 반환 = 쿨다운 탈출, BLIND_BSF_N 에 횟수
+blind_bsf_bump() {
+  local n
+  n=$(cat "$STATE_DIR/blind_scan_fail_streak" 2>/dev/null || echo 0)
+  case "$n" in ''|*[!0-9]*) n=0 ;; esac
+  n=$((n + 1))
+  BLIND_BSF_N="$n"
+  if [ "$n" -ge "${BLIND_BSF_MAX:-3}" ]; then
+    printf '0' >"$STATE_DIR/blind_scan_fail_streak" 2>/dev/null || true
+    return 1
+  fi
+  printf '%s' "$n" >"$STATE_DIR/blind_scan_fail_streak" 2>/dev/null || true
+  return 0
+}
+blind_bsf_reset() { printf '0' >"$STATE_DIR/blind_scan_fail_streak" 2>/dev/null || true; }
 
 # KCP 본인인증 팝업 닫기 — 분홍 '계속'은 절대 누르지 않는다.
 #   12-17 실측(1440x3120 환산): 카드 x 228..1141, y 1137..1982 / '계속' 중심 (718,1689)=54.1% / '나중에' 중심 (718,1870)=59.9%
@@ -4029,10 +4102,19 @@ AD_NO_CARD_STREAK=0
 AD_PAUSED_UNTIL=0
 SHADE_FAIL_STREAK=0
 find_ad_card_pill() { # [max_steps] — 결과는 전역 AD_PILL/AD_SCAN/AD_BAN (서브셸 금지: 직접 호출)
-  local max="${1:-20}" i=0 scan pill _wban _wbd
+  local max="${1:-20}" i=0 scan pill _wban _wbd _k
   AD_PILL=""
   while :; do
     scan=$(analyze_screen || true)
+    _k=$(scan_kind "$scan")
+    # 0101a: 리워드 페이지(REWARD_*)가 아니면 더 스크롤하지 않고 즉시 중단한다.
+    #   (01-01 실측: 광고 카드가 사라진 리워드 페이지에서 20스텝을 밀면 피드까지 넘어가고,
+    #    피드에서 계속 스와이프해 영상이 바뀌며 BLIND_SCAN_FAIL 복구가 꼬였다)
+    case "$_k" in
+      REWARD_MAIN|REWARD_SCROLL) ;;
+      ERR*) [ "$i" -ge 2 ] && break ;;
+      *) break ;;
+    esac
     pill=""
     _wban=""
     case "$scan" in
@@ -4304,6 +4386,7 @@ reward_blind_flow() {
     fi
     log INFO "광고 카드 버튼 y=$ad_y (배너 y=${ban})"
     fb_send "AD_CARD_FOUND y=$ad_y ban=${ban} $(printf '%s' "$scan" | cut -c1-190)"
+    blind_bsf_reset   # 0101a: 광고 카드를 다시 찾았으면 BLIND_SCAN_FAIL 연속 횟수 초기화
   fi
 
   if [ -z "$ad_y" ]; then
@@ -4336,6 +4419,7 @@ reward_blind_flow() {
             find_ad_card_pill 6 >/dev/null 2>&1 || true
             if [ -n "${AD_PILL:-}" ]; then
               AD_NO_CARD_STREAK=0
+              blind_bsf_reset
               log INFO "복구 후 광고 카드 발견 y=$AD_PILL"
               fb_send "AD_NO_CARD_RECOVERED n=$_ncs y=$AD_PILL"
             elif [ "$_ncs" -ge 3 ]; then
@@ -4356,9 +4440,13 @@ reward_blind_flow() {
         fi
         ;;
     esac
-    log WARN "배너·슬롯 미검출 ($scan) — 글자 기반으로 계속"
-    fb_send "BLIND_SCAN_FAIL ${scan:-none}"
-    fb_upload_live_screen "BLIND_SCAN_FAIL ${scan:-none}" &
+    # 0101a: 여기서부터 블라인드 복구 구간. `scan` 은 find_ad_card_pill 들어가기 전 스캔이라
+    #   화면이 이미 바뀌었을 수 있다 — 지금 화면은 마지막 스캔 AD_SCAN 을 우선 쓴다.
+    local _bs_cscan _bs_streak _bs_kind _bs_adx _bs_adbar _bs_act _bs_search=0 _bs_action
+    _bs_cscan="${AD_SCAN:-}"; [ -n "$_bs_cscan" ] || _bs_cscan="$scan"
+    log WARN "배너·슬롯 미검출 ($_bs_cscan) — 글자 기반으로 계속"
+    fb_send "BLIND_SCAN_FAIL ${_bs_cscan:-none}"
+    fb_upload_live_screen "BLIND_SCAN_FAIL ${_bs_cscan:-none}" &
     # 카드가 바뀌어 배너가 화면에 없어도, 글자로 리워드 화면임이 확인되면 돌아가 앱 재시작 없이 계속한다
     if ui_refresh && on_rewards; then
       ad_sync_from_app || true
@@ -4373,23 +4461,80 @@ reward_blind_flow() {
       back_to_feed; set_phase feed
       return 0
     fi
-    if is_search_screen; then
-      log WARN "검색 화면 감지(BLIND_SCAN_FAIL) → 뒤로가기 후 리워드 복귀"
-      back; sleep 1.2
-    else
-      local _bs_kind _bs_adx _bs_adbar
-      _bs_kind=$(printf '%s\n' "$scan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
-      _bs_adx=$(printf '%s\n' "$scan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
-      _bs_adbar=$(printf '%s\n' "$scan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
-      if [ "$_bs_kind" = "AD_OR_SUB" ] && { [ -n "$_bs_adx" ] || [ "$_bs_adbar" = "1" ]; }; then
+    # ── 0101a: BLIND_SCAN_FAIL 연속 3회 → 20스텝 스캔·앱 재시작을 반복하지 않고
+    #    백오프 쿨다운(600→1200→1800초)으로 피드 스와이프·타임혜택 모드 전환 ──
+    BLIND_BSF_N=""
+    if ! blind_bsf_bump; then
+      blind_bsf_reset
+      AD_NO_CARD_STREAK=0
+      rm -f "$STATE_DIR/ad_card_y" "$STATE_DIR/ad_card_dy" "$STATE_DIR/ad_no_slot_streak" "$STATE_DIR/blind_empty_streak" 2>/dev/null || true
+      local _bcd; _bcd=$(ad_fallback_cooldown)
+      AD_PAUSED_UNTIL=$(( $(now_s) + _bcd ))
+      log WARN "BLIND_SCAN_FAIL ${BLIND_BSF_N}연속 — ${_bcd}초 광고 쿨다운 후 피드 스와이프·타임혜택 모드 전환"
+      fb_send "AD_FEED_FALLBACK today=$ADS_TODAY/$DAILY_AD_MAX reason=BLIND_SCAN_FAIL n=$BLIND_BSF_N cooldown=${_bcd}s"
+      FALLBACK_CNT=$((FALLBACK_CNT + 1))
+      pixel_reward_sweep || true
+      back_to_feed; set_phase feed
+      return 0
+    fi
+    _bs_kind=$(printf '%s\n' "$_bs_cscan" | sed -n 's/.*KIND=\([A-Z_]*\).*/\1/p')
+    _bs_adx=$(printf '%s\n' "$_bs_cscan" | sed -n 's/.*ADX=\([0-9]*,[0-9]*\).*/\1/p')
+    _bs_adbar=$(printf '%s\n' "$_bs_cscan" | sed -n 's/.*ADBAR=\([01]\).*/\1/p')
+    _bs_act=$(fg_act 2>/dev/null || true)
+    is_search_screen && _bs_search=1
+    _bs_action=$(blind_scan_action "$_bs_cscan" "$_bs_act" "$_bs_search")
+    case "$_bs_action" in
+      search)
+        log WARN "검색 화면 감지(BLIND_SCAN_FAIL) → 뒤로가기 후 리워드 복귀"
+        back; sleep 1.2
+        ;;
+      feed)
+        # 0101a: 피드 상단 검색 돋보기(ADX 1342,224)를 광고 ×로 오인해 검색을 열던 오탭 차단 — 광고 닫기 대신 포인트 탭 재진입
+        log WARN "피드/메인 화면(BLIND_SCAN_FAIL act=${_bs_act##*/} adbar=${_bs_adbar:-0} adx=${_bs_adx:-none}) — 광고 닫기 생략, 포인트 탭 재진입"
+        fb_send "BLIND_FEED_SKIP act=${_bs_act##*/} adbar=${_bs_adbar:-0} adx=${_bs_adx:-none}"
+        tap_rewards_tab; sleep 3
+        ;;
+      adclose|modal)
+        log WARN "광고/모달 화면 잔류(BLIND_SCAN_FAIL act=${_bs_act##*/} adbar=${_bs_adbar:-0} adx=${_bs_adx:-none}) → blind_ad_close"
+        fb_send "BLIND_AD_CLOSE adbar=${_bs_adbar:-0} adx=${_bs_adx:-none} act=${_bs_act##*/}"
+        blind_ad_close || true
+        ;;
+      adx)
         log WARN "광고/서브 화면 잔류(BLIND_SCAN_FAIL adbar=${_bs_adbar:-0} adx=${_bs_adx:-none}) → 닫기 시도"
-        fb_send "BLIND_AD_CLOSE adbar=${_bs_adbar:-0} adx=${_bs_adx:-none}"
+        fb_send "BLIND_AD_CLOSE adbar=${_bs_adbar:-0} adx=${_bs_adx:-none} act=${_bs_act##*/}"
+        local _bs_bh _bs_as _bs_ah
+        _bs_bh=$(printf '%s\n' "$_bs_cscan" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
         if [ -n "$_bs_adx" ]; then tap "${_bs_adx%,*}" "${_bs_adx#*,}"; else back; fi
         sleep 1.8
-      fi
-    fi
+        # 0101a: 탭/back 뒤 화면 해시가 그대로면 같은 자리를 또 누르지 않고 back
+        _bs_as=$(analyze_screen || true)
+        _bs_ah=$(printf '%s\n' "$_bs_as" | sed -n 's/.*HASH=\([^ ]*\).*/\1/p')
+        if [ -n "$_bs_ah" ] && [ "$_bs_ah" = "$_bs_bh" ]; then
+          log INFO "광고 닫기 시도 후 화면 무변화 — back"
+          fb_send "BLIND_AD_CLOSE_BACK adx=${_bs_adx:-none}"
+          back; sleep 1.2
+        fi
+        ;;
+      back)
+        back; sleep 1.2
+        ;;
+      *)
+        : ;;
+    esac
     ensure_reward_main >/dev/null || true
-    if ui_refresh && on_rewards; then
+    # 0101a: 복구 확인은 픽셀 스캔을 우선한다. UI_OK=0(블라인드)에서는 ui_refresh && on_rewards 가 항상 거짓이라
+    #   실제로 리워드 화면으로 돌아왔는데도 매번 앱을 force-stop·재시작하던 것이 정체 루프의 한 축이었다.
+    local _bs_rec _bs_rk
+    _bs_rec=$(analyze_screen || true)
+    _bs_rk=$(scan_kind "$_bs_rec")
+    case "$_bs_rk" in
+      REWARD_MAIN|REWARD_SCROLL)
+        log INFO "리워드 화면 복귀 확인(픽셀 kind=$_bs_rk) — 앱 재시작 없이 다음 사이클 재시도"
+        fb_send "BLIND_RECOVERED kind=$_bs_rk n=$BLIND_BSF_N"
+        return 3
+        ;;
+    esac
+    if ui_refresh_opt && on_rewards; then
       back_to_feed; set_phase feed
       return 0
     fi
@@ -4896,6 +5041,7 @@ reward_blind_flow() {
     [ "${UI_OK:-0}" = "1" ] && { ad_sync_from_app || true; }
     log INFO "매일 광고 완료 (${ADS_TODAY}/${DAILY_AD_MAX})"
     fb_send "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX mode=blind confirmed=${AD_CONFIRMED:-0} act=$(fg_act | sed 's#.*/##')"
+    blind_bsf_reset   # 0101a: 광고 완료 = 진행 회복이므로 BLIND_SCAN_FAIL 연속 횟수 초기화
     AD_OKS=$((AD_OKS + 1))
     fb_upload_live_screen "AD_DONE today=$ADS_TODAY/$DAILY_AD_MAX" &
 
@@ -4927,7 +5073,7 @@ reward_flow() {
   fb_send "CYCLE_START n=$CYCLES swipes=$SWIPES today=$REWARDS_TODAY/$DAILY_REWARD_MAX checkin=$CHECKIN_DONE"
   ensure_screen || return 2
   ensure_tiktok || { log WARN "틱톡을 앞으로 못 가져옴"; fb_send "REWARD_SKIP:NO_TIKTOK"; return 2; }
-  ui_refresh >/dev/null 2>&1 || true
+  ui_refresh_opt >/dev/null 2>&1 || true
   if is_comment_screen; then
     log WARN "댓글창 열림 감지 → 뒤로가기로 닫고 진행"
     fb_send "CLOSE_COMMENT_SHEET where=reward_start"
@@ -5438,7 +5584,7 @@ run_loop() {
   last_hb=$(now_s)
   set_phase feed
   log INFO "자동화 시작 — ${W}x${H}, 편당 ${SWIPE_WAIT}초, 리워드 ${REWARD_INTERVAL}초"
-  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=1229b"
+  fb_send "START dev=${DEV_MODEL:-?} ${W}x${H} wait=${SWIPE_WAIT}s reward=${REWARD_INTERVAL}s ad=${AD_MODE} build=0101a"
   if [ "${FORCE_LAUNCH:-0}" = "1" ]; then
     ensure_screen || true
     ensure_tiktok || true
@@ -6557,6 +6703,68 @@ PY
       echo "$r_raw" | grep -q 'KIND=REWARD_MAIN' && echo "$r_raw" | grep -qE 'SLOTS=30[01]:G,50[01]:O,70[01]:O,90[01]:O' && echo "✔ 순수 Python(.raw) 리워드 판정" || { echo "✘ 순수 Python(.raw) 판정 ($r_raw)"; exit 1; }
     fi
     rm -rf "$STATE_DIR" )
+  [ $? -ne 0 ] && fail=1
+
+  # 0101a: BLIND_SCAN_FAIL 복구 — 피드 상단 검색 돋보기(ADX 1342,224)를 광고 ×로 오인하지 않고,
+  #   메인 액티비티에서 back 으로 앱을 나가지 않으며, 3연속이면 쿨다운으로 탈출한다.
+  #   (01-01 실측: 피드 스캔 hash 1f72af02a43b — 라이브 캡처 12:25:49 PNG 와 같은 화면)
+  local s_feed s_feed2 s_ad s_sub s_rew a_main a_ad a_sub a_empty s_rmain
+  s_feed='KIND=AD_OR_SUB W=1440 H=3120 BANNER=-1 SLOTS=none BTNS= GRAYS=none CARDS=none GBOX=none IMGC=none HASH=1f72af02a43b CLOSE=1301,111 CLOSE_C=none ADX=1342,224 ADBAR=1 MODALC=0 DOTCHK=0 BTNBLK=1 KCP=0'
+  s_feed2='KIND=AD_OR_SUB W=1440 H=3120 BANNER=-1 SLOTS=none BTNS= GRAYS=none CARDS=none GBOX=none IMGC=none HASH=66c44f9ab7c9 CLOSE=1301,111 CLOSE_C=none ADX=1342,224 ADBAR=1 MODALC=0 DOTCHK=0 BTNBLK=1 KCP=0'
+  s_ad='KIND=AD_OR_SUB W=1440 H=3120 BANNER=-1 SLOTS=none BTNS= GRAYS=none CARDS=none GBOX=none IMGC=none HASH=aa CLOSE=1330,110 CLOSE_C=none ADX=1332,228 ADBAR=1 MODALC=0 DOTCHK=0 BTNBLK=0 KCP=0'
+  s_sub='KIND=AD_OR_SUB W=1440 H=3120 BANNER=-1 SLOTS=none BTNS= GRAYS=none CARDS=none GBOX=none IMGC=none HASH=bb CLOSE=1301,112 CLOSE_C=none ADX=none ADBAR=0 MODALC=0 DOTCHK=1 BTNBLK=1 KCP=0'
+  s_rew='KIND=REWARD_MAIN W=1440 H=3120 BANNER=1968 SLOTS=670:O,1800:O,2560:O BTNS=670,1800,2560 GRAYS=none CARDS=312:426,588:1071,1233:1557,1719:2316 GBOX=none IMGC=1719:2316 HASH=cc CLOSE=none CLOSE_C=none ADX=none ADBAR=0 MODALC=0 DOTCHK=0 BTNBLK=0 KCP=0'
+  a_main='com.ss.android.ugc.tiktok.lite/com.ss.android.ugc.aweme.main.MainActivity'
+  a_ad='com.ss.android.ugc.tiktok.lite/com.ss.android.ugc.aweme.rich.reward.ui.RewardAdActivity'
+  a_sub='com.ss.android.ugc.tiktok.lite/com.ss.android.ugc.aweme.series.innerfeed.activity.SeriesInnerFeedActivity'
+  a_empty=''
+  if blind_is_feed_scan "$s_feed" "$a_main" && blind_is_feed_scan "$s_feed2" "$a_main"; then
+    echo "✔ 피드 스캔(검색 돋보기 ADX 1342,224) = 피드로 판별"; else echo "✘ 피드 스캔 판별 실패"; fail=1; fi
+  if blind_is_feed_scan "$s_ad" "$a_ad"; then echo "✘ 진짜 광고 화면을 피드로 오인"; fail=1; else echo "✔ 광고 화면(RewardAdActivity)은 피드 아님"; fi
+  if blind_is_feed_scan "$s_sub" "$a_sub" || blind_is_feed_scan "$s_rew" "$a_main" || blind_is_feed_scan "$s_feed" "$a_empty"; then
+    echo "✘ 서브/리워드/액티비티 미판독 화면을 피드로 오인"; fail=1; else echo "✔ 서브·리워드·미판독 화면은 피드 아님"; fi
+  if [ "$(blind_scan_action "$s_feed" "$a_main" 0)" = "feed" ] && [ "$(blind_scan_action "$s_ad" "$a_ad" 0)" = "adclose" ] \
+     && [ "$(blind_scan_action "$s_sub" "$a_sub" 0)" = "back" ] && [ "$(blind_scan_action "$s_sub" "$a_sub" 1)" = "search" ] \
+     && [ "$(blind_scan_action "$s_rew" "$a_main" 0)" = "none" ] && [ "$(blind_scan_action "$s_feed" "$a_main" 1)" = "search" ] \
+     && [ "$(blind_scan_action "$s_sub" "$a_main" 0)" = "feed" ]; then
+    echo "✔ blind_scan_action 분류 (피드=feed · 광고=adclose · 서브=back · 검색=search · 리워드=none)"; else
+    echo "✘ blind_scan_action 분류 ($(blind_scan_action "$s_feed" "$a_main" 0)/$(blind_scan_action "$s_ad" "$a_ad" 0)/$(blind_scan_action "$s_sub" "$a_sub" 0)/$(blind_scan_action "$s_sub" "$a_main" 0))"; fail=1; fi
+  ( _td=$(mktemp -d); STATE_DIR="$_td"; BLIND_BSF_MAX=3
+    blind_bsf_bump; _r1=$?; _n1=$BLIND_BSF_N
+    blind_bsf_bump; _r2=$?; _n2=$BLIND_BSF_N
+    blind_bsf_bump; _r3=$?; _n3=$BLIND_BSF_N
+    _after=$(cat "$STATE_DIR/blind_scan_fail_streak" 2>/dev/null || echo x)
+    blind_bsf_bump; _r4=$?; _n4=$BLIND_BSF_N
+    blind_bsf_reset; _after2=$(cat "$STATE_DIR/blind_scan_fail_streak" 2>/dev/null || echo x)
+    rm -rf "$_td"
+    [ "$_r1$_r2$_r3$_r4" = "0010" ] && [ "$_n1$_n2$_n3$_n4" = "1231" ] && [ "$_after" = "0" ] && [ "$_after2" = "0" ] \
+      && echo "✔ BLIND_SCAN_FAIL 연속 3회 → 쿨다운 탈출 · 횟수 누적 · 리셋" \
+      || { echo "✘ blind_bsf_bump ($_r1$_r2$_r3$_r4 / $_n1$_n2$_n3$_n4 / $_after/$_after2)"; exit 1; } )
+  [ $? -ne 0 ] && fail=1
+  # find_ad_card_pill: 스캔 도중 리워드 페이지를 벗어나면(피드 스캔) 더 스크롤하지 않고 즉시 중단
+  ( _td=$(mktemp -d); STATE_DIR="$_td"; W=1440; H=3120; _sw=0
+    swipe() { _sw=$((_sw+1)); return 0; }; sleep() { :; }
+    rewards_scroll_top() { _sw=$((_sw+1)); }
+    analyze_screen() { local n; n=$(cat "$STATE_DIR/seq" 2>/dev/null || echo 0); n=$((n+1)); printf '%s' "$n" >"$STATE_DIR/seq"; if [ "$n" -eq 1 ]; then printf '%s\n' "$s_rew"; else printf '%s\n' "$s_feed"; fi; }
+    find_ad_card_pill 20 >/dev/null 2>&1; _rc=$?
+    rm -f "$STATE_DIR/seq"
+    analyze_screen() { printf '%s\n' "$s_feed"; }
+    _sw0=$_sw; find_ad_card_pill 20 >/dev/null 2>&1; _rc0=$?; _sw0=$((_sw - _sw0))
+    rm -rf "$_td"
+    [ "$_rc" = "1" ] && [ "$_sw" = "1" ] && [ "$_rc0" = "1" ] && [ "$_sw0" = "0" ] \
+      && echo "✔ find_ad_card_pill — 리워드 페이지를 벗어나면 스크롤 중단(피드 스캔 시 스와이프 0)" \
+      || { echo "✘ find_ad_card_pill 조기 중단 (rc=$_rc sw=$_sw rc0=$_rc0 sw0=$_sw0)"; exit 1; } )
+  [ $? -ne 0 ] && fail=1
+  # close_popups(블라인드): 메인 피드에서는 back 금지(홈 이탈→PT_TAB_RELAUNCH 방지), 서브 화면에서는 back 으로 탈출
+  ( _td=$(mktemp -d); STATE_DIR="$_td"; UI_OK=0; _bk=0; back() { _bk=$((_bk+1)); }; sleep() { :; }
+    analyze_screen() { printf '%s\n' "$s_feed"; }; fg_act() { printf '%s\n' "$a_main"; }
+    close_popups >/dev/null 2>&1; close_popups >/dev/null 2>&1; _b1=$_bk
+    _bk=0; analyze_screen() { printf '%s\n' "$s_sub"; }; fg_act() { printf '%s\n' "$a_sub"; }
+    close_popups >/dev/null 2>&1; _b2=$_bk
+    rm -rf "$_td"
+    [ "$_b1" = "0" ] && [ "$_b2" = "2" ] \
+      && echo "✔ close_popups(블라인드) — 메인 피드 back 금지 · 서브 화면 back 2회" \
+      || { echo "✘ close_popups 블라인드 (feed back=$_b1 sub back=$_b2)"; exit 1; } )
   [ $? -ne 0 ] && fail=1
 
   # 9) 문법
