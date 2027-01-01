@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 비서실 브랜드 색 (office/manifest.webmanifest theme_color #faf8f3) -->
+    <color name="colorPrimary">#FAF8F3</color>
+    <color name="colorPrimaryDark">#FAF8F3</color>
+    <color name="colorAccent">#DBE8FF</color>
+</resources>

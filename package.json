@@ -1,0 +1,17 @@
+{
+  "name": "miclab-office-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "비서실(합동 비서실) Android 껍데기 — Capacitor",
+  "scripts": {
+    "sync:android": "cap sync android",
+    "build:debug": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

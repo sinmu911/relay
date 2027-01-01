@@ -1,0 +1,13 @@
+{
+  "appId": "com.miclab.office",
+  "appName": "비서실",
+  "webDir": "www",
+  "server": {
+    "url": "https://sinmu911.github.io/relay/office/",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
