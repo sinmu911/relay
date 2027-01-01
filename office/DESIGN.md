@@ -296,6 +296,13 @@
    바로 눌리는 링크다. 결산 카드·표·긴 요약·아티팩트 링크 메시지에만 「📌 공지」 단추(길게 누르기 메뉴에도 「📌 공지로 고정」) → 초안 폼
    → 등록·수정·해제(`update(ref, {[id]: null})`). 390·375·360·320 에서 머리 한 줄(≤44px)·가로 넘침 0·패널 화면 안·아티팩트 링크
    36px 이상 — `work/notice-verify/verify.py`(120/120 PASS, 가짜 RTDB).
+23. 좌석별 "지금/오늘 한 일" 요약 시트 · 팀장 확인모드/방 전환 숨김 · 결정할것 자동 감지(2027-01-02, `actor_id: macmorning` · 서준님 `[#64314]`·`[#64326]`·`[#64337]`·`[#64362/#64365]`):
+   · **진입점** — `좌석` 탭의 좌석 카드(누르면 바로 요약 시트) · 모바일 상단 캐릭터 스트립은 원탭=`@이름 ` 유지·**길게 누르기(480ms)/오른쪽 클릭**=요약 시트 · 좌석 탭 상단 `#dayAllCard`(`📊 오늘 비서실 전체 요약`) 카드 → 전체 요약 시트(좌석 줄 누르면 그 좌석 시트).
+   · **시트 `#daySheet`** — 둥근 바텀시트(≤900px, safe-area) / 가운데 모달(>900px) · 헤더: 캐릭터 SVG·이름·상태 점·최신 유동 역할 한 줄(`ROLE_LINE`, R-DYNAMIC-ROLES-TAG-0101 기준표) · ① 지금 하는 일: `focusOf`(/focus→status.focus→task) + 최근 24시간 안 `pending/claimed/working/waiting_owner` 좌석 관련 지시·업무 최근 2건(없으면 "현재 대기 중") · ② 오늘(KST 00:00~) 3칸 숫자: 오늘 답장·발언/완료(done)/진행·대기 · 오늘 이 좌석 메시지 최대 6건(점수 정렬: `[완료]·[공지]·[수정]·실측·PASS` 우선, `[전체 비서실 · … 사용량]`·단순 "확인했습니다" 는 뒤로, 같은 문구 중복 제거) · 탭하면 전체 내용 펼침+`채팅에서 보기` · ③ 하단 `[@이름 태그해서 채팅]`(채팅 탭+`@이름 ` 입력)·`멤버 카드`(기존 `openMember`)·`닫기` (모두 ≥44px).
+   · **집계 원천** — 별도 백엔드 없이 라이브 RTDB `/messages`(최근 150, 모든 방 + 옛 방별 중첩 포함) + `/status` + `/focus` + `/usage` · `__office.daySummary/daySheet/openDaySheet/closeDaySheet` 검수 훅.
+   · **숨김(화면만, 로직·데이터 무변경)** — 팀장 확인모드 `.drebar`(`[data-dreview]` 토글+`.drehint`)·`.dwait`·`.dconf`, `reviewMode=true` 고정(체크박스 잠김 방지) · 채팅방 전환 `#roomChip`·방 목록(`.sidetabs` 방 탭/`#roomList` 렌더 생략)·`#unreadBar` · `SINGLE_ROOM=true` → `currentRoom="main"` 고정(저장값 무시·`selectRoom` main 고정), 피드 scope=전체 메시지, `main` 공지 목록은 모든 방 공지 합산.
+   · **결정할것 자동 감지** — `/decisions` 수기 체크리스트 + `/messages`(전 방, 최근 72시간) 에서 ① `status` ∈ waiting_owner·decision·needs_owner ② `senderType!=="user"`·미완료(done/failed/expired 제외)·키워드(`승인·선택·결정·확인 부탁·골라·어느 쪽·진행할까요·1️⃣·A안/B안·owner_ok`) 인 메시지를 자동 집계(서준님 답장 또는 `[해결됨]`=status done 이면 제외) → `#decChip` 배지 숫자·결정 목록에 실시간 반영, 항목마다 `답장`(채팅 답장 인용+입력)·`해결됨`(`messages/{key}` status done)·`보기`(메시지 점프) ≥44px · `__office.autoDecisions/decisionCounts/previewMessages` 검수 훅.
+   · 실측(390×844, 라이브): `work/relay_daily_summary_20270102/verify.py` · 결과 `work/relay_daily_summary_20270102/verify-live.json`.
 
 ---
 
