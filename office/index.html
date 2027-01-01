@@ -1524,6 +1524,21 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 </script>
 
 <script>
+  /* 오프라인 앱 셸(PWA 1단계, 2027-01-01 actor_id: macmorning): Firebase SDK(gstatic)를 못 받으면
+     화면만 먼저 보여 주고 안내를 띄운다. 인터넷이 돌아오면 저절로 다시 연다(데이터는 캐시하지 않는다). */
+  (function () {
+    function offMsg() {
+      var b = document.getElementById("boot");
+      if (!b || document.body.dataset.screen !== "boot") return;
+      b.innerHTML = '<div class="b-wrap" style="text-align:center"><p style="font-size:13.5px;color:#544e5d">지금은 오프라인이라 비서실 데이터를 불러오지 못해요.<br>인터넷이 연결되면 저절로 다시 열려요.</p></div>';
+    }
+    if (navigator.onLine === false) setTimeout(offMsg, 800);
+    window.addEventListener("offline", function () { setTimeout(offMsg, 800); });
+    window.addEventListener("online", function () { if (document.body.dataset.screen === "boot") location.reload(); });
+  })();
+</script>
+
+<script>
   /* 오피스 화면도 루트 서비스워커(/relay/sw.js, 캐시 저장 없음·no-store)의 제어를 받게 해
      GitHub Pages 의 10분 HTML 캐시에 묶이지 않고, 올린 화면을 다음에 열 때 바로 받는다. */
   /* 2027-01-01 PWA: 오피스 전용 앱 셸 서비스워커(office/sw.js, scope /relay/office/ — 네트워크 우선, RTDB·API 미캐시).
