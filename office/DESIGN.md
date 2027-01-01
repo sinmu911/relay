@@ -312,6 +312,11 @@
    · **결정할것 자동 감지 엄격화(서준님 [#64632] "결정에 결정만 나오게 해")** — `/decisions` 수기 미완료 + `/messages` 중 ① `status` ∈ `waiting_owner|waiting-on-owner|waiting_owner_approval|decision|needs_owner|needs-owner` ② `[결정 필요]` 말머리(앞 `@멘션` 허용)·미완료(`status !== done`, failed/expired/dropped 제외) 만. 잡음 제외 `DECISION_NOISE_RE` = `결정 전달`·`승인하신`·`확정됐습니다`·`확정되었습니다`·`완료`·`[공지`·`[결과`·`[보고`·`[실작업`·`[공유`·`[전달`(【】 포함). 이전 느슨한 키워드(`승인·선택·결정·골라·A안/B안` 등) 매칭은 제거. 서준님 답장·`[해결됨]`(status done)은 제외. 항목 표시 `결정 대기 · <status>` / `결정 필요 말머리`.
    · 검수 훅 `__office.daySummary`(total·areas·seats·chips·mini) · `__office.daySheet`(items·areas·chips·none·chatNums/chatItems=0 확인용) · `__office.setWorkLogDate(key)`.
    · 실측(390×844·1280×800): `work/relay_worklog_20270102/verify.py` · 결과 `work/relay_worklog_20270102/verify-live.json` · 스크린샷 `work/relay_worklog_20270102/*-live.png`.
+25. 모바일 실패 칩 · 상단 테두리 정리(2027-01-02, `actor_id: macmorning` · 서준님 `[#64632 뒤]` "실패 칩 이랑 위에 테두리 수정필요"):
+   · **메시지 실패 배지 `.f-who .f-fail`** — 모바일 `min-width/min-height:44px;margin:-12px 0`(40px 블록 포함)을 제거해 44×44 타원 대신 데스크톱과 같은 작은 알약(약 36×19 · 10px). 터치 영역은 보이지 않는 `::after{left/right:-6px;top/bottom:-12px}` 로 44px 확보.
+   · **필터 칩 `.room-chip`(결정·실패·공지)** — 보이는 알약 `height:32px`(`padding:0 10px;gap:4px;line-height:1`) · 터치 영역은 `::before{top:-6px;bottom:-6px}` 로 44px · `#mobChromeBtn` 은 44×44 유지. ≤440 그리드 `padding:0 9px`(공지 라벨 `.nc-t` 는 기존대로 숨김 → 공지 칩도 54×32 알약) · ≤339px 는 `#feedCnt` 숨겨 320px 가로 넘침 0.
+   · **상단 테두리** — 모바일 청소 모드(채팅만, `body:not(.mob-chrome-open)`)에서 `#app` padding-top=safe-area 만, `main{padding-top:0}`, `.card.feed{border-top:0;border-radius:0 0 14px 14px}` → 맨 위에 떠 보이던 얇은 카드 테두리선 제거, 칩 줄이 머리로 바로 붙는다.
+   · 실측(390·360·320): 가로 넘침 0 · `.feed-head` scrollWidth<=clientWidth · 실패 배지 36×19 · 칩 높이 32/32/32/44 · `verify-live.json` 의 `polish_*` 항목.
 
 ---
 
