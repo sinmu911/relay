@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="합동 비서실 앱 아이콘">
+  <!-- 2027-01-01 PWA 앱 아이콘 원본 · actor_id: macmorning -->
+  <rect width="512" height="512" rx="112" fill="#f4efe7"/>
+  <rect x="196" y="84" width="120" height="40" rx="20" fill="#b8a4e3"/>
+  <rect x="150" y="116" width="212" height="288" rx="30" fill="#2b2723"/>
+  <g fill="#f7e6b0">
+    <rect x="188" y="156" width="52" height="44" rx="10"/>
+    <rect x="272" y="156" width="52" height="44" rx="10"/>
+    <rect x="188" y="224" width="52" height="44" rx="10"/>
+    <rect x="272" y="224" width="52" height="44" rx="10"/>
+    <rect x="188" y="292" width="52" height="44" rx="10"/>
+    <rect x="272" y="292" width="52" height="44" rx="10"/>
+  </g>
+  <rect x="224" y="346" width="64" height="58" rx="14" fill="#3fa76a"/>
+</svg>

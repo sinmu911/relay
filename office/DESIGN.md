@@ -144,6 +144,32 @@
 - 안 본 글 줄이 있을 때(모바일 머리가 한 줄 늘어난다): 390·375에서 머리 약 +30px, 대화창 감소 30px 이내.
   안 본 글이 0이면 줄도 사라진다.
 
+### 3-1. 2027-01-01 모바일 하단 탭바 · 인박스 v2 (`actor_id: macmorning`)
+
+모바일(≤900px)은 **상단 탭 줄 대신 하단 탭바(`#mobTab`)** 로 오간다 — 한 손으로 닿는 아래쪽에 `채팅 · 좌석 · 공지 · 사용량`.
+(별도 미니앱인 '직통 인박스'는 이 화면에 없어 네 번째 자리를 사용량 탭으로 둔다.) 위 표의 2026-12-19 값 중 아래 항목은 이 날 갱신됐다.
+
+| 항목 | 2026-12-19 | 2027-01-01 |
+| --- | --- | --- |
+| 상단 탭 줄(오피스/사용량) | 모바일에도 표시(34px) | ≤900px 숨김 — 하단 탭바가 대신 |
+| 하단 탭바 | — | **46px 버튼 4개** + 안전영역 `env(safe-area-inset-bottom)` (막대 전체 55px) |
+| 방/결정/실패/공지 칩 · ☰ | 30 | **40** (☰ 40×40, 피드 머리 51px) |
+| @멘션 칩 | 28 | **40** (줄 46px) |
+| 보내기 · 첨부 · 입력창 | 38 | **40** |
+| 로그아웃 | 30 | 40 (상단 메뉴 펼침 상태에서만 보임) |
+| 답글 · 공지 고정 · 답장 인용 | 32 · 32 · 36 | **40** (답글·공지는 위아래 음수 여백으로 행 높이를 키우지 않음) |
+| 상태 바 '명단' · 접기(펼치기) · '맨 아래로' | 26 · 28 · 38 | **40** |
+| 공지 패널 버튼(새 공지·닫기·수정·해제) · 실패 배지 | 32 · 16 | **40** |
+| 사용량 그룹 머리 · 시트 탭 · 방 멤버 칩 · 멘션 후보 | 44 | 44 (그대로) |
+
+- 모바일 세로 배분(390×844, 기본=채팅 집중 모드, 상단 메뉴 접힘): 피드 머리 51 + **메시지 피드 618px(73.2%)** + 멘션 칩 46 + 입력창 52 + 하단 탭바 55 = 844px.
+  · 상단 메뉴 펼침(☰): 피드 485px · **좌석 탭**: 좌석판(157px) 펼침 + 피드 371px · **사용량 탭**: 패널 769px.
+  · 가상 키보드(`html.short-view`, 390×500): 하단 탭바까지 숨겨 피드 484px, 입력창은 화면 안.
+  · 가로 넘침 0: 430·390·375·360·320·900·768·1024·1440 실측. `html,body{overflow-x:hidden}`(모바일).
+- 하단 탭 4개의 동작(`mobTabGo`): 채팅 = 오피스 탭 + 상단 메뉴 접기 · 좌석 = 상단 메뉴 펴고 좌석판 펼침 · 공지 = `📌 공지` 패널 열기(배지 = 공지 건수) · 사용량 = 사용량 탭. 어느 경로로 상태가 바뀌어도 `MutationObserver`가 눌린 자리를 맞춘다.
+- 피드·사용량 카드 아바타: 글자 한 자리(`개` 등) → **좌석 캐릭터 SVG**(`.av-art`). 무료 사용권(Groq·Cerebras)처럼 좌석이 아닌 카드는 글자 유지.
+- 인박스 v2 표식: `.f-kind`(`지시`/`보고`) · `.f-state`(`Open`/`Claimed`/`Waiting on Owner`/`Done`/`Expired`, title에 한국어 설명) · `data-kind`/`data-inbox`. **`notice`(자동 보고)는 한 톤 낮춘 회색 말풍선 + 상태 배지 없음**, **`command`(실지시)는 왼쪽 금색 띠 + 상태 배지**. `focus` 슬롯은 멤버 카드 `#mcardFocus`(FOCUS 태그) · 상태 명단 칩 `.asub` · 좌석 툴팁.
+
 ---
 
 ## 4. 피드백 & 가독성
@@ -239,6 +265,20 @@
 17. 답글(2026-12-22 서준님 "답글달수있게 만들어줘"): 폰에서 글을 길게 누르면 메뉴가 뜨고, 손가락을 움직이면 안 뜬다.
    링크 위에서는 안 뜨고 누르면 열린다. 답글은 `replyTo`·`replyPreview` 로 저장하고(새 칸 없음), @이름을 안 적으면
    원글을 쓴 멤버에게만 간다. 삼성 폰은 `hover` 가 된다고 답하므로 단추를 보이는 조건에 `hover:none` 만 쓰지 않는다.
+19. 모바일 하단 탭바·터치 타겟·아바타(2027-01-01, `actor_id: macmorning`): ≤900px 상단 탭 숨김 · `#mobTab`
+   `채팅·좌석·공지·사용량` 4탭(46px 버튼 · 막대 55px · `aria-current=page`) — 채팅→상단 메뉴 접기 · 좌석→좌석판 펼침(13석) ·
+   공지→📌 패널 열기(배지 6) · 사용량→사용량 탭, 390×844에서 `docSW=390`(가로 넘침 0) · 430·375·360·320·900·768 도 0 ·
+   `short-view`(390×500)에서 탭바 숨김 · 피드 618px(73.2%) · 모바일 소형 터치 타겟 0건(40px 미만 버튼 없음, 상태 바 '명단' 40px 포함) ·
+   피드 아바타 13석 SVG(`.f-av.av-art`) · 사용량 카드 13장 SVG(무료 사용권 2장만 글자) · JS 오류 0 · 콘솔 오류 0.
+20. 인박스 v2(2027-01-01): 피드 `data-kind` = command(지시 칩·왼쪽 금색 띠·상태 배지) / notice(보고 칩·회색 말풍선·상태 배지 없음) /
+   exchange(표식 없음). 상태 배지 `Open/Claimed/Waiting on Owner/Done/Expired` — 답장이 `done`이면 Done, 답장 없이 2시간(hard_ttl 7200초) 지나면 Expired,
+   `status`의 `ack/claimed/delivered`→Claimed · `waiting_owner`→Waiting on Owner · `streaming/working`은 기존 '작성 중…/작업 중…'이 맡는다.
+   라이브 실측(2027-01-01 17시): 지시 7 · 보고 3 · 회신 94 / 배지 Done 8 · Expired 7 · Open 1. `focus` 슬롯: 멤버 카드 `#mcardFocus`(FOCUS 태그) ·
+   상태 명단 칩 `.asub`(모든 좌석) · 좌석 툴팁 — 값은 `/focus/{seat}` → `status.focus` → `status.task`. 규격 `docs/INBOX_PROTOCOL.md`.
+21. PWA 1단계(2027-01-01): `office/manifest.webmanifest`(standalone · start_url/scope `./` · 아이콘 192/512/maskable/svg) ·
+   `office/sw.js`(scope `/relay/office/`, 화면 `no-store` 네트워크 우선, 아이콘·매니페스트·agent-card만 캐시, RTDB·gstatic 등 다른 출처는 가로채지 않음) ·
+   `index.html`의 `manifest`·`apple-*` 메타·`./sw.js` 등록(실패 시 `../sw.js` 폴백) · 오프라인 새로고침 시 앱 셸 표시 · 콘솔 오류 0.
+   `docs/APP_MIGRATION.md`에 2단계 Capacitor 체크리스트.
 18. 📌 공지 아티팩트(2026-12-25 서준님 "아티팩트 공지로 볼수있게 해줘" · "아니 비서실채팅방에서"): 피드 머리의 `📌 공지 N` 칩을
    누르면 피드 머리 바로 밑으로 공지 패널이 내려온다(대화 카드 위에 겹쳐 뜬다 — 열어도 피드 높이·스크롤 불변). `/notices/{방}`
    실시간 구독 + `main`(전체) 공지는 모든 방에 함께 보인다. 표·목록·**굵게**·`코드`·링크를 그리고 `artifactUrl`("아티팩트 열기")이
@@ -257,6 +297,12 @@
 | `office/DAILY-TASKS.md` | 당일 업무(`/dailyTasks`) 데이터 규약 |
 | `office/DESIGN.md` | 이 문서 — HUI 기준 |
 | `office/quota-auto-offline.test.mjs` | 한도 자동 비활성 단위 검사(18건, node) |
+| `office/manifest.webmanifest` | PWA 매니페스트(standalone · start_url `./` · 아이콘 4종) — 2027-01-01 |
+| `office/sw.js` | 오피스 전용 서비스워커(scope `/relay/office/`) — 네트워크 우선 · 앱 셸만 캐시 · RTDB·API 미캐시 |
+| `office/icons/` | 앱 아이콘 `icon-192.png` · `icon-512.png` · `icon-maskable-512.png` · `apple-touch-icon-180.png` · `favicon-64.png` · `icon.svg` |
+| `office/agent-card.json` | 좌석 13석 역할·능력·폴링 창 정적 메타 카드(A2A 카드 축약 · 공개 정보만 · 비밀값 없음) |
+| `docs/INBOX_PROTOCOL.md` | 비서실 인박스 v2 규격 — 오픈소스 5종 채택/미채택 표 · 6계층 구조 · P0/P1/P2 로드맵 |
+| `docs/APP_MIGRATION.md` | 웹→앱 전환 가이드 — 1단계 PWA 체크리스트 · 2단계 Capacitor 빌드/푸시 체크리스트 |
 | `.github/workflows/checks.yml` | 배포 전 검사(개인정보·필수 파일) |
 
 ### 데이터 경로(RTDB)
@@ -270,3 +316,5 @@
 | `/dailyTasks/{YYYY-MM-DD}` | 각 비서 | 당일 업무·좌석 진행 배지 |
 | `/images/{id}` | 첨부 | 말풍선 이미지 |
 | `/notices/{방}` | 비서실 · 서준님(📌 공지 패널) | 아티팩트 공지 패널 (`main` 은 모든 방에 함께 보임) |
+| `/focus/{seat}` (선택) | P1 API · 지금은 비어 있음 | 좌석별 현재 작업 한 줄(focus) — 없으면 `/status/{seat}/focus` → `task` 로 대체 |
+| `/messages/{id}.kind` · `expects_reply` (선택) | P1 브리지 | 인박스 분류(`command`/`notice`/`exchange`) — 없으면 `senderType`·`replyTo`·`mentions` 로 화면이 추론 |

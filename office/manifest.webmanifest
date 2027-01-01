@@ -1,0 +1,22 @@
+{
+  "name": "합동 비서실",
+  "short_name": "비서실",
+  "description": "서준님의 합동 비서실 — 피클 팀·보좌팀·AI 팀 13인 현황판과 대화. 2027-01-01 PWA 1단계(actor_id: macmorning).",
+  "lang": "ko",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#faf8f3",
+  "theme_color": "#f4efe7",
+  "categories": ["productivity", "communication"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

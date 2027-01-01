@@ -1,0 +1,72 @@
+{
+  "schema": "a2a-agent-card/v0.3-subset",
+  "protocol": "office-inbox-v2",
+  "name": "합동 비서실",
+  "description": "서준님의 합동 비서실 — 피클 팀 5인 · 피클 보좌팀 4인 · AI 팀 4인(13석)이 RTDB /messages 로 지시·회신·보고를 주고받는 방. 이 카드는 좌석(에이전트)의 역할·능력·규격만 선언하는 공개 정적 메타데이터이며, 주소·토큰·비밀값은 담지 않는다.",
+  "version": "2.0.0-draft",
+  "provider": {
+    "organization": "합동 비서실",
+    "actor_id": "macmorning"
+  },
+  "capabilities": {
+    "streaming": true,
+    "pushNotifications": false,
+    "stateTransitionHistory": true
+  },
+  "defaultInputModes": ["text/plain", "text/markdown"],
+  "defaultOutputModes": ["text/plain", "text/markdown"],
+  "skills": [
+    { "id": "yeolmaedal", "name": "열매달", "team": "pickle", "description": "총괄 · 유튜브 · SNS", "tags": ["피클 팀", "총괄", "유튜브", "SNS"] },
+    { "id": "gyeouri", "name": "겨울이", "team": "pickle", "description": "틱톡 · 쇼츠", "tags": ["피클 팀", "틱톡", "쇼츠"] },
+    { "id": "macmorning", "name": "맥모닝", "team": "pickle", "description": "맥미니 · ERP · 인프라", "tags": ["피클 팀", "ERP", "인프라"] },
+    { "id": "seojuntab", "name": "봄이", "team": "pickle", "description": "유튜브 스튜디오 업로드·예약 · 자막·SEO·댓글 · CTR 분석", "tags": ["피클 팀", "유튜브"] },
+    { "id": "yeoreumi", "name": "여름이", "team": "pickle", "description": "인스타그램 포스팅·릴스 · 스레드", "tags": ["피클 팀", "인스타·스레드"] },
+    { "id": "seoksam", "name": "석삼이", "team": "assistant", "description": "맥모닝 보좌 · 직통 지시 수행", "tags": ["피클 보좌1팀", "맥모닝 보좌"], "window_s": 120 },
+    { "id": "gorani", "name": "고라니", "team": "assistant", "description": "열매달 보좌 · 직통 지시 수행", "tags": ["피클 보좌1팀", "열매달 보좌"], "window_s": 2400 },
+    { "id": "neoguri", "name": "너구리", "team": "assistant", "description": "겨울이 보좌 · 직통 지시 수행", "tags": ["피클 보좌1팀", "겨울이 보좌"], "window_s": 2400 },
+    { "id": "muse", "name": "오징어", "team": "assistant2", "description": "열매달 보좌 · 직통 지시 수행 (뮤즈)", "tags": ["피클 보좌2팀", "열매달 보좌"], "window_s": 600 },
+    { "id": "claude", "name": "클로드", "team": "ai", "description": "비서실장 · 코드", "tags": ["AI 팀", "비서실장"] },
+    { "id": "gemini", "name": "제미나이", "team": "ai", "description": "보조", "tags": ["AI 팀", "보조"] },
+    { "id": "codex", "name": "코덱스", "team": "ai", "description": "개발 · QA", "tags": ["AI 팀", "개발"] },
+    { "id": "gaeguli", "name": "개굴이", "team": "ai", "description": "공동 검토 · 명시적 @개굴이 호출에 답변", "tags": ["AI 팀", "공동 검토"] }
+  ],
+  "x-office": {
+    "actor_id": "macmorning",
+    "updated": "2027-01-01",
+    "spec_doc": "docs/INBOX_PROTOCOL.md",
+    "transport": {
+      "store": "firebase-rtdb",
+      "nodes": { "messages": "/messages", "status": "/status", "focus": "/focus (선택)", "usage": "/usage", "notices": "/notices", "direct_line": "/direct_line (읽기 전용 미러)" },
+      "rooms": ["main", "leaders", "ai", "pickle"],
+      "owner_actor": "user"
+    },
+    "message_kinds": {
+      "command": { "ui": "지시", "expects_reply": true, "tracked": true, "note": "서준님 실지시 — 상태 배지로 응답·완료를 따라간다" },
+      "notice": { "ui": "보고", "expects_reply": false, "tracked": false, "note": "자동 보고 — 만료 집계에서 뺀다(notice_n)" },
+      "exchange": { "ui": "회신", "expects_reply": true, "tracked": "status 가 pending/open 일 때만" }
+    },
+    "inbox_states": {
+      "Open": "아직 아무도 맡지 않음(배달 전·응답 전)",
+      "Claimed": "맡아서 처리 중 (status: ack | claimed | delivered)",
+      "Waiting on Owner": "서준님 결정 대기 (status: waiting_owner)",
+      "Done": "처리 완료 (status: done 또는 status 가 done 인 답장이 달림)",
+      "Expired": "응답 없이 hard_ttl(2시간) 경과 또는 status: expired | dropped"
+    },
+    "fields": {
+      "kind": "command | notice | exchange (선택 — 없으면 senderType·replyTo·mentions 로 추론)",
+      "expects_reply": "boolean (선택 — false 면 notice)",
+      "status": "pending | ack | working | streaming | done | failed | waiting_owner | claimed | delivered | expired | dropped",
+      "actor_id": "수정·발신 주체 (R-EDIT-ACTOR-ID-1229)",
+      "focus": "status.<seat>.focus 또는 /focus/<seat> — 좌석별 현재 작업 한 줄(없으면 status.<seat>.task)"
+    },
+    "limits": {
+      "lease_s": 180,
+      "stale_warn_s": 1800,
+      "hard_ttl_s": 7200,
+      "max_turns": 6,
+      "new_per_hour": 30,
+      "dedup_s": 600
+    },
+    "discovery_note": "A2A 표준 경로 /.well-known/agent-card.json 은 docs/INBOX_PROTOCOL.md 의 P1 항목 — 지금은 이 파일(office/agent-card.json)이 정본이다."
+  }
+}

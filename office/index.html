@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>비서실</title>
 <meta name="theme-color" content="#f4efe7">
+<!-- 2027-01-01 PWA(웹→앱 전환 1단계, actor_id: macmorning) · docs/APP_MIGRATION.md -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="비서실">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
 <meta name="robots" content="noindex,nofollow">
 <meta name="description" content="열매달 · 겨울이 · 맥모닝 · 봄이 · 여름이 · 클로드 · 제미나이 · 코덱스가 함께 일하는 서준님의 8인 합동 비서실 현황판">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8a4e3'/%3E%3Ccircle cx='24' cy='30' r='4.2' fill='%233b3552'/%3E%3Ccircle cx='40' cy='30' r='4.2' fill='%233b3552'/%3E%3Cpath d='M26 42q6 6 12 0' stroke='%233b3552' stroke-width='3.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -1212,6 +1219,86 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .img-modal[hidden]{display:none}
 .img-modal img{max-width:94vw;max-height:90vh;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
 .composer.dragover{background:#fdf6e6;border-top-color:var(--butter-b)}
+/* ======================================================================
+   2027-01-01 인박스 v2 + 모바일 하단 탭바 (actor_id: macmorning)
+   규격: docs/INBOX_PROTOCOL.md · DESIGN.md
+   ====================================================================== */
+
+/* ---------- 인박스 v2: 메시지 분류(지시·보고) · 상태 배지 ---------- */
+/* 실지시(command)와 자동 보고(notice)를 색·테두리로 가르고, 처리 상태
+   (Open / Claimed / Waiting on Owner / Done / Expired)는 배지 하나로 읽는다. */
+.f-who .f-kind{font-size:9px;font-weight:800;line-height:1.6;border-radius:999px;padding:0 6px;border:1px solid var(--line);white-space:nowrap}
+.f-who .f-kind[data-kind="command"]{background:var(--indigo-l);border-color:var(--indigo-b);color:#3a4c9c}
+.f-who .f-kind[data-kind="notice"]{background:#f3f1ec;border-color:#e4ded2;color:#7a7266}
+.f-who .f-state{font-size:9px;font-weight:800;line-height:1.6;border-radius:999px;padding:0 6px;border:1px solid var(--line);white-space:nowrap;letter-spacing:.01em}
+.f-who .f-state[data-state="open"]{background:#eaf1fd;border-color:#c6d8f6;color:#2c56a0}
+.f-who .f-state[data-state="claimed"]{background:#fff4d9;border-color:#efd99a;color:#855a0a}
+.f-who .f-state[data-state="waiting_owner"]{background:var(--lilac-l);border-color:var(--lilac-b);color:#5f47a0}
+.f-who .f-state[data-state="done"]{background:var(--mint-l);border-color:var(--mint-b);color:#1f7a62}
+.f-who .f-state[data-state="expired"]{background:#f1efe9;border-color:#dfd8cb;color:#7c7466}
+/* 실지시(command): 왼쪽 강조 띠 / 자동 보고(notice): 한 톤 낮춘 회색 말풍선 */
+.f-item[data-kind="command"] .f-txt{box-shadow:inset 3px 0 0 #d9b348,var(--sh)}
+.f-item[data-kind="notice"] .f-txt{background:#f8f6f1;border-color:#ebe5d9;color:var(--ink2);font-size:12.5px;box-shadow:none}
+.f-item[data-kind="notice"] .f-who b{color:var(--ink2)}
+/* 좌석별 현재 작업 한 줄(focus) 슬롯 */
+.focus-tag{font-size:8.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#8a7d67;background:#f3efe6;border:1px solid #e7dfd0;border-radius:999px;padding:0 5px;margin-left:4px;vertical-align:1px}
+.mcard-focus{margin:0 0 5px;font-size:12px;font-weight:700;line-height:1.5;color:#3f3a30;background:#fbf6e9;border:1px solid #efe4c8;
+  border-radius:10px;padding:5px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mcard-focus[hidden]{display:none}
+.achip .aid .asub{color:#7f786d;font-weight:600}
+.achip[data-state="working"] .aid .asub{color:#8a7136;font-weight:700}
+/* 아바타(피드·사용량 카드)도 좌석과 같은 캐릭터 SVG로 — 글자 한 자리('개' 등) 대신 */
+.f-av,.uc-av{position:relative;overflow:hidden}
+.f-av.av-art,.uc-av.av-art{color:transparent}
+.f-av.av-art svg,.uc-av.av-art svg{position:absolute;left:-18%;top:-20.5%;width:136%;height:136%;display:block}
+
+/* ---------- 모바일 하단 탭바 (≤900px) ---------- */
+.mobtab{display:none}
+@media (max-width:900px){
+  /* 상단 탭 줄은 하단 탭바가 대신한다(채팅 · 좌석 · 공지 · 사용량) */
+  .tabs{display:none!important}
+  .mobtab{flex:0 0 auto;display:flex;align-items:stretch;gap:3px;padding:4px 6px calc(4px + env(safe-area-inset-bottom));
+    background:rgba(250,248,243,.97);border-top:1px solid var(--line);z-index:6}
+  .mobtab-btn{position:relative;flex:1 1 0;min-width:0;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    border:0;border-radius:13px;background:transparent;color:var(--muted);font-size:10.5px;font-weight:700;cursor:pointer;padding:3px 2px;
+    transition:background .16s,color .16s}
+  .mobtab-btn .mt-ic{font-size:17px;line-height:1.15}
+  .mobtab-btn[aria-current="page"]{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line),var(--sh)}
+  .mobtab-btn[aria-current="page"] .mt-t{font-weight:800}
+  .mobtab-btn:active{background:#f3efe6}
+  .mobtab-btn .mt-n{position:absolute;top:4px;right:calc(50% - 26px);min-width:15px;height:15px;padding:0 4px;border-radius:999px;
+    background:#f3d879;color:#5c3f00;font-size:9px;font-weight:800;line-height:15px;text-align:center;font-variant-numeric:tabular-nums}
+  /* 하단 탭바가 안전영역을 맡으므로 입력창은 아래 여백을 줄인다 */
+  .composer{padding-bottom:6px}
+  /* 가로 스크롤 방지 — 넘치는 것은 안쪽 스크롤러(.zones·.chips·pre)가 맡는다 */
+  html,body{overflow-x:hidden}
+  /* 손끝 닿는 자리 40px 이상 — 시각 높이는 그대로 두고 위아래 여백으로 넓힌다 */
+  .room-chip{min-height:40px}
+  .mob-chrome-btn{min-width:40px;min-height:40px}
+  .f-reply,.f-pin{min-height:40px;margin:-6px 0;display:inline-flex;align-items:center}
+  .f-quote{min-height:40px}
+  .np-head button{min-height:40px}
+  .np-head .np-x{width:40px;height:40px}
+  .dec-add input,.dadd input{min-height:40px}
+  .dec-add button,.dadd button{width:40px;min-height:40px}
+  .np-item-h button{min-height:40px;padding:2px 10px}
+  .np-art{min-height:40px}
+  .livebar .lb-toggle{height:40px;min-width:40px;padding:0 10px}
+  .f-who .f-fail{min-width:40px;min-height:40px;margin:-8px 0;align-items:center;justify-content:center}
+  .people-head .mini{min-height:40px;padding:2px 13px}
+  .filt button{min-width:30px;min-height:32px}
+  .jump{min-height:40px;bottom:106px}
+  .chip{min-height:40px;padding:7px 13px}
+  #logout{min-height:40px}
+  .composer #send,.composer #attachBtn{width:40px;height:40px}
+  #input{min-height:40px}
+  .mobtab-btn:focus-visible{outline:2px solid #c3a86a;outline-offset:-2px}
+  .short-view .mobtab{display:none}
+}
+@media (max-width:440px){
+  .feed-head{column-gap:3px}
+}
+
 </style>
 </head>
 <body data-screen="boot">
@@ -1413,6 +1500,15 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
       </p>
     </section>
   </main>
+
+  <!-- 2027-01-01 모바일 하단 탭바(≤900px) — 한 손 조작: 채팅 · 좌석 · 공지 · 사용량 (actor_id: macmorning)
+       ※ '직통 인박스'는 별도 미니앱이라 이 화면에는 없고, 나머지 세로 탭인 사용량을 네 번째 자리에 둔다. -->
+  <nav class="mobtab" id="mobTab" aria-label="빠른 이동">
+    <button class="mobtab-btn" type="button" data-mobtab="chat" aria-current="page" aria-label="채팅 — 대화만 크게 보기"><span class="mt-ic" aria-hidden="true">💬</span><span class="mt-t">채팅</span></button>
+    <button class="mobtab-btn" type="button" data-mobtab="seats" aria-label="좌석 — 13인 현황판 펼쳐 보기"><span class="mt-ic" aria-hidden="true">👥</span><span class="mt-t">좌석</span></button>
+    <button class="mobtab-btn" type="button" data-mobtab="notice" aria-label="공지 — 아티팩트 공지 패널 열기"><span class="mt-ic" aria-hidden="true">📌</span><span class="mt-t">공지</span><span class="mt-n" id="mobTabNoticeN" hidden></span></button>
+    <button class="mobtab-btn" type="button" data-mobtab="usage" aria-label="사용량 — 남은 사용량 보기"><span class="mt-ic" aria-hidden="true">📊</span><span class="mt-t">사용량</span></button>
+  </nav>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1430,7 +1526,13 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 <script>
   /* 오피스 화면도 루트 서비스워커(/relay/sw.js, 캐시 저장 없음·no-store)의 제어를 받게 해
      GitHub Pages 의 10분 HTML 캐시에 묶이지 않고, 올린 화면을 다음에 열 때 바로 받는다. */
-  if (navigator.serviceWorker) navigator.serviceWorker.register("../sw.js").catch(function () {});
+  /* 2027-01-01 PWA: 오피스 전용 앱 셸 서비스워커(office/sw.js, scope /relay/office/ — 네트워크 우선, RTDB·API 미캐시).
+     등록이 실패하면 예전처럼 루트 sw.js(../sw.js, 캐시 없음)로 떨어진다. actor_id: macmorning */
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function () {
+      navigator.serviceWorker.register("../sw.js").catch(function () {});
+    });
+  }
 </script>
 
 <script type="module">
@@ -3052,6 +3154,9 @@ function memberCardHTML(key) {
   const mentionTitle = unavail ? ("@" + t.name + " — " + (quota.label || "대화 불가") + " · 지금은 대화할 수 없어요") : "";
   const sess = g.from && g.from !== t.key ? " · " + esc(g.label) + " 세션" : "";
   const live = (st.task || "").toString().trim();
+  /* focus 슬롯: 한 줄 현재 작업( focus || task ), 아래 본문은 그보다 길 때만 */
+  const focusLine = focusOf(key, st) || live;
+  const liveDetail = live && live !== focusLine ? live : "";
   const duties = (t.duties && t.duties.length ? t.duties : [t.role])
     .map((d) => `<li>${esc(d)}</li>`).join("");
   return `
@@ -3070,8 +3175,9 @@ function memberCardHTML(key) {
       <ul class="mcard-duties" id="mcardDuties">${duties}</ul>
     </div>
     <div class="mcard-sec">
-      <h3>지금 하고 있는 일</h3>
-      <p class="mcard-live${live ? "" : " is-empty"}" id="mcardLive">${live ? linkifyText(live) : "지금 보고된 작업이 없어요."}</p>
+      <h3>지금 하고 있는 일 <span class="focus-tag" title="좌석별 현재 작업 한 줄(focus)">focus</span></h3>
+      <p class="mcard-focus" id="mcardFocus"${focusLine ? "" : " hidden"}>${focusLine ? esc(focusLine) : ""}</p>
+      <p class="mcard-live${liveDetail ? "" : " is-empty"}" id="mcardLive"${liveDetail || !focusLine ? "" : " hidden"}>${liveDetail ? linkifyText(liveDetail) : (focusLine ? "" : "지금 보고된 작업이 없어요.")}</p>
     </div>
     <div class="mcard-act">
       <button type="button" class="primary" id="mcardMention"${unavail ? ' disabled aria-disabled="true" title="' + esc(mentionTitle) + '"' : ""}>@${esc(t.name)} 멘션</button>
@@ -3164,11 +3270,21 @@ function syncMemberState() {
     }
   }
   const liveEl = $("#mcardLive");
+  const live = ((g.node && g.node.task) || "").toString().trim();
+  const focusLine = focusOf(mcardKey, g.node) || live;
+  const liveDetail = live && live !== focusLine ? live : "";
+  const focusEl = $("#mcardFocus");
+  if (focusEl) {
+    focusEl.textContent = focusLine;
+    focusEl.hidden = !focusLine;
+    focusEl.title = focusLine;
+  }
   if (liveEl) {
-    const live = ((g.node && g.node.task) || "").toString().trim();
-    const liveTxt = live || "지금 보고된 작업이 없어요.";
-    if (liveEl.textContent !== liveTxt) liveEl.innerHTML = linkifyText(liveTxt);
-    liveEl.classList.toggle("is-empty", !live);
+    const liveTxt = liveDetail || (focusLine ? "" : "지금 보고된 작업이 없어요.");
+    if (liveDetail) { if (liveEl.textContent !== liveTxt) liveEl.innerHTML = linkifyText(liveTxt); }
+    else if (liveEl.textContent !== liveTxt) liveEl.textContent = liveTxt;
+    liveEl.classList.toggle("is-empty", !liveDetail);
+    liveEl.hidden = !liveDetail && !!focusLine;
   }
 }
 function openMember(key) {
@@ -3555,8 +3671,9 @@ function renderStatus(val) {
     const label = `${nm} · ${STATE_TXT[shown]}${sess ? " · " + sess : ""} · ${t.role}`;
     const unavail = !!(quota.label && state !== "working");
     seat.setAttribute("aria-label", label + (unavail ? " · 대화 불가" : " · 맡은 업무 보기"));
+    const focusTxt = focusOf(t.key, st);
     seat.dataset.tip = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음") +
-      (unavail ? " · 대화 불가" : "");
+      (focusTxt ? " · focus " + focusTxt.slice(0, 80) : "") + (unavail ? " · 대화 불가" : "");
     seat.title = seat.dataset.tip + dailySeatTip(t.key);
     counts[t.team].n++;
     if (STATE_CONNECTED[shown]) counts[t.team].on++;
@@ -3629,6 +3746,7 @@ function agentBarRows() {
     return {
       key: t.key, name: t.name, color: t.color, order: i, state, stateText, stale,
       task: String(st.task || st.bubble || "").trim(),
+      focus: focusOf(t.key, st),
       ts: g.ts || 0, lastReply: replies[t.key] || 0
     };
   }).sort((a, b) => (AGENT_STATE_RANK[a.state] ?? 9) - (AGENT_STATE_RANK[b.state] ?? 9) || a.order - b.order);
@@ -3637,9 +3755,10 @@ let liveSig = "";
 let agentBarSig = "";
 let agentBarOpen = false;
 function agentChipHTML(r) {
-  const task = r.state === "working" && r.task
-    ? `<span class="asub" title="${esc(r.task)}">${esc(r.task)}</span>` : "";
-  const title = `${r.name} · ${r.stateText}` + (r.task ? ` — ${r.task}` : "") +
+  /* focus 슬롯 — 일하는 자리뿐 아니라 모든 좌석의 '지금 하는 일' 한 줄 (2027-01-01 actor_id: macmorning) */
+  const task = r.focus
+    ? `<span class="asub" title="지금 작업(focus): ${esc(r.focus)}">${esc(r.focus)}</span>` : "";
+  const title = `${r.name} · ${r.stateText}` + (r.task ? ` — ${r.task}` : "") + (r.focus ? ` · focus ${r.focus}` : "") +
     ` · ${lastReplyTxt(r.lastReply)}` + (r.lastReply ? ` (${stamp(r.lastReply)})` : "") +
     (r.ts ? ` · 상태 갱신 ${stamp(r.ts)}` : "") + " · 멤버 카드 열기";
   return `<button class="achip" type="button" data-key="${r.key}" data-state="${r.state}" style="--c:${r.color}" title="${esc(title)}" aria-label="${esc(title)}">
@@ -3690,7 +3809,7 @@ function renderLiveBar() {
   const mode = ws.length ? "working" : "idle";
   const oldest = Math.min.apply(null, ws.map((w) => w.since).filter(Boolean));
   const sig = [mode, rows.length, workingN, onlineN, limitN, offlineN, latestReply].join("|") + "~" +
-    rows.map((r) => r.key + "|" + r.state + "|" + r.stateText).join(",") + "~" +
+    rows.map((r) => r.key + "|" + r.state + "|" + r.stateText + "|" + r.focus).join(",") + "~" +
     ws.map((w) => w.key + "|" + w.task + "|" + w.since).join("~");
   if (sig !== liveSig) {
     liveSig = sig;
@@ -3866,6 +3985,76 @@ function roomFailedCount(room) {
 function replyParentKey(m) {
   return String((m && (m.inReplyTo || m.replyTo)) || "").trim();
 }
+/* ---------- 인박스 v2: 메시지 분류(지시·보고·회신) · 상태 배지 · focus 슬롯 ----------
+   2027-01-01 actor_id: macmorning · 규격 정본 docs/INBOX_PROTOCOL.md
+   · command(실지시): 서준님 지시 — 상태를 따라간다(Open → Claimed → Waiting on Owner → Done | Expired)
+   · notice(자동 보고): 사용량·완료 통지 같은 자동 보고 — 만료 집계에서 뺀다
+   · exchange(질문·회신·공유): 기본값
+   · 배달(delivered)과 완료(done)는 다르다 — 답장이 달려도 완료 표시(status:done)가 와야 Done 이다. */
+const INBOX_TTL_MS = 2 * 60 * 60 * 1000;   /* direct_line limits.hard_ttl_s 7200 과 같은 값 */
+const INBOX_KIND_TXT = { command: "지시", notice: "보고", exchange: "회신" };
+const INBOX_KIND_TIP = {
+  command: "서준님 실지시(command) — 응답·완료 여부를 상태 배지로 따라갑니다",
+  notice: "자동 보고(notice) — 상태 추적·만료 집계에서 뺍니다",
+  exchange: "질문·회신·공유(exchange)"
+};
+const INBOX_STATE_TXT = { open: "Open", claimed: "Claimed", waiting_owner: "Waiting on Owner", done: "Done", expired: "Expired" };
+const INBOX_STATE_TIP = {
+  open: "아직 아무도 맡지 않았어요 (Open · 배달 전·응답 전)",
+  claimed: "맡아서 처리 중이에요 (Claimed)",
+  waiting_owner: "서준님 결정을 기다리는 중이에요 (Waiting on Owner)",
+  done: "처리 완료 (Done)",
+  expired: "응답 없이 2시간이 지나 만료됐어요 (Expired · hard_ttl 7200초 기준)"
+};
+let replyKids = new Map();   /* 원문 key → 답장 메시지[] (renderFeed 가 msgs 로 채운다) */
+let focusVal = null;         /* RTDB /focus/{seat} — 좌석별 현재 작업 한 줄(선택 경로, P1) */
+function inboxKind(m) {
+  if (!m) return "exchange";
+  const k = String(m.kind || "").toLowerCase();
+  if (k === "command" || k === "notice" || k === "exchange") return k;
+  if (m.expects_reply === false) return "notice";
+  const st = String(m.senderType || "").toLowerCase();
+  if (st === "bot") return "notice";
+  if (st === "user") return "command";
+  if (!replyParentKey(m) && !(Array.isArray(m.mentions) && m.mentions.length)) {
+    /* [완료 보고] · [GitHub Actions · …] 처럼 대괄호로 시작하는 자동 보고 (앞의 @멘션은 떼고 본다) */
+    const head = String(m.text || "").replace(/^\s*(@\S+\s*)+/, "").trim();
+    if (head.charAt(0) === "[" || head.charAt(0) === "【") return "notice";
+  }
+  return "exchange";
+}
+function inboxStateOf(m) {
+  const st = String((m && m.status) || "").toLowerCase();
+  if (st === "failed") return "failed";
+  if (st === "waiting_owner" || st === "waiting-on-owner" || st === "waiting_owner_approval") return "waiting_owner";
+  if (st === "claimed" || st === "ack" || st === "delivered") return "claimed";
+  if (st === "expired" || st === "dropped") return "expired";
+  if (st === "done") return "done";
+  if (st !== "pending" && st !== "open" && st !== "") return "";   /* streaming·working 은 기존 '작업 중…' 배지가 맡는다 */
+  const kids = replyKids.get(m && m.key) || [];
+  if (kids.length) {
+    const last = kids[kids.length - 1];
+    return String((last && last.status) || "").toLowerCase() === "failed" ? "failed" : "done";
+  }
+  const age = Date.now() - ((m && m.ts) || 0);
+  return age > INBOX_TTL_MS ? "expired" : "open";
+}
+/* 상태 배지를 다는 대상 — 실지시(command)와 아직 안 끝난 전달(exchange)만. notice·완료된 회신은 조용히 둔다 */
+function inboxTracked(m) {
+  if (!m) return false;
+  const kind = inboxKind(m);
+  if (kind === "notice") return false;
+  const st = String(m.status || "").toLowerCase();
+  if (st === "streaming" || st === "working") return false;
+  if (kind === "command") return true;
+  return ["pending", "open", "ack", "delivered", "claimed", "waiting_owner", "expired", "dropped"].indexOf(st) >= 0 || m.expects_reply === true;
+}
+/* 좌석별 현재 작업 한 줄(focus) — /focus/{seat} → status.focus → status.task 순으로 고른다 */
+function focusOf(key, st) {
+  const f = focusVal && typeof focusVal === "object" ? focusVal[key] : null;
+  const v = (f && (typeof f === "string" ? f : f.focus)) || (st && (st.focus || st.task)) || "";
+  return String(v).replace(/\s+/g, " ").trim();
+}
 /* 답장 인용 줄 — 원문 발신자 + 한 줄 스니펫. 원문이 로드되지 않았으면 replyPreview 스냅샷을 쓴다. */
 function replyQuoteEl(m) {
   const key = replyParentKey(m);
@@ -3942,8 +4131,15 @@ function buildItem(m) {
 
   const av = document.createElement("span");
   av.className = "f-av";
-  av.style.background = senderColor(m);
-  av.textContent = (k === "user" ? "서" : senderName(m).slice(0, 1));
+  if (k !== "user" && ART[k]) {
+    /* 좌석 캐릭터 SVG — 글자 한 자리('개' 등) 대신 좌석 얼굴로 (2027-01-01 actor_id: macmorning) */
+    av.classList.add("av-art");
+    av.style.background = "color-mix(in srgb," + senderColor(m) + " 20%,#fff)";
+    av.innerHTML = ART[k];
+  } else {
+    av.style.background = senderColor(m);
+    av.textContent = (k === "user" ? "서" : senderName(m).slice(0, 1));
+  }
   av.setAttribute("aria-hidden", "true");
 
   const body = document.createElement("div");
@@ -3967,11 +4163,35 @@ function buildItem(m) {
     st.title = "같은 자리의 다른 세션이 보낸 메시지예요 — 화면에서는 " + senderName(m) + " 한 자리로 묶여 보여요";
     who.append(st);
   }
+  /* 인박스 v2 분류 — 실지시(command)와 자동 보고(notice)만 이름 옆에 표식을 단다 */
+  const kindCls = inboxKind(m);
+  wrap.dataset.kind = kindCls;
+  if (kindCls !== "exchange") {
+    const kb = document.createElement("span");
+    kb.className = "f-kind";
+    kb.dataset.kind = kindCls;
+    kb.textContent = INBOX_KIND_TXT[kindCls];
+    kb.title = INBOX_KIND_TIP[kindCls];
+    who.append(kb);
+  }
   if (m.ts) {
     const t = document.createElement("time");
     t.textContent = hhmm(m.ts);
     t.title = new Date(m.ts).toLocaleString("ko-KR");
     who.append(t);
+  }
+  /* 인박스 상태 배지 — Open / Claimed / Waiting on Owner / Done / Expired (실패는 아래 '실패' 배지가 맡는다) */
+  if (inboxTracked(m)) {
+    const ist = inboxStateOf(m);
+    if (ist && INBOX_STATE_TXT[ist]) {
+      const sb = document.createElement("span");
+      sb.className = "f-state";
+      sb.dataset.state = ist;
+      sb.textContent = INBOX_STATE_TXT[ist];
+      sb.title = INBOX_STATE_TIP[ist] + " · " + senderName(m) + " · " + hhmm(m.ts);
+      who.append(sb);
+      wrap.dataset.inbox = ist;
+    }
   }
   /* 실패로 끝난 응답은 완료 메시지와 다르게 보이게 한다 — 24시간 안의 실패는 붉게, 오래된 건 옅게.
      배지를 누르면 이 방의 실패만 모아 본다. */
@@ -4428,8 +4648,13 @@ if (unreadAllBtn) unreadAllBtn.addEventListener("click", markAllRead);
 function msgSig(m) {
   const rk = replyParentKey(m);
   const rp = rk ? msgIndex.get(rk) : null;
+  const kids = replyKids.get(m.key) || [];
   return [
     m.text || "", m.status || "", m.ts || "",
+    /* 인박스 v2 배지도 서명에 넣는다 — 분류·답장 상태·2시간 만료 경계가 바뀌면 그 메시지만 다시 그린다 */
+    m.kind || "", m.expects_reply === undefined ? "" : String(m.expects_reply),
+    kids.map((k) => k.status || "").join("+"),
+    Math.floor((Date.now() - (m.ts || 0)) / INBOX_TTL_MS),
     m.errorCode || m.error_code || m.code || "",
     rk, rp ? String(rp.text || "").slice(0, 80) : "",
     m.replyPreview && m.replyPreview.text ? String(m.replyPreview.text).slice(0, 80) : "",
@@ -4465,6 +4690,15 @@ function renderFeed(val, opts) {
   arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   msgs = arr.slice(-120);
   msgIndex = new Map(msgs.map((m) => [m.key, m]));
+  /* 인박스 v2: 원문 → 답장 목록. 상태 배지(Open/Claimed/Done/Expired)가 답장 유무를 본다 (actor_id: macmorning) */
+  replyKids = new Map();
+  msgs.forEach((m) => {
+    const pk = replyParentKey(m);
+    if (!pk) return;
+    const a = replyKids.get(pk) || [];
+    a.push(m);
+    replyKids.set(pk, a);
+  });
   renderLiveBar();   /* 상태 바의 '마지막 응답 시각'을 새 메시지에 맞춰 갱신(스크롤은 건드리지 않는다) */
   seedRoomReads();   /* 처음 보는 방은 과거 글을 안 본 글로 세지 않는다 */
   /* 지금 보고 있는 방 대화만 센다 — 전체(main)도 다른 방 대화를 섞지 않는다(그 방은 그 방 안에서만).
@@ -5293,8 +5527,15 @@ function usageHead(o) {
   head.className = "uc-head";
   const av = document.createElement("span");
   av.className = "uc-av";
-  av.style.background = o.color;
-  av.textContent = o.name.slice(0, 1);
+  if (o.key && ART[o.key]) {
+    /* 사용량 카드도 좌석 캐릭터 SVG — '개' 같은 글자 한 자리 대신 (2027-01-01 actor_id: macmorning) */
+    av.classList.add("av-art");
+    av.style.background = "color-mix(in srgb," + o.color + " 20%,#fff)";
+    av.innerHTML = ART[o.key];
+  } else {
+    av.style.background = o.color;
+    av.textContent = o.name.slice(0, 1);
+  }
   av.setAttribute("aria-hidden", "true");
   const id = document.createElement("div");
   id.className = "uc-id";
@@ -5797,6 +6038,12 @@ function startListeners() {
   detach.push(onValue(ref(db, "status"), (s) => renderStatus(s.val()), () => toast("상태를 읽지 못했어요.")));
   detach.push(onValue(query(ref(db, "messages"), limitToLast(150)), (s) => renderFeed(s.val()), () => toast("활동 기록을 읽지 못했어요.")));
   detach.push(onValue(ref(db, "usage"), (s) => renderUsage(s.val()), () => toast("사용량을 읽지 못했어요.")));
+  /* 좌석별 현재 작업 한 줄(focus) — 선택 경로. 없으면 status.focus/task 로 대체한다 (P1 API: /focus/{seat}, actor_id: macmorning) */
+  detach.push(onValue(ref(db, "focus"), (s) => {
+    focusVal = s.val() || null;
+    if (lastStatusVal) renderStatus(lastStatusVal);
+    if (panelOpen && mcardKey) syncMemberState();
+  }, () => console.warn("[office] /focus 읽기 실패 — 선택 경로(화면은 status.task 로 동작)")));
   detach.push(onValue(ref(db, "decisions"), (s) => { decisions = s.val() || {}; refreshDecisions(); }, () => console.warn("[office] /decisions 읽기 실패 — Firebase 규칙 확인 필요")));
   detach.push(onValue(ref(db, "notices"), (s) => { notices = s.val() || {}; refreshNotices(); }, () => console.warn("[office] /notices 읽기 실패 — Firebase 규칙 확인 필요")));
   detach.push(onValue(ref(db, ".info/connected"), (s) => setLive(!!s.val())));
@@ -6283,6 +6530,83 @@ window.__office = {
 };
 const imgModalEl = $("#imgModal");
 if (imgModalEl) imgModalEl.addEventListener("click", () => { imgModalEl.hidden = true; });
+/* ---------- 모바일 하단 탭바 (≤900px, 2027-01-01 actor_id: macmorning) ----------
+   한 손 조작: 채팅(대화만 크게) · 좌석(현황판 펼침) · 공지(📌 패널) · 사용량 탭.
+   기존 상단 탭·☰·📌 칩은 그대로 두고, 상태만 읽어 눌린 자리를 맞춘다. */
+const mobTabEl = $("#mobTab");
+function mobTabSync() {
+  if (!mobTabEl) return;
+  const usage = activeTab === "usage";
+  const chromeOpen = document.body.classList.contains("mob-chrome-open");
+  const notice = !usage && noticeOpen;
+  const seats = !usage && !notice && chromeOpen && !officePanel.classList.contains("collapsed");
+  const cur = usage ? "usage" : notice ? "notice" : seats ? "seats" : "chat";
+  mobTabEl.querySelectorAll(".mobtab-btn").forEach((b) => {
+    if (b.dataset.mobtab === cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  const n = $("#mobTabNoticeN");
+  if (n) {
+    const c = noticeChipNumEl ? noticeChipNumEl.textContent.trim() : "";
+    const show = !!c && c !== "0";
+    n.textContent = show ? c : "";
+    n.hidden = !show;
+  }
+}
+function setMobChrome(open) {
+  document.body.classList.toggle("mob-chrome-open", open);
+  if (mobChromeBtn) {
+    mobChromeBtn.setAttribute("aria-expanded", String(open));
+    mobChromeBtn.setAttribute("aria-label", open ? "상단 메뉴 숨기기" : "상단 메뉴 펼치기");
+    mobChromeBtn.setAttribute("title", open ? "상단 메뉴 숨기기" : "상단 메뉴 펼치기");
+    mobChromeBtn.textContent = open ? "×" : "☰";
+  }
+}
+function mobTabGo(which) {
+  if (which === "usage") {
+    if (noticeOpen) setNoticeOpen(false);
+    setMobChrome(false);
+    showTab("usage", true);
+    mobTabSync();
+    return;
+  }
+  if (activeTab !== "office") showTab("office", true);
+  if (which === "chat") {
+    if (noticeOpen) setNoticeOpen(false);
+    setMobChrome(false);
+  } else if (which === "seats") {
+    if (noticeOpen) setNoticeOpen(false);
+    setMobChrome(true);
+    if (officePanel.classList.contains("collapsed")) {
+      applyCollapse(false);
+      try { localStorage.setItem(COLLAPSE_KEY, "0"); } catch (e) {}
+    }
+    const m = document.querySelector("main");
+    if (m) m.scrollTop = 0;
+    const z = document.querySelector(".zones");
+    if (z) z.scrollLeft = 0;
+  } else if (which === "notice") {
+    setMobChrome(false);
+    if (!noticeOpen) setNoticeOpen(true);
+    else { placeNoticePanel(); renderNoticeList(); }
+    const feedCard = document.querySelector(".card.feed");
+    if (feedCard && feedCard.scrollIntoView) feedCard.scrollIntoView({ block: "start" });
+  }
+  mobTabSync();
+}
+if (mobTabEl) {
+  mobTabEl.addEventListener("click", (e) => {
+    const b = e.target.closest(".mobtab-btn");
+    if (b) mobTabGo(b.dataset.mobtab);
+  });
+  /* 상단 ☰·좌석 접기·공지 열기 등 어느 경로로 바뀌어도 하단 탭 표시가 따라오게 한다 */
+  try {
+    const obs = new MutationObserver(mobTabSync);
+    obs.observe(document.body, { attributes: true, attributeFilter: ["class", "data-tab"] });
+    if (officePanel) obs.observe(officePanel, { attributes: true, attributeFilter: ["class"] });
+    if (noticePanelEl) obs.observe(noticePanelEl, { attributes: true, attributeFilter: ["hidden"] });
+  } catch (e) {}
+  mobTabSync();
+}
 const mobChromeBtn = $("#mobChromeBtn");
 if (mobChromeBtn) {
   mobChromeBtn.addEventListener("click", () => {
