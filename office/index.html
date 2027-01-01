@@ -1483,7 +1483,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .wl-item .wl-r{font-size:10px;line-height:1.45;color:var(--muted);word-break:break-all;overflow-wrap:anywhere}
 .wl-none{margin:0;font-size:12px;color:var(--muted);background:var(--sunk);border:1px dashed var(--line);border-radius:11px;padding:12px;text-align:center}
 
-/* ---------- 좌석별 오늘 한 일 요약 시트(둥근 바텀시트/모달) ---------- */
+/* ---------- 좌석별 실적 요약 시트(둥근 바텀시트/모달) — 🗂️ 진짜 작업 실적 원장(/work_log) ---------- */
 .dsum-wrap{position:fixed;inset:0;z-index:75;display:grid;place-items:end center;background:rgba(38,32,26,.42);animation:mcardIn .14s ease-out}
 .dsum-wrap[hidden]{display:none}
 .dsum{--c:#b8a4e3;width:min(560px,100%);max-height:min(88dvh,760px);overflow-y:auto;overscroll-behavior:contain;
@@ -1623,7 +1623,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
       <section class="card people" id="officePanel" aria-label="비서실 현황">
         <div class="people-head">
           <span class="t">함께 있는 13명</span>
-          <span class="s" id="officeSub">좌석을 누르면 오늘 한 일 요약</span>
+          <span class="s" id="officeSub">좌석을 누르면 실적 요약</span>
           <span class="grow"></span>
           <button class="mini" id="collapse" type="button" aria-expanded="true">접기</button>
         </div>
@@ -2412,7 +2412,7 @@ function setScreen(name) {
    아래 .state/.task/.plate/말풍선은 renderStatus가 그대로 채우는 자리라 이름과 클래스를 바꾸지 않는다. */
 function seatHTML(t) {
   const badge = t.badge ? `<span class="badge">${t.badge}</span>` : "";
-  return `<button class="seat" type="button" data-key="${t.key}" data-team="${t.team}" data-state="idle" aria-pressed="false" aria-haspopup="dialog" aria-label="${t.name}${t.badge ? " " + t.badge : ""} 오늘 한 일 요약" style="--c:${t.color}">
+  return `<button class="seat" type="button" data-key="${t.key}" data-team="${t.team}" data-state="idle" aria-pressed="false" aria-haspopup="dialog" aria-label="${t.name}${t.badge ? " " + t.badge : ""} 실적 요약" style="--c:${t.color}">
     <span class="av">${ART[t.key]}</span>
     <span class="meta"><i class="dot"></i><b>${t.name}</b><span class="dprog" data-role="dprog" hidden></span></span>
     ${badge}
@@ -4085,7 +4085,7 @@ function applyChipStatus() {
     const shown = q.out && g.state !== "working" ? q.state : g.state;
     c.dataset.state = shown;
     if (!c.classList.contains("quota")) {
-      c.title = "@" + t.name + " · " + STATE_TXT[shown] + (g.ts ? " · 갱신 " + stamp(g.ts) : "") + " · 눌러서 멘션 · 길게 누르면 오늘 한 일";
+      c.title = "@" + t.name + " · " + STATE_TXT[shown] + (g.ts ? " · 갱신 " + stamp(g.ts) : "") + " · 눌러서 멘션 · 길게 누르면 실적 요약";
     }
   });
 }
@@ -4131,7 +4131,7 @@ function renderStatus(val) {
     if (txt) { b.textContent = txt; b.hidden = false; } else { b.textContent = ""; b.hidden = true; }
     const label = `${nm} · ${STATE_TXT[shown]}${sess ? " · " + sess : ""} · ${t.role}`;
     const unavail = !!(quota.label && state !== "working");
-    seat.setAttribute("aria-label", label + (unavail ? " · 대화 불가" : " · 오늘 한 일 요약 보기"));
+    seat.setAttribute("aria-label", label + (unavail ? " · 대화 불가" : " · 실적 요약 보기"));
     const focusTxt = focusOf(t.key, st);
     seat.dataset.tip = label + (ts ? " · 갱신 " + stamp(ts) : " · 갱신 시각 없음") +
       (focusTxt ? " · focus " + focusTxt.slice(0, 80) : "") + (unavail ? " · 대화 불가" : "");
@@ -4518,7 +4518,7 @@ function focusOf(key, st) {
   return String(v).replace(/\s+/g, " ").trim();
 }
 /* ======================================================================
-   2027-01-02 오늘 한 일 요약 + 결정할것 자동 감지 (서준님 [#64314] · [#64362] · actor_id: macmorning)
+   2027-01-02 실적 요약(/work_log) + 결정할것 자동 감지 (서준님 [#64314] · [#64362] · [#64577] · [#64632] · actor_id: macmorning)
    별도 백엔드 없이 라이브 RTDB /messages · /status · /focus · /usage 만으로 자동 집계한다.
    · 오늘 = KST YYYY-MM-DD 00:00 ~ 지금 (kstDateKey·nextKstMidnight 과 같은 기준)
    · 방(room) 구분 없이 모든 방의 메시지를 모은다(서준님 "내가 전 피클확인안되니까").
@@ -6165,7 +6165,7 @@ chipsEl.addEventListener("click", (e) => {
   }
   insertMention(c.dataset.name);
 });
-/* 2027-01-02 [#64314] 상단 캐릭터 스트립: 원탭 = @태그 입력(그대로), 길게 누르기(0.48초)·오른쪽 클릭 = 그 좌석의 오늘 한 일 요약 시트.
+/* 2027-01-02 [#64314] 상단 캐릭터 스트립: 원탭 = @태그 입력(그대로), 길게 누르기(0.48초)·오른쪽 클릭 = 그 좌석의 실적 요약 시트.
    움직이면(스크롤) 취소. 좌석이 없는 '전체' 칩은 대상이 아니다. */
 const CHIP_PRESS_MS = 480;
 let chipPress = null, chipSuppress = false;
@@ -7570,6 +7570,6 @@ if (mobChromeBtn) {
 <div class="img-modal" id="imgModal" hidden><img id="imgModalImg" alt="확대 이미지"></div>
 <div class="dreport-wrap" id="dreport" hidden><div class="dreport" id="dreportBody" role="dialog" aria-modal="true" aria-label="업무 보고"></div></div>
 <div class="mcard-wrap" id="mcard" hidden><div class="mcard" id="mcardInner" role="dialog" aria-label="채팅방과 멤버"></div></div>
-<div class="dsum-wrap" id="daySheet" hidden><div class="dsum" id="daySheetBody" role="dialog" aria-modal="true" aria-label="오늘 한 일 요약"></div></div>
+<div class="dsum-wrap" id="daySheet" hidden><div class="dsum" id="daySheetBody" role="dialog" aria-modal="true" aria-label="실적 요약"></div></div>
 </body>
 </html>
