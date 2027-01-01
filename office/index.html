@@ -1446,6 +1446,43 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .dayall{margin:6px 10px 2px;width:calc(100% - 20px)}
 }
 
+/* ---------- 2027-01-02 🗂️ 진짜 작업 실적 원장(/work_log) — 날짜 칩 · 영역 배지 · 실적 항목 (actor_id: macmorning) ---------- */
+.dchips{display:flex;gap:6px;flex-wrap:wrap}
+.dchip{min-height:36px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:11.5px;font-weight:800;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.dchip[aria-pressed="true"]{background:var(--dark);border-color:var(--dark);color:#fff}
+.dchip:hover{background:var(--sunk)}
+.dchip[aria-pressed="true"]:hover{background:var(--dark);filter:brightness(1.08)}
+#dayChips{margin:0 12px 6px}
+#officePanel.collapsed #dayChips{display:none}
+@media (max-width:900px){
+  #dayChips{margin:6px 10px 6px;width:calc(100% - 20px)}
+  .dchip{min-height:38px}
+}
+.dsum .dchips{margin:10px 0 0}
+.dsum .dchip{min-height:40px;font-size:12px}
+.wl-areas{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.wl-areab{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:800;line-height:1.75;border-radius:999px;padding:0 8px;border:1px solid #ddd7ca;background:#f3f1ec;color:#6b6458;white-space:nowrap}
+.wl-areab b{font-weight:800;font-variant-numeric:tabular-nums}
+.wl-areab[data-a="블로그"]{background:#e7f1fd;border-color:#bcd4f2;color:#24538d}
+.wl-areab[data-a="쓰레드"]{background:#efe9fb;border-color:#d3c4f0;color:#5b3f9e}
+.wl-areab[data-a="유튜브"]{background:#fdeceb;border-color:#f2c7c2;color:#a8392f}
+.wl-areab[data-a="틱톡"]{background:#e6f6f5;border-color:#b9e2df;color:#16696a}
+.wl-areab[data-a="비서실"]{background:#fff4d9;border-color:#efd99a;color:#855a0a}
+.wl-areab[data-a="인프라"]{background:#eef1f5;border-color:#cfd6df;color:#45566b}
+.wl-areab[data-a="세무"]{background:#e8f5ee;border-color:#bfe2cf;color:#1f7a62}
+.wl-areab[data-a="노션"]{background:#eeede8;border-color:#d6d2c7;color:#4a463d}
+.wl-areab[data-a="자동화"]{background:#fdeaf3;border-color:#f3c4dc;color:#9c2f6a}
+.wl-list{display:flex;flex-direction:column;gap:5px}
+.wl-groups{display:flex;flex-direction:column;gap:10px}
+.wl-group{display:flex;flex-direction:column;gap:5px}
+.wl-item{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:7px 10px;min-width:0}
+.wl-item .wl-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.wl-item .wl-at{font-size:10px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+.wl-item .wl-t{font-size:12.5px;font-weight:800;line-height:1.4;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+.wl-item .wl-d{font-size:11.5px;line-height:1.5;color:var(--ink2);word-break:break-word;overflow-wrap:anywhere}
+.wl-item .wl-r{font-size:10px;line-height:1.45;color:var(--muted);word-break:break-all;overflow-wrap:anywhere}
+.wl-none{margin:0;font-size:12px;color:var(--muted);background:var(--sunk);border:1px dashed var(--line);border-radius:11px;padding:12px;text-align:center}
+
 /* ---------- 좌석별 오늘 한 일 요약 시트(둥근 바텀시트/모달) ---------- */
 .dsum-wrap{position:fixed;inset:0;z-index:75;display:grid;place-items:end center;background:rgba(38,32,26,.42);animation:mcardIn .14s ease-out}
 .dsum-wrap[hidden]{display:none}
@@ -1590,6 +1627,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
           <span class="grow"></span>
           <button class="mini" id="collapse" type="button" aria-expanded="true">접기</button>
         </div>
+        <!-- 2027-01-02 🗂️ 진짜 작업 실적 원장(/work_log) 날짜 전환 칩 — 1/2 오늘 · 1/1 어제 (actor_id: macmorning) -->
+        <div class="dchips" id="dayChips" role="group" aria-label="실적 날짜 선택"></div>
         <!-- 2027-01-02 서준님 [#64314]: 오늘 비서실 전체 요약 미니 카드 — 1초 만에 전체 흐름 파악(actor_id: macmorning) -->
         <button class="dayall" id="dayAllCard" type="button" aria-haspopup="dialog" title="오늘 비서실 전체 요약 보기">
           <span class="da-ic" aria-hidden="true">📊</span>
@@ -2571,14 +2610,16 @@ function decisionList(room) {
 function decisionOpenCount(room) {
   return decisionList(room).filter((d) => !d.done).length + autoDecisionMsgs(room).length;
 }
-/* ---------- 결정할것 자동 감지 (2027-01-02 · 서준님 [#64362] "내가 전 피클확인안되니까" · actor_id: macmorning) ----------
-   /decisions 수기 체크리스트(기존)와 함께, /messages 에서 아직 서준님 결정이 필요한 메시지를 자동으로 모은다.
-   ① status 가 waiting_owner · decision · needs_owner 면 바로 후보
-   ② senderType !== "user" 이고 아직 done/failed/expired 가 아니며 승인/선택/결정 요청 키워드가 있으면 후보
-   ③ 서준님이 이미 답장했거나 [해결됨](status:done) 처리한 메시지는 뺀다
-   방(room) 구분 없이 전 방(main·pickle·ai·leaders)의 메시지를 긁어모은다. */
-const DECISION_STATUS_RE = /^(waiting_owner|waiting-on-owner|waiting_owner_approval|waitingowner|decision|needs_owner|needs-owner|owner_approval|owner_ok)$/i;
-const DECISION_KW_RE = /승인|선택|결정|확인\s*부탁|확인부탁|골라|어느\s*쪽|진행할까요|1️⃣|A안|B안|owner_ok/i;
+/* ---------- 결정할것 자동 감지 (2027-01-02 · 서준님 [#64362] · [#64632] "결정에 결정만 나오게 해" · actor_id: macmorning) ----------
+   /decisions 수기 체크리스트(기존)와 함께, /messages 에서 "진짜 서준님 결정이 필요한" 메시지만 엄격하게 모은다.
+   ① status 가 waiting_owner · decision · needs_owner 인 미완료 메시지
+   ② "[결정 필요]" 말머리로 시작하는 미완료 메시지(status !== "done")
+   ③ 보고·전달·공지·완료 문구(결정 전달 · 승인하신 · 확정됐습니다 · 완료 · [공지 · [결과 · [보고 · [실작업 …)는 절대 넣지 않는다
+   ④ 서준님이 이미 답장했거나 [해결됨](status:done) 처리한 메시지는 뺀다
+   ※ 2027-01-02 [#64632] 이전의 느슨한 키워드(승인·선택·결정 단독 등) 매칭은 오탐이 있어 제거했다. */
+const DECISION_STATUS_RE = /^(waiting_owner|waiting-on-owner|waiting_owner_approval|decision|needs_owner|needs-owner)$/i;
+const DECISION_PREFIX_RE = /^\s*(?:@\S+\s*)*[\[【]\s*결정\s*필요\s*[\]】]/;
+const DECISION_NOISE_RE = /결정\s*전달|승인하신|확정됐습니다|확정되었습니다|완료|\[(?:공지|결과|보고|실작업|공유|전달)|【(?:공지|결과|보고|실작업|공유|전달)/;
 const AUTO_DECISION_MAX_AGE_MS = 72 * 3600 * 1000;   /* 최근 72시간 안의 미해결 메시지만 — 옛 방 중첩(12월)의 지난 메시지는 뺀다 */
 function autoDecisionMsgs(room) {
   const out = [];
@@ -2592,15 +2633,17 @@ function autoDecisionMsgs(room) {
     if (st === "done" || st === "failed" || st === "expired" || st === "dropped") return;
     const ts = tsNum(m.ts) || tsNum(m.created_at) || tsNum(m.createdAt) || 0;
     if (!ts || now - ts > AUTO_DECISION_MAX_AGE_MS) return;
+    /* 보고·전달·공지·완료 문구는 결정 요청이 아니다 */
+    if (DECISION_NOISE_RE.test(text)) return;
     /* 서준님이 이미 답장(Reply)했으면 해결된 결정 요청이다 */
     const kids = replyKids.get(m.key) || [];
     if (kids.some((k) => k && (k.senderType === "user" || senderKey(k) === "user"))) return;
     const stHit = DECISION_STATUS_RE.test(st);
-    const kwHit = DECISION_KW_RE.test(text);
-    if (!stHit && !kwHit) return;
+    const preHit = DECISION_PREFIX_RE.test(text);
+    if (!stHit && !preHit) return;
     const rk = messageRoom(m, msgIndex, 0);
     if (room && room !== "main" && rk !== room) return;   /* main(또는 생략)이면 전 방에서 모은다 */
-    out.push(Object.assign({}, m, { _why: stHit ? "status" : "kw", _room: rk, _ts: ts }));
+    out.push(Object.assign({}, m, { _why: stHit ? "status" : "prefix", _room: rk, _ts: ts }));
   });
   out.sort((a, b) => b._ts - a._ts);
   return out;
@@ -2611,7 +2654,7 @@ function autoDecisionItemHTML(m) {
   const name = senderName(m);
   const roomTag = m._room && m._room !== "main" ? `<span class="dec-room">${esc((ROOM_MAP[m._room] || {}).name || m._room)}</span>` : "";
   const when = m._ts ? kstHHMM(m._ts) : "";
-  const why = m._why === "status" ? ("결정 대기 · " + String(m.status || "")) : "결정 요청 키워드";
+  const why = m._why === "status" ? ("결정 대기 · " + String(m.status || "")) : "결정 필요 말머리";
   const txt = cleanOneLine(m.text, 200);
   const av = t && ART[k]
     ? `<span class="av dec-av" aria-hidden="true" style="--c:${t.color}">${ART[k]}</span>`
@@ -4485,10 +4528,6 @@ function kstHHMM(ts) {
   const d = new Date(ts + 9 * 3600 * 1000);
   return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
 }
-function kstDayStart(ts) {
-  const k = new Date((ts == null ? Date.now() : ts) + 9 * 3600 * 1000);
-  return Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - 9 * 3600 * 1000;
-}
 function msgTsOf(m) { return tsNum(m && m.ts) || tsNum(m && m.created_at) || tsNum(m && m.createdAt) || 0; }
 function cleanOneLine(s, max) {
   let t = String(s == null ? "" : s).replace(/\r/g, " ").replace(/\*\*/g, "").replace(/`/g, "")
@@ -4528,129 +4567,146 @@ function rawMsgByKey(key) {
 function msgByKey(key) {
   return msgIndex.get(key) || allMsgsSorted().find((x) => x.key === key) || null;
 }
-function dayStateOf(m) {
-  const st = String((m && m.status) || "").trim().toLowerCase();
-  if (st === "done" || st === "completed" || st === "success") return "done";
-  if (st === "failed" || st === "error") return "failed";
-  if (st === "expired" || st === "dropped") return "expired";
-  if (st === "waiting_owner" || st === "waiting-on-owner" || st === "waiting_owner_approval") return "waiting_owner";
-  if (st === "claimed" || st === "ack" || st === "delivered") return "claimed";
-  if (st === "working" || st === "streaming") return "working";
-  return "pending";
+/* ======================================================================
+   2027-01-02 🗂️ 진짜 작업 실적 원장(RTDB /work_log/{YYYY-MM-DD}/{seat})
+   서준님 [#64562] "한 일이 대답이 아니고 진짜로" · [#64577] "대답은 안 봐도 되고"
+   — 좌석 요약 시트(#daySheet)·전체 요약 카드(#dayAllCard)는 채팅 발언/답장 숫자와
+     목록을 쓰지 않고, /work_log 에 기록된 실제 작업 결과만 보여 준다.
+     (actor_id: macmorning, 2027-01-02)
+   항목 형식: { area, title, detail, ref, at, actor_id } — 문자열 1줄("[블로그] …")도 허용.
+   ====================================================================== */
+let workLog = {};            /* RTDB /work_log — 날짜별·좌석별 실작업 원장 */
+let workLogDate = "";        /* 시트·카드가 보고 있는 날짜(KST YYYY-MM-DD). "" = 오늘 */
+const WL_AREAS = ["블로그", "쓰레드", "유튜브", "틱톡", "비서실", "인프라", "세무", "노션", "자동화", "기타"];
+const WL_NONE_TXT = "기록된 실작업 없음";
+function wlTodayKey() { return kstDateKey(); }
+function wlShiftDay(key, delta) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+  if (!m) return key;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + delta * 86400000);
+  return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
 }
-const DAY_STATE_TXT = { done: "완료", pending: "대기", claimed: "진행", working: "작업 중", waiting_owner: "결정 대기", failed: "실패", expired: "만료" };
-/* 오늘(KST 00:00~24:00) 그 좌석이 쓴 메시지 — 방 구분 없이 senderKey 로 묶는다 */
-function dayMsgsOfSeat(key, now) {
-  const start = kstDayStart(now);
-  const end = start + 24 * 3600 * 1000;
-  const seen = new Set();
-  return allMsgsSorted().filter((m) => {
-    const ts = msgTsOf(m);
-    if (!ts || ts < start || ts >= end) return false;
-    if (senderKey(m) !== key) return false;
-    if (seen.has(m.key)) return false;
-    seen.add(m.key);
-    return true;
-  });
+function wlShort(key) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+  return m ? (+m[2]) + "/" + (+m[3]) : String(key || "");
 }
-function daySeatStats(key, now) {
-  const list = dayMsgsOfSeat(key, now);
-  const done = list.filter((m) => dayStateOf(m) === "done").length;
-  const open = list.filter((m) => ["done", "failed", "expired"].indexOf(dayStateOf(m)) < 0).length;
-  return { said: list.length, done: done, open: open, list: list };
+function wlDate() { return workLogDate || wlTodayKey(); }
+/* 날짜 전환 칩 — 1/2 오늘 · 1/1 어제 */
+function wlDayChoices() {
+  const t = wlTodayKey(), y = wlShiftDay(t, -1);
+  return [{ key: t, label: wlShort(t) + " 오늘" }, { key: y, label: wlShort(y) + " 어제" }];
 }
-/* 핵심 활동 점수 — [완료]·[공지]·[수정]·실측·PASS 를 앞으로, 반복 사용량 브로드캐스트·단순 "확인했습니다" 는 뒤로 */
-function dayMsgScore(m) {
-  const txt = cleanOneLine(m.text);
-  let s = 0;
-  if (/\[(완료|공지|수정|공유|보고|결과|배포|적용|패치|핫픽스|긴급|공개|고침)\]|【(?:완료|공지|수정)】/.test(txt)) s += 100;
-  if (/실측|PASS|검증|통과|배포|커밋|푸시|수정|완료|반영|복구|완공/.test(txt)) s += 50;
-  if (/^\s*\[전체 비서실\s*·/.test(txt)) s -= 80;
-  if (/^\s*(확인했습니다|확인했어요|확인|네|넵|알겠습니다|감사합니다|고맙습니다|ㅇㅋ|ok|OK)[.!~ ]*$/.test(txt)) s -= 90;
-  if (txt.length >= 40) s += 10;
-  return s;
+function wlChipsInnerHTML() {
+  const cur = wlDate();
+  return wlDayChoices().map((c) => `<button type="button" class="dchip" data-daychip="${esc(c.key)}" aria-pressed="${c.key === cur ? "true" : "false"}">${esc(c.label)}</button>`).join("");
 }
-function dayHighlights(key, now, max) {
-  const list = dayMsgsOfSeat(key, now).slice();
-  list.sort((a, b) => dayMsgScore(b) - dayMsgScore(a) || msgTsOf(b) - msgTsOf(a));
-  const seen = new Set();
+function wlChipsHTML() {
+  return `<div class="dchips" role="group" aria-label="실적 날짜 선택">${wlChipsInnerHTML()}</div>`;
+}
+function wlAreaOf(raw, title) {
+  let a = String((raw && raw.area) || "").trim();
+  let t = String(title || "");
+  if (!a) {
+    const m = /^\[([^\]\s]{1,10})\]\s*(.*)$/.exec(t);
+    if (m) { a = m[1]; t = m[2]; }
+  }
+  if (WL_AREAS.indexOf(a) >= 0) return { area: a, title: t.trim() };
+  return { area: a && a.length <= 8 ? a : "기타", title: t.trim() };
+}
+function wlNorm(raw, seatKey) {
+  if (raw == null) return null;
+  if (typeof raw === "string") {
+    const s = raw.trim();
+    if (!s) return null;
+    const a = wlAreaOf(null, s);
+    return { area: a.area, title: a.title || s, detail: "", ref: "", at: "", actor_id: seatKey };
+  }
+  if (typeof raw !== "object") return null;
+  const src = String(raw.title != null ? raw.title : (raw.task != null ? raw.task : (raw.text != null ? raw.text : "")));
+  const a = wlAreaOf(raw, src);
+  const title = cleanOneLine(a.title, 160);
+  const detail = cleanOneLine(raw.detail != null ? raw.detail : (raw.desc != null ? raw.desc : ""), 400);
+  if (!title && !detail) return null;
+  return {
+    area: a.area,
+    title: title || cleanOneLine(detail, 80),
+    detail: detail,
+    ref: cleanOneLine(raw.ref != null ? raw.ref : (raw.commit != null ? raw.commit : ""), 200),
+    at: cleanOneLine(raw.at != null ? raw.at : "", 12),
+    actor_id: cleanOneLine(raw.actor_id != null ? raw.actor_id : (raw.actor != null ? raw.actor : seatKey), 24)
+  };
+}
+function wlRawList(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === "object") return Object.keys(raw).map((k) => raw[k]);
+  return [];
+}
+function wlAtSortKey(at) {
+  return /^\d{1,2}:\d{2}$/.test(at) ? ("0" + at).slice(-5) : "99:99";
+}
+/* 그 날짜·좌석의 실작업 목록 — at 오름차순(시각 없는 항목은 뒤), 같은 영역+제목 중복 제거 */
+function wlSeatItems(dateKey, seatKey) {
+  const day = workLog && workLog[dateKey];
+  if (!day || !seatKey) return [];
   const out = [];
-  list.forEach((m) => {
-    if (out.length >= (max || 6)) return;
-    const sig = cleanOneLine(m.text, 60);
-    if (seen.has(sig)) return;   /* 같은 문구 중복 공지·브로드캐스트는 한 번만 */
+  const seen = new Set();
+  wlRawList(day[seatKey]).forEach((r) => {
+    const it = wlNorm(r, seatKey);
+    if (!it) return;
+    const sig = it.area + "|" + it.title;
+    if (seen.has(sig)) return;
     seen.add(sig);
-    out.push(m);
+    out.push(it);
   });
+  out.sort((a, b) => { const x = wlAtSortKey(a.at), y = wlAtSortKey(b.at); return x < y ? -1 : x > y ? 1 : 0; });
   return out;
 }
-/* 지금 하는 일 — 아직 안 끝난(pending/claimed/working/waiting_owner) 지시·업무 중 이 좌석 관련 최근 1~2건 */
-function dayNowItems(key) {
-  const t = M[key];
-  if (!t) return [];
-  const names = new Set([t.name].concat(t.alias || [], [t.key]));
-  const now = Date.now();
+function wlSeatsOf(dateKey) {
+  const day = workLog && workLog[dateKey];
+  if (!day || typeof day !== "object") return [];
+  return Object.keys(day).filter((k) => M[k] && wlSeatItems(dateKey, k).length > 0);
+}
+function wlAllItems(dateKey) {
   const out = [];
-  allMsgsSorted().forEach((m) => {
-    const s = dayStateOf(m);
-    if (!(s === "pending" || s === "claimed" || s === "working" || s === "waiting_owner")) return;
-    const ts = msgTsOf(m);
-    if (!ts || now - ts > 24 * 3600 * 1000) return;   /* 최근 24시간 안의 미해결 건만 — 옛 방 중첩의 지난 메시지는 뺀다 */
-    const own = senderKey(m) === key;
-    const mentionHit = Array.isArray(m.mentions) && m.mentions.some((x) => names.has(String(x).replace(/^@/, "").trim()));
-    const directed = !own && m.senderType === "user" && mentionHit;
-    if (!own && !directed) return;
-    out.push({ m: m, s: s, own: own });
+  wlSeatsOf(dateKey).forEach((k) => wlSeatItems(dateKey, k).forEach((it) => out.push(it)));
+  return out;
+}
+function wlAreaCounts(items) {
+  const m = {};
+  items.forEach((it) => { const a = it.area || "기타"; m[a] = (m[a] || 0) + 1; });
+  return Object.keys(m).map((a) => ({ area: a, n: m[a] })).sort((x, y) => {
+    const ix = WL_AREAS.indexOf(x.area), iy = WL_AREAS.indexOf(y.area);
+    return y.n - x.n || (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy);
   });
-  out.sort((a, b) => msgTsOf(b.m) - msgTsOf(a.m));
-  return out.slice(0, 2);
 }
-function dayNumsHTML(st) {
-  return `<div class="dsum-nums">
-      <div class="dsum-num" data-k="said"><b>${st.said}</b><span>오늘 답장·발언</span></div>
-      <div class="dsum-num" data-k="done"><b>${st.done}</b><span>완료(done)</span></div>
-      <div class="dsum-num" data-k="open"><b>${st.open}</b><span>진행·대기</span></div>
-    </div>`;
+function wlAreaBadgesHTML(items) {
+  const counts = wlAreaCounts(items);
+  if (!counts.length) return "";
+  return `<div class="wl-areas">` + counts.map((c) => `<span class="wl-areab" data-a="${esc(c.area)}">${esc(c.area)} <b>${c.n}</b></span>`).join("") + `</div>`;
 }
-function dayItemHTML(m, openSet) {
-  const s = dayStateOf(m);
-  const key = m.key;
-  const ts = msgTsOf(m);
-  const isOpen = !!(openSet && openSet.has(key));
-  const full = String(m.text || "").trim();
-  const inFeed = msgIndex.has(key);
-  return `<div class="dsum-item${isOpen ? " open" : ""}" data-ditem="${esc(key)}">
-      <button type="button" class="it-toggle" data-dtoggle="${esc(key)}" aria-expanded="${isOpen ? "true" : "false"}" title="${isOpen ? "접기" : "전체 내용 보기"}">
-        <span class="it-top"><span class="it-time">${esc(kstHHMM(ts) || "—")}</span><span class="it-badge ${esc(s)}">${esc(DAY_STATE_TXT[s] || s)}</span></span>
-        <span class="it-txt">${esc(cleanOneLine(m.text, 240))}</span>
-      </button>
-      <p class="it-full"${isOpen ? "" : " hidden"}>${esc(full)}</p>
-      <div class="it-more"${isOpen && inFeed ? "" : " hidden"}>${inFeed ? `<button type="button" class="it-jump" data-djumpmsg="${esc(key)}">채팅에서 보기</button>` : ""}</div>
+function wlItemHTML(it) {
+  const at = it.at ? `<span class="wl-at">${esc(it.at)}</span>` : "";
+  const detail = it.detail ? `<span class="wl-d">${esc(it.detail)}</span>` : "";
+  const ref = it.ref ? `<span class="wl-r">${esc(it.ref)}</span>` : "";
+  return `<div class="wl-item">
+      <span class="wl-top"><span class="wl-areab" data-a="${esc(it.area || "기타")}">${esc(it.area || "기타")}</span>${at}</span>
+      <span class="wl-t">${esc(it.title)}</span>${detail}${ref}
     </div>`;
 }
 let daySheetOpen = false, daySheetKey = null, daySheetReturnFocus = null;
-const dayOpenSet = new Set();
 function daySeatSheetHTML(key) {
   const t = M[key];
   if (!t) return "";
-  const now = Date.now();
   const g = statusOf(t, lastStatusVal || {});
-  const stNode = g.node || {};
   const quota = seatQuota(t, g, g.state);
   const shown = quota.out && g.state !== "working" ? quota.state : g.state;
   const stateTxt = STATE_TXT[shown] || STATE_TXT.unknown;
   const role = ROLE_LINE[key] || t.role;
-  const focus = focusOf(key, stNode);
-  const nowItems = dayNowItems(key);
-  const stats = daySeatStats(key, now);
-  const hl = dayHighlights(key, now, 6);
-  const nowHTML = (focus || nowItems.length)
-    ? ((focus ? `<p class="dsum-focus">${esc(focus)}</p>` : "") +
-       nowItems.map(({ m, s }) => `<div class="dsum-nowi"><span class="nb ${esc(s)}">${esc(DAY_STATE_TXT[s] || s)}</span><span>${esc(senderName(m))} · ${linkifyText(cleanOneLine(m.text, 140))}</span></div>`).join(""))
-    : `<p class="dsum-empty">현재 대기 중 — 보고된 작업(focus)이나 진행 중인 지시가 없어요.</p>`;
-  const listHTML = hl.length
-    ? hl.map((m) => dayItemHTML(m, dayOpenSet)).join("")
-    : `<p class="dsum-empty">오늘(KST 00:00~) 이 좌석이 남긴 기록이 아직 없어요.</p>`;
+  const date = wlDate();
+  const items = wlSeatItems(date, key);
+  const listHTML = items.length
+    ? wlAreaBadgesHTML(items) + `<div class="wl-list">${items.map(wlItemHTML).join("")}</div>`
+    : `<p class="wl-none">${WL_NONE_TXT}</p>`;
   return `<span class="sheet-grip" aria-hidden="true"></span>
     <div class="dsum-head">
       <span class="av" aria-hidden="true" style="--c:${t.color}">${ART[key]}</span>
@@ -4660,14 +4716,10 @@ function daySeatSheetHTML(key) {
       </div>
       <button type="button" class="dsum-x" data-dsclose="1" aria-label="요약 시트 닫기">×</button>
     </div>
+    ${wlChipsHTML()}
     <div class="dsum-sec">
-      <h4>① 지금 하는 일</h4>
-      <div class="dsum-now">${nowHTML}</div>
-    </div>
-    <div class="dsum-sec">
-      <h4>② 오늘 한 일 요약 <span style="font-weight:600;color:#a49c8f">${esc(kstDateLabel(kstDateKey(now)))} 00:00~</span></h4>
-      ${dayNumsHTML(stats)}
-      <div class="dsum-list" style="margin-top:6px">${listHTML}</div>
+      <h4>🗂️ 진짜 작업 실적 <span style="font-weight:600;color:#a49c8f">${esc(kstDateLabel(date))} · ${items.length}건</span></h4>
+      ${listHTML}
     </div>
     <div class="dsum-act">
       <button type="button" class="primary" data-dsmention="${esc(key)}">@${esc(t.name)} 태그해서 채팅</button>
@@ -4675,56 +4727,46 @@ function daySeatSheetHTML(key) {
       <button type="button" data-dsclose="1">닫기</button>
     </div>`;
 }
-function dayAllStats(now) {
-  const total = { said: 0, done: 0, open: 0, top: null };
-  KEYS.forEach((k) => {
-    const s = daySeatStats(k, now);
-    total.said += s.said; total.done += s.done; total.open += s.open;
-    if (s.said > 0 && (!total.top || s.said > total.top.n)) total.top = { key: k, name: M[k].name, n: s.said };
-  });
-  return total;
-}
 function dayAllSheetHTML() {
-  const now = Date.now();
-  const rows = KEYS.map((k) => ({ k: k, st: daySeatStats(k, now), t: M[k] }))
-    .sort((a, b) => b.st.said - a.st.said || b.st.done - a.st.done);
-  const total = { said: 0, done: 0, open: 0 };
-  rows.forEach((r) => { total.said += r.st.said; total.done += r.st.done; total.open += r.st.open; });
-  const top = rows.find((r) => r.st.said > 0);
-  const list = rows.filter((r) => r.st.said > 0).map(({ k, st, t }) => `<button type="button" class="dsum-row" data-dskey="${k}">
+  const date = wlDate();
+  const seats = wlSeatsOf(date).map((k) => ({ k: k, items: wlSeatItems(date, k), t: M[k] }))
+    .sort((a, b) => b.items.length - a.items.length);
+  const total = seats.reduce((n, s) => n + s.items.length, 0);
+  const list = seats.map(({ k, items, t }) => `<div class="wl-group">
+      <button type="button" class="dsum-row" data-dskey="${k}">
         <span class="av" aria-hidden="true" style="--c:${t.color}">${ART[k]}</span>
         <span class="rn">${esc(t.name)}</span><span class="rr">${esc(ROLE_LINE[k] || t.role)}</span>
-        <span class="rc">발언 ${st.said} · 완료 ${st.done}</span>
-      </button>`).join("");
+        <span class="rc">실작업 ${items.length}건</span>
+      </button>
+      <div class="wl-list">${items.map(wlItemHTML).join("")}</div>
+    </div>`).join("");
   return `<span class="sheet-grip" aria-hidden="true"></span>
     <div class="dsum-head">
-      <span class="av" aria-hidden="true" style="background:#fbf6e9;display:grid;place-items:center;font-size:20px">📊</span>
-      <div class="dsum-id"><span class="nm"><b>오늘 비서실 전체 요약</b></span>
-        <span class="role">${esc(kstDateLabel(kstDateKey(now)))} 00:00~ 지금 · 좌석을 누르면 그 좌석의 오늘 한 일이 열려요</span></div>
+      <span class="av" aria-hidden="true" style="background:#fbf6e9;display:grid;place-items:center;font-size:20px">🗂️</span>
+      <div class="dsum-id"><span class="nm"><b>비서실 전체 실적 요약</b></span>
+        <span class="role">${esc(kstDateLabel(date))} · 진짜 작업 ${total}건 · 좌석을 누르면 그 좌석의 실적이 열려요</span></div>
       <button type="button" class="dsum-x" data-dsclose="1" aria-label="전체 요약 닫기">×</button>
     </div>
+    ${wlChipsHTML()}
     <div class="dsum-sec">
-      <h4>오늘 비서실 전체 숫자${top ? ` · 가장 활발한 좌석 ${esc(top.t.name)} ${top.st.said}건` : ""}</h4>
-      ${dayNumsHTML(total)}
-    </div>
-    <div class="dsum-sec">
-      <h4>좌석별 오늘 기록 (발언 많은 순)</h4>
-      <div class="dsum-alllist">${list || `<p class="dsum-empty">오늘(KST 00:00~) 기록이 아직 없어요.</p>`}</div>
+      <h4>🗂️ 진짜 작업 실적 <span style="font-weight:600;color:#a49c8f">${esc(kstDateLabel(date))} · ${total}건</span></h4>
+      ${total ? wlAreaBadgesHTML(wlAllItems(date)) + `<div class="wl-groups">${list}</div>` : `<p class="wl-none">${WL_NONE_TXT}</p>`}
     </div>
     <div class="dsum-act"><button type="button" data-dsclose="1">닫기</button></div>`;
 }
 function renderDaySheet() {
   const body = $("#daySheetBody"), wrap = $("#daySheet");
   if (!body || !wrap || !daySheetOpen) return;
+  const top = body.scrollTop;
   body.innerHTML = daySheetKey === "__all__" ? dayAllSheetHTML() : daySeatSheetHTML(daySheetKey);
   wrap.hidden = false;
-  body.setAttribute("aria-label", daySheetKey === "__all__" ? "오늘 비서실 전체 요약" : ((M[daySheetKey] || {}).name || "") + " 오늘 한 일 요약");
+  body.setAttribute("aria-label", daySheetKey === "__all__" ? "비서실 전체 실적 요약" : ((M[daySheetKey] || {}).name || "") + " 실적 요약");
+  body.scrollTop = top;
 }
 function openDaySheet(key) {
   if (key !== "__all__" && !M[key]) return;
   daySheetOpen = true;
   daySheetKey = key;
-  dayOpenSet.clear();
   daySheetReturnFocus = document.activeElement;
   renderDaySheet();
   const x = document.querySelector("#daySheetBody .dsum-x");
@@ -4744,13 +4786,23 @@ function closeDaySheet() {
   daySheetReturnFocus = null;
   if (back && back.isConnected) { try { back.focus({ preventScroll: true }); } catch (e) {} }
 }
+function wlSetDate(key) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(key || ""))) return;
+  workLogDate = key;
+  refreshDaySummary();
+  if (daySheetOpen) { const body = $("#daySheetBody"); if (body) body.scrollTop = 0; }
+}
 function refreshDaySummary() {
-  const all = dayAllStats();
+  const date = wlDate();
+  const items = wlAllItems(date);
+  const counts = wlAreaCounts(items);
   const title = $("#dayAllTitle"), sub = $("#dayAllSub");
-  if (title) title.textContent = "오늘 비서실 전체 요약 · 발언 " + all.said + " · 완료 " + all.done + " · 대기 " + all.open;
-  if (sub) sub.textContent = all.top
-    ? ("가장 활발한 좌석 · " + all.top.name + " " + all.top.n + "건 · 눌러서 전체 보기")
-    : "오늘 기록이 아직 없어요 · 눌러서 전체 보기";
+  if (title) title.textContent = (date === wlTodayKey() ? "오늘 비서실 전체 요약" : kstDateLabel(date) + " 비서실 전체 요약") + " · 진짜 작업 " + items.length + "건";
+  if (sub) sub.textContent = counts.length
+    ? counts.map((c) => c.area + " " + c.n).join(" · ") + " · 눌러서 전체 보기"
+    : WL_NONE_TXT + " · 눌러서 날짜별 보기";
+  const chips = $("#dayChips");
+  if (chips) chips.innerHTML = wlChipsInnerHTML();
   if (daySheetOpen) renderDaySheet();
 }
 function gotoChatWithMention(name) {
@@ -4794,28 +4846,14 @@ if (daySheetWrapEl) {
     if (!t || !t.closest) return;
     if (t === daySheetWrapEl) { closeDaySheet(); return; }
     if (t.closest("[data-dsclose]")) { closeDaySheet(); return; }
+    const chip = t.closest("[data-daychip]");
+    if (chip) { wlSetDate(chip.dataset.daychip); return; }
     const men = t.closest("[data-dsmention]");
     if (men) { const k = men.dataset.dsmention; const tt = M[k]; closeDaySheet(); if (tt) gotoChatWithMention(tt.name); return; }
     const mem = t.closest("[data-dsmember]");
     if (mem) { const k = mem.dataset.dsmember; closeDaySheet(); openMember(k); return; }
     const row = t.closest("[data-dskey]");
     if (row) { openDaySheet(row.dataset.dskey); return; }
-    const tg = t.closest("[data-dtoggle]");
-    if (tg) {
-      const k = tg.dataset.dtoggle;
-      const item = tg.closest(".dsum-item");
-      const on = !dayOpenSet.has(k);
-      if (on) dayOpenSet.add(k); else dayOpenSet.delete(k);
-      tg.setAttribute("aria-expanded", on ? "true" : "false");
-      if (item) {
-        item.classList.toggle("open", on);
-        const full = item.querySelector(".it-full"); if (full) full.hidden = !on;
-        const more = item.querySelector(".it-more"); if (more) more.hidden = !(on && more.querySelector(".it-jump"));
-      }
-      return;
-    }
-    const dj = t.closest("[data-djumpmsg]");
-    if (dj) { const k = dj.dataset.djumpmsg; closeDaySheet(); if (activeTab !== "office") showTab("office", true); setMobChrome(false); jumpToMessage(k); return; }
   });
 }
 document.addEventListener("keydown", (e) => {
@@ -4823,6 +4861,11 @@ document.addEventListener("keydown", (e) => {
 }, true);
 const dayAllCardEl = $("#dayAllCard");
 if (dayAllCardEl) dayAllCardEl.addEventListener("click", () => openDaySheet("__all__"));
+const dayChipsEl = $("#dayChips");
+if (dayChipsEl) dayChipsEl.addEventListener("click", (e) => {
+  const chip = e.target && e.target.closest ? e.target.closest("[data-daychip]") : null;
+  if (chip) wlSetDate(chip.dataset.daychip);
+});
 
 /* 답장 인용 줄 — 원문 발신자 + 한 줄 스니펫. 원문이 로드되지 않았으면 replyPreview 스냅샷을 쓴다. */
 function replyQuoteEl(m) {
@@ -6888,6 +6931,8 @@ function startListeners() {
     if (panelOpen && mcardKey) syncMemberState();
     refreshDaySummary();
   }, () => console.warn("[office] /focus 읽기 실패 — 선택 경로(화면은 status.task 로 동작)")));
+  /* 🗂️ 진짜 작업 실적 원장(/work_log/{YYYY-MM-DD}/{seat}) — 날짜별·좌석별 실작업. 최근 14일만 구독(키 정렬=날짜순) (actor_id: macmorning) */
+  detach.push(onValue(query(ref(db, "work_log"), limitToLast(14)), (s) => { workLog = s.val() || {}; refreshDaySummary(); }, () => console.warn("[office] /work_log 읽기 실패 — Firebase 규칙 확인 필요")));
   detach.push(onValue(ref(db, "decisions"), (s) => { decisions = s.val() || {}; refreshDecisions(); }, () => console.warn("[office] /decisions 읽기 실패 — Firebase 규칙 확인 필요")));
   detach.push(onValue(ref(db, "notices"), (s) => { notices = s.val() || {}; refreshNotices(); }, () => console.warn("[office] /notices 읽기 실패 — Firebase 규칙 확인 필요")));
   detach.push(onValue(ref(db, ".info/connected"), (s) => setLive(!!s.val())));
@@ -7306,15 +7351,17 @@ window.__office = {
   get mention() { return { open: mentionState.open, active: mentionState.active, query: mentionState.query, items: mentionState.items.map((x) => ({ name: x.name, key: x.key, inRoom: !!x.inRoom })) }; },
   mentionItems(q) { return mentionCandidates(q || "").map((x) => ({ name: x.name, key: x.key, inRoom: !!x.inRoom })); },
 
-  /* ---- 2027-01-02 오늘 한 일 요약 · 결정할것 자동 감지 검수 ---- */
+  /* ---- 2027-01-02 🗂️ 진짜 작업 실적 원장(/work_log) · 결정할것 자동 감지 검수 ---- */
   get daySummary() {
-    const now = Date.now();
+    const d = wlDate();
+    const items = wlAllItems(d);
     return {
-      date: kstDateKey(now), singleRoom: SINGLE_ROOM, room: currentRoom,
-      all: dayAllStats(now),
-      seats: Object.fromEntries(KEYS.map((k) => [k, (() => { const s = daySeatStats(k, now); return { said: s.said, done: s.done, open: s.open }; })()])),
-      highlights: Object.fromEntries(KEYS.map((k) => [k, dayHighlights(k, now, 6).map((m) => ({ key: m.key, time: kstHHMM(msgTsOf(m)), state: dayStateOf(m), text: cleanOneLine(m.text, 80) }))])),
-      now: Object.fromEntries(KEYS.map((k) => [k, dayNowItems(k).map((x) => ({ key: x.m.key, state: x.s, own: x.own, text: cleanOneLine(x.m.text, 80) }))])),
+      date: d, today: wlTodayKey(), singleRoom: SINGLE_ROOM, room: currentRoom,
+      workLogDate: workLogDate || "",
+      total: items.length,
+      areas: wlAreaCounts(items),
+      seats: Object.fromEntries(KEYS.map((k) => [k, wlSeatItems(d, k).map((it) => ({ area: it.area, at: it.at, title: it.title, detail: it.detail, ref: it.ref }))])),
+      chips: [...document.querySelectorAll("#dayChips .dchip")].map((c) => ({ key: c.dataset.daychip, text: c.textContent.trim(), on: c.getAttribute("aria-pressed") === "true" })),
       mini: { title: ($("#dayAllTitle") || {}).textContent || "", sub: ($("#dayAllSub") || {}).textContent || "", hidden: !!(dayAllCardEl && dayAllCardEl.hidden) }
     };
   },
@@ -7322,25 +7369,23 @@ window.__office = {
     const body = $("#daySheetBody"), wrap = $("#daySheet");
     if (!daySheetOpen || !body || !wrap) return { open: false };
     return {
-      open: true, key: daySheetKey, visible: !wrap.hidden,
+      open: true, key: daySheetKey, visible: !wrap.hidden, date: wlDate(),
       title: (body.querySelector(".dsum-id b") || {}).textContent || "",
       role: (body.querySelector(".dsum-id .role") || {}).textContent || "",
       state: (body.querySelector(".dsum-id .ds-st") || {}).textContent || "",
-      nums: [...body.querySelectorAll(".dsum-num")].map((n) => ({ k: n.dataset.k, v: n.querySelector("b").textContent, label: n.querySelector("span").textContent })),
-      focus: (body.querySelector(".dsum-focus") || {}).textContent || "",
-      now: [...body.querySelectorAll(".dsum-nowi")].map((n) => n.textContent.replace(/\s+/g, " ").trim()),
-      items: [...body.querySelectorAll(".dsum-item")].map((it) => ({ key: it.dataset.ditem, time: (it.querySelector(".it-time") || {}).textContent || "", state: (it.querySelector(".it-badge") || {}).textContent || "", text: (it.querySelector(".it-txt") || {}).textContent || "", expanded: it.classList.contains("open") })),
+      chips: [...body.querySelectorAll(".dchip")].map((c) => ({ key: c.dataset.daychip, text: c.textContent.trim(), on: c.getAttribute("aria-pressed") === "true" })),
+      areas: [...body.querySelectorAll(".wl-areas .wl-areab")].map((b) => ({ area: b.dataset.a, n: (b.querySelector("b") || {}).textContent || "" })),
+      items: [...body.querySelectorAll(".wl-item")].map((it) => ({ area: (it.querySelector(".wl-areab") || {}).textContent || "", at: (it.querySelector(".wl-at") || {}).textContent || "", title: (it.querySelector(".wl-t") || {}).textContent || "", detail: (it.querySelector(".wl-d") || {}).textContent || "", ref: (it.querySelector(".wl-r") || {}).textContent || "" })),
+      none: (body.querySelector(".wl-none") || {}).textContent || "",
+      chatNums: body.querySelectorAll(".dsum-num").length,
+      chatItems: body.querySelectorAll(".dsum-item").length,
       rows: [...body.querySelectorAll(".dsum-row")].map((r) => ({ key: r.dataset.dskey, text: r.textContent.replace(/\s+/g, " ").trim() })),
       buttons: [...body.querySelectorAll(".dsum-act button")].map((b) => ({ text: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height) }))
     };
   },
   openDaySheet(key) { openDaySheet(key || "__all__"); return this.daySheet; },
   closeDaySheet() { closeDaySheet(); return this.daySheet; },
-  toggleDayItem(key) {
-    const b = document.querySelector('#daySheetBody [data-dtoggle="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
-    if (b) b.click();
-    return this.daySheet;
-  },
+  setWorkLogDate(key) { wlSetDate(key); return this.daySummary; },
   get autoDecisions() {
     return autoDecisionMsgs().map((m) => ({ key: m.key, sender: senderName(m), room: m._room, why: m._why, status: m.status || "", time: kstHHMM(m._ts), text: cleanOneLine(m.text, 120) }));
   },

@@ -296,13 +296,22 @@
    바로 눌리는 링크다. 결산 카드·표·긴 요약·아티팩트 링크 메시지에만 「📌 공지」 단추(길게 누르기 메뉴에도 「📌 공지로 고정」) → 초안 폼
    → 등록·수정·해제(`update(ref, {[id]: null})`). 390·375·360·320 에서 머리 한 줄(≤44px)·가로 넘침 0·패널 화면 안·아티팩트 링크
    36px 이상 — `work/notice-verify/verify.py`(120/120 PASS, 가짜 RTDB).
-23. 좌석별 "지금/오늘 한 일" 요약 시트 · 팀장 확인모드/방 전환 숨김 · 결정할것 자동 감지(2027-01-02, `actor_id: macmorning` · 서준님 `[#64314]`·`[#64326]`·`[#64337]`·`[#64362/#64365]`):
+23. 좌석별 "지금/오늘 한 일" 요약 시트 · 팀장 확인모드/방 전환 숨김 · 결정할것 자동 감지(2027-01-02, `actor_id: macmorning` · 서준님 `[#64314]`·`[#64326]`·`[#64337]`·`[#64362/#64365]`) — ※ ①·②(채팅 발언 숫자·목록)는 같은 날 [#64577] 이후 24번 `/work_log` 실작업 화면으로 대체됨:
    · **진입점** — `좌석` 탭의 좌석 카드(누르면 바로 요약 시트) · 모바일 상단 캐릭터 스트립은 원탭=`@이름 ` 유지·**길게 누르기(480ms)/오른쪽 클릭**=요약 시트 · 좌석 탭 상단 `#dayAllCard`(`📊 오늘 비서실 전체 요약`) 카드 → 전체 요약 시트(좌석 줄 누르면 그 좌석 시트).
    · **시트 `#daySheet`** — 둥근 바텀시트(≤900px, safe-area) / 가운데 모달(>900px) · 헤더: 캐릭터 SVG·이름·상태 점·최신 유동 역할 한 줄(`ROLE_LINE`, R-DYNAMIC-ROLES-TAG-0101 기준표) · ① 지금 하는 일: `focusOf`(/focus→status.focus→task) + 최근 24시간 안 `pending/claimed/working/waiting_owner` 좌석 관련 지시·업무 최근 2건(없으면 "현재 대기 중") · ② 오늘(KST 00:00~) 3칸 숫자: 오늘 답장·발언/완료(done)/진행·대기 · 오늘 이 좌석 메시지 최대 6건(점수 정렬: `[완료]·[공지]·[수정]·실측·PASS` 우선, `[전체 비서실 · … 사용량]`·단순 "확인했습니다" 는 뒤로, 같은 문구 중복 제거) · 탭하면 전체 내용 펼침+`채팅에서 보기` · ③ 하단 `[@이름 태그해서 채팅]`(채팅 탭+`@이름 ` 입력)·`멤버 카드`(기존 `openMember`)·`닫기` (모두 ≥44px).
    · **집계 원천** — 별도 백엔드 없이 라이브 RTDB `/messages`(최근 150, 모든 방 + 옛 방별 중첩 포함) + `/status` + `/focus` + `/usage` · `__office.daySummary/daySheet/openDaySheet/closeDaySheet` 검수 훅.
    · **숨김(화면만, 로직·데이터 무변경)** — 팀장 확인모드 `.drebar`(`[data-dreview]` 토글+`.drehint`)·`.dwait`·`.dconf`, `reviewMode=true` 고정(체크박스 잠김 방지) · 채팅방 전환 `#roomChip`·방 목록(`.sidetabs` 방 탭/`#roomList` 렌더 생략)·`#unreadBar` · `SINGLE_ROOM=true` → `currentRoom="main"` 고정(저장값 무시·`selectRoom` main 고정), 피드 scope=전체 메시지, `main` 공지 목록은 모든 방 공지 합산.
    · **결정할것 자동 감지** — `/decisions` 수기 체크리스트 + `/messages`(전 방, 최근 72시간) 에서 ① `status` ∈ waiting_owner·decision·needs_owner ② `senderType!=="user"`·미완료(done/failed/expired 제외)·키워드(`승인·선택·결정·확인 부탁·골라·어느 쪽·진행할까요·1️⃣·A안/B안·owner_ok`) 인 메시지를 자동 집계(서준님 답장 또는 `[해결됨]`=status done 이면 제외) → `#decChip` 배지 숫자·결정 목록에 실시간 반영, 항목마다 `답장`(채팅 답장 인용+입력)·`해결됨`(`messages/{key}` status done)·`보기`(메시지 점프) ≥44px · `__office.autoDecisions/decisionCounts/previewMessages` 검수 훅.
    · 실측(390×844, 라이브): `work/relay_daily_summary_20270102/verify.py` · 결과 `work/relay_daily_summary_20270102/verify-live.json`.
+24. 🗂️ 진짜 작업 실적 원장(`/work_log`) · 날짜별 실적 화면 · 결정할것 엄격 감지(2027-01-02, `actor_id: macmorning` · 서준님 `[#64562]`·`[#64577]`·`[#64632]`):
+   · **원천** — RTDB `/work_log/{YYYY-MM-DD}/{seat}` (최근 14일 구독, `limitToLast(14)`). 항목 `{ area, title, detail, ref, at, actor_id }` — 문자열 1줄(`"[블로그] …"`)도 허용. 영역: `블로그·쓰레드·유튜브·틱톡·비서실·인프라·세무·노션·자동화·기타`.
+   · **채팅 발언/답장 숫자·목록 제거(서준님 [#64577] "대답은 안 봐도 되고")** — `#daySheet`(좌석·전체)와 `#dayAllCard` 는 `/work_log` 의 실작업만 보여 준다. `발언/완료/대기` 3칸 숫자·메시지 목록·`지금 하는 일` 은 걷어냈다. 그 날짜·좌석 기록이 없으면 `"기록된 실작업 없음"` 한 줄만 사실대로 표시(채팅 대답으로 채우지 않음).
+   · **날짜 전환 칩** `.dchip[data-daychip]` — `1/2 오늘` · `1/1 어제`(KST 오늘/어제 자동 계산) · 좌석 탭 카드 위 `#dayChips` 와 `#daySheet` 머리 안에 둘 다. 누르면 `workLogDate` 가 바뀌고 카드·시트가 함께 갱신.
+   · **카드 `#dayAllCard`** — 제목 `오늘 비서실 전체 요약 · 진짜 작업 N건`(어제면 `1/1(금) 비서실 전체 요약 · 진짜 작업 N건`), 부제 `비서실 4 · 자동화 1 …`(영역별 건수, 없으면 `기록된 실작업 없음`).
+   · **전체 요약 시트 `__all__`** — 영역 배지(건수, 색: 블로그=파랑·쓰레드=보라·유튜브=빨강·틱톡=청록·비서실=호박·인프라=회색·세무=초록·노션=중립·자동화=분홍) → 좌석별 묶음(좌석 줄 `실작업 N건` 탭 → 그 좌석 시트) · 항목 카드: 영역 배지 + `at` + 제목(굵게) + `detail` + `ref`(작게). **좌석 시트** — 헤더(캐릭터·이름·상태·역할) + 날짜 칩 + `🗂️ 진짜 작업 실적` + 하단 `[@이름 태그해서 채팅]`·`멤버 카드`·`닫기`.
+   · **결정할것 자동 감지 엄격화(서준님 [#64632] "결정에 결정만 나오게 해")** — `/decisions` 수기 미완료 + `/messages` 중 ① `status` ∈ `waiting_owner|waiting-on-owner|waiting_owner_approval|decision|needs_owner|needs-owner` ② `[결정 필요]` 말머리(앞 `@멘션` 허용)·미완료(`status !== done`, failed/expired/dropped 제외) 만. 잡음 제외 `DECISION_NOISE_RE` = `결정 전달`·`승인하신`·`확정됐습니다`·`확정되었습니다`·`완료`·`[공지`·`[결과`·`[보고`·`[실작업`·`[공유`·`[전달`(【】 포함). 이전 느슨한 키워드(`승인·선택·결정·골라·A안/B안` 등) 매칭은 제거. 서준님 답장·`[해결됨]`(status done)은 제외. 항목 표시 `결정 대기 · <status>` / `결정 필요 말머리`.
+   · 검수 훅 `__office.daySummary`(total·areas·seats·chips·mini) · `__office.daySheet`(items·areas·chips·none·chatNums/chatItems=0 확인용) · `__office.setWorkLogDate(key)`.
+   · 실측(390×844·1280×800): `work/relay_worklog_20270102/verify.py` · 결과 `work/relay_worklog_20270102/verify-live.json` · 스크린샷 `work/relay_worklog_20270102/*-live.png`.
 
 ---
 
@@ -335,5 +344,6 @@
 | `/dailyTasks/{YYYY-MM-DD}` | 각 비서 | 당일 업무·좌석 진행 배지 |
 | `/images/{id}` | 첨부 | 말풍선 이미지 |
 | `/notices/{방}` | 비서실 · 서준님(📌 공지 패널) | 아티팩트 공지 패널 (`main` 은 모든 방에 함께 보임) |
+| `/work_log/{YYYY-MM-DD}/{seat}` | 각 좌석(작업 끝날 때 직접 기록) · 맥모닝 백필 | `#dayAllCard`·`#daySheet` 의 `🗂️ 진짜 작업 실적`(날짜 칩 `오늘`/`어제`, 영역 배지·항목) — 채팅 발언은 쓰지 않음 |
 | `/focus/{seat}` (선택) | P1 API · 지금은 비어 있음 | 좌석별 현재 작업 한 줄(focus) — 없으면 `/status/{seat}/focus` → `task` 로 대체 |
 | `/messages/{id}.kind` · `expects_reply` (선택) | P1 브리지 | 인박스 분류(`command`/`notice`/`exchange`) — 없으면 `senderType`·`replyTo`·`mentions` 로 화면이 추론 |
