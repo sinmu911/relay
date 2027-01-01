@@ -573,8 +573,11 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 .f-who .f-live{font-size:9px;font-weight:800;color:#8a6a1f;background:#fdf6e0;border:1px solid #f0e0b0;
   border-radius:999px;padding:0 6px;line-height:1.6;animation:pulse 1.4s infinite}
 /* 실패 배지 — 완료 메시지와 색으로 구분하고, 누르면 이 방의 실패만 모아 본다 */
-.f-who .f-fail{display:inline-flex;align-items:center;gap:3px;border:1px solid #f3c9c3;background:#fdecea;
-  color:#a8392f;border-radius:999px;padding:0 6px;font-size:9px;font-weight:800;line-height:1.6;cursor:pointer}
+/* 2027-01-02 서준님 [#64632 뒤] "@맥모닝 실패 칩 이랑 위에 테두리 수정필요" — 실패 배지는 작은 알약 그대로 두고,
+   터치 영역만 ::after 로 위아래 44px 까지 넓힌다(예전 min-width/min-height:44px 가 배지를 큰 타원으로 부풀렸다). (actor_id: macmorning) */
+.f-who .f-fail{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;gap:3px;border:1px solid #f3c9c3;background:#fdecea;
+  color:#a8392f;border-radius:999px;padding:0 6px;font-size:9px;font-weight:800;line-height:1.6;white-space:nowrap;cursor:pointer}
+.f-who .f-fail::after{content:"";position:absolute;left:-6px;right:-6px;top:-12px;bottom:-12px}
 .f-who .f-fail:hover{background:#fbdcd7}
 .f-who .f-fail code{font:inherit;font-weight:800;opacity:.85}
 .f-who .f-fail.old{background:#f6f3ee;border-color:#e7e0d6;color:#8a8078}
@@ -1137,7 +1140,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
 /* 모바일 기본 깔끔 모드: 상단 헤더·탭·8명 카드·안 본 글·상태 바 숨김으로 채팅창 최대화 (토글 버튼으로 펼침) */
 .mob-chrome-btn{display:none}
 @media (max-width:900px){
-  body:not(.mob-chrome-open) #app{padding-top:calc(4px + env(safe-area-inset-top));gap:4px}
+  body:not(.mob-chrome-open) #app{padding-top:env(safe-area-inset-top);gap:0}
   body:not(.mob-chrome-open) .topbar,
   /* 펴기 버튼은 대화창 머리에 있다 — 사용량 탭에서는 탭 줄을 남겨야 대화로 돌아올 수 있다 */
   body:not(.mob-chrome-open):not([data-tab="usage"]) .tabs,
@@ -1145,9 +1148,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   body:not(.mob-chrome-open) .unread-bar,
   body:not(.mob-chrome-open) .livebar,
   body:not(.mob-chrome-open) .agentbar-list{display:none!important}
-  body:not(.mob-chrome-open) main{gap:0}
+  body:not(.mob-chrome-open) main{gap:0;padding-top:0}
   body:not(.mob-chrome-open) .panel-office{gap:0}
-  body:not(.mob-chrome-open) .feed{border-radius:14px}
+  /* 상단에 떠 보이던 얇은 카드 테두리선 제거 — 머리(칩 줄)가 화면 위 끝에 바로 붙는다 */
+  body:not(.mob-chrome-open) .feed{border-radius:0 0 14px 14px;border-top:0;border-top-left-radius:0;border-top-right-radius:0}
   .mob-chrome-btn{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;padding:0 7px;font-size:13px;line-height:1;flex:0 0 auto}
 }
 @media (max-width:620px){
@@ -1159,6 +1163,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .feed-head{gap:4px}
   .feed-head .grow{display:none}
   .feed-head .cnt{margin-left:auto}
+  /* 320px: 32px 필터 칩 3개 + ☰ 가 한 줄에 남도록 건수 칩은 뺀다 (actor_id: macmorning) */
+  #feedCnt{display:none}
 }
 /* 440px 이하: 필터 칩이 끼어도 방·결정·실패·필터·건수·상태 점이 첫 줄에 남는다.
    flex-wrap 으로는 'AI · 제미나이'처럼 긴 필터 이름에서 상태 점이 혼자 다음 줄로 떨어졌으므로(375px),
@@ -1176,8 +1182,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   #live2{grid-column:7;grid-row:1}
   #mobChromeBtn{grid-column:8;grid-row:1}
   .unread-bar{grid-column:1 / -1;grid-row:2}
-  .room-chip{padding:2px 8px}
-  .notice-chip{padding:2px 6px}
+  .room-chip{padding:0 9px;gap:4px}
+  .notice-chip{padding:0 8px}
   .notice-chip .nc-t{display:none}
   .filt-team{display:none!important}
 }
@@ -1304,7 +1310,6 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .np-item-h button{min-height:40px;padding:2px 10px}
   .np-art{min-height:40px}
   .livebar .lb-toggle{height:40px;min-width:40px;padding:0 10px}
-  .f-who .f-fail{min-width:40px;min-height:40px;margin:-8px 0;align-items:center;justify-content:center}
   .people-head .mini{min-height:40px;padding:2px 13px}
   .filt button{min-width:30px;min-height:32px}
   .jump{min-height:40px;bottom:106px}
@@ -1379,8 +1384,11 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .f-who .f-kind{font-size:9.5px;line-height:1.7;padding:0 7px}
 
   /* ④ 손끝 닿는 자리 44px 이상 — 브리프 규격 */
-  .room-chip{min-height:44px}
-  .mob-chrome-btn{min-width:44px;min-height:44px}
+  /* 필터 칩(결정·실패·공지) — 보이는 알약은 32px 로 낮추고 터치 영역만 ::before 로 44px (actor_id: macmorning) */
+  .room-chip{position:relative;min-height:32px;height:32px;padding:0 10px;gap:4px;line-height:1}
+  .room-chip::before{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
+  .room-chip .dnum{line-height:1.55}
+  .mob-chrome-btn{min-width:44px;min-height:44px;height:44px;padding:0}
   .f-reply,.f-pin{min-height:44px;margin:-10px 0}
   .f-quote{min-height:44px}
   .np-head button{min-height:44px}
@@ -1390,7 +1398,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;width:100
   .np-item-h button{min-height:44px}
   .np-art{min-height:44px}
   .livebar .lb-toggle{height:44px;min-width:44px;padding:0 12px}
-  .f-who .f-fail{min-width:44px;min-height:44px;margin:-12px 0}
+  .f-who .f-fail{font-size:10px;line-height:1.7;padding:0 7px}
   .people-head .mini{min-height:44px}
   .filt{min-height:44px}
   .filt button{min-width:44px;min-height:44px}
