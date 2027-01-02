@@ -80,3 +80,29 @@
 - `title` 은 클립 UI 에 제목 입력칸이 없어 설명란에는 들어가지 않지만, 게이트 검수·이력 기록에 사용합니다.
 - 선택 필드: `blog_link_title`(내 블로그 글 목록 매칭 제목) / `blog_url`(글 번호 `logNo` 추출해 매칭, 설명란 링크 첨부용은 아님) / `blog_link_query`(블로그 검색 fallback 검색어 수동 지정) / `category_1`, `category_2`.
 - `description + 해시태그` 합계가 3,000자를 넘으면 브라우저를 열기 전에 중단합니다.
+
+## 자동 스케줄 러너 (`clip_queue_runner.py`, 2027-01-02)
+
+`~/Library/LaunchAgents/com.miclab.naver-clip-schedule.plist` 가 **하루 5슬롯**(`08:27 · 11:27 · 13:27 · 16:27 · 19:27` KST)에 `run` 을 호출합니다. 슬롯당 최대 1편, 일 최대 5편, FIFO 순차 발행입니다.
+
+- **큐**: `~/relay/naver_clip_queue.jsonl` — `enqueue` 로 명시 등록된 항목만 처리합니다(자동 발견·자동 메타 생성 없음).
+- **필수 게이트(통과분만 `--publish` 호출)**:
+  1. seal — 기대 영상 해시(entry/meta `seal_sha256`) == 실제 파일 sha256, `seal_source`(miclab-yt-pipeline `UPLOAD_READY_SEALED.json`)가 있으면 PASS·`kind=shorts`·`video_sha256` 일치·`seal_sha256` 존재까지 확인, `clip_gate.run_gate(strict_60fps=True)` errors 0, 길이 80~90초.
+  2. 중복 — `upload_history.jsonl` 의 `published` 해시 + 기발행 클립 3편 고정 가드(`PUBLISHED_CLIP_GUARD`: 카페따므·하마집·전주 감자탕 경안점).
+  3. 블로그 링크 — `meta.blog_url` 의 `logNo` 와 `blog_link_title` 필수. logNo 신원 대조·`<em class="srch">` 차단은 `clip_uploader.attach_blog_link` 가 하드 게이트로 수행합니다.
+  4. 통과본 0편인 날 — 오류 없이 스킵(exit 0)하고 RTDB `/work_log/{YYYY-MM-DD}/macmorning` 에 하루 1줄 기록.
+  5. 쿠키 — `~/relay/naver_clip_state.json` 존재 + `NID_AUT`/`NID_SES` 만료 전 확인(값은 출력하지 않습니다).
+
+```bash
+# 슬롯 1회 실행 (발행) / 게이트 점검만(--check: 브라우저·업로드 없음)
+/usr/local/bin/python3 naver_clip/clip_queue_runner.py run
+/usr/local/bin/python3 naver_clip/clip_queue_runner.py run --check
+# 큐·쿠키·오늘 발행 수
+/usr/local/bin/python3 naver_clip/clip_queue_runner.py status
+# 대기 큐 등록 (seal_source 는 UPLOAD_READY_SEALED.json 경로)
+/usr/local/bin/python3 naver_clip/clip_queue_runner.py enqueue --video <shorts.mp4> --meta <meta.json> --seal-source <UPLOAD_READY_SEALED.json>
+```
+
+- 실행 로그: `~/relay/naver_clip_logs/runner_YYYYMMDD.jsonl`(실행별 JSON 1줄) · `launchd.out.log`/`launchd.err.log` · 스크린샷 `~/relay/naver_clip_logs/shots/`.
+- 종료 코드: `0` 정상(발행·0편 스킵·일 상한 도달) · `3` 쿠키/세션 문제 · `4` 업로더 실패(항목 `failed` 표시) · `1` 사용법 오류.
+- 큐 항목 상태: `queued` → `published` | `rejected`(게이트 탈락) | `duplicate` | `failed`(업로더 실패 — 확인 후 재등록).
